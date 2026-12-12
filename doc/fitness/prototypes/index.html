@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Fitness-Modul · Prototypen</title>
-<meta name="claude:search" content="Entry page for clickable prototypes of a home strength-training module: a dark, phone-sized training player app and admin pages for planning, progress, equipment and a monthly review. Static sample data, no backend. Similar to a Freeletics-style workout player.">
+<meta name="claude:search" content="Entry page for clickable prototypes of a home strength-training module: a dark, phone-sized training player app and admin pages for the week, the program with exercise ladders, progress, a monthly review and settings. Static sample data, no backend. Similar to a Freeletics-style workout player.">
 <style>
 body{margin:0;font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:#f6f9ff;color:#444}
 .wrap{max-width:920px;margin:0 auto;padding:28px 18px 48px}
@@ -28,17 +28,12 @@ code{background:#eef1f7;padding:1px 5px;border-radius:4px}
 <body>
 <div class="wrap">
   <h1>Fitness-Modul · Prototypen</h1>
-  <p class="lead">Statisch, ohne Backend, mit Beispieldaten (Stand: Mittwoch, 3. März 2027 – Block 2, Woche 3). Plan: <code>doc/fitness/IMPLEMENTATION_PLAN.md</code></p>
+  <p class="lead">Beispieldaten, Stand Mi 3. März 2027.</p>
 
   <div class="grid">
     <div class="card dark">
-      <h2>Training-App (Handy)</h2>
-      <p>Der „Player“: spielt die Einheit ab, trägt Sätze ein, synchronisiert mit plan-man. Am Handy füllt er den Bildschirm.</p>
-      <ul>
-        <li>Heute → Start → Aufwärmen → Übung → Satz eintragen → Pause → Umbau → Fertig</li>
-        <li>Feedback mit Schmerz-Körperkarte, Sync-Status</li>
-        <li>„Offline simulieren“ oben: Einheit wartet und wird nachgesendet</li>
-      </ul>
+      <h2>Training-App</h2>
+      <p>Spielt die Einheit ab, trägt Sätze ein, synchronisiert mit plan-man.</p>
       <div class="links">
         <a class="btn" href="app.html">Einheit spielen</a>
         <a class="btn light" href="app.html#assessment">Einstufung</a>
@@ -46,34 +41,22 @@ code{background:#eef1f7;padding:1px 5px;border-radius:4px}
       </div>
     </div>
     <div class="card">
-      <h2>plan-man · Gesundheit → Training</h2>
-      <p>Das „Gehirn“ im bestehenden plan-man-Stil (NiceAdmin), als Unter-Tabs von <i>Training</i>.</p>
-      <ul>
-        <li><b>Plan</b>: Woche, Fußball-Schalter, nächste Einheiten, Block/Deload, Regel-Entscheidungen, Gerät koppeln</li>
-        <li><b>Fortschritt</b>: 1RM-Trend, Einheiten/Woche, Sätze pro Muskelgruppe, Rekorde</li>
-        <li><b>Ausrüstung</b> und <b>Übungen</b>: Hantelstufen, Bänder + Stufenleiter, Katalog</li>
-        <li><b>Review</b>: Monats-Review prüfen, bearbeiten, freigeben</li>
-      </ul>
+      <h2>plan-man · Training</h2>
+      <p>Eigener Bereich in der Seitenleiste.</p>
       <div class="links">
-        <a class="btn" href="planman.html">Plan</a>
+        <a class="btn" href="planman.html#woche">Woche</a>
+        <a class="btn light" href="planman.html#programm">Programm</a>
         <a class="btn light" href="planman.html#fortschritt">Fortschritt</a>
-        <a class="btn light" href="planman.html#ausruestung">Ausrüstung</a>
-        <a class="btn light" href="planman.html#uebungen">Übungen</a>
         <a class="btn light" href="planman.html#review">Review</a>
+        <a class="btn light" href="planman.html#einstellungen">Einstellungen</a>
       </div>
     </div>
     <div class="card">
       <h2>Quellen &amp; Lizenzen</h2>
-      <p>Herkunft der Übungsbilder und die Zuordnung Übung → Bild, inklusive Lücken.</p>
-      <div class="links"><a class="btn light" href="sources.html">Quellen ansehen</a></div>
+      <p>Alle Übungen mit Start- und Endbild.</p>
+      <div class="links"><a class="btn light" href="sources.html">Ansehen</a></div>
     </div>
   </div>
-
-  <p class="note">
-    Zum Ausprobieren in der Review-Ansicht: <i>Bearbeiten</i> → eine Übung auf „Klimmzug (Stange)“ stellen – die Regel-Engine meldet fehlende Ausrüstung und sperrt die Freigabe.
-    In der Ausrüstung ändern die Band-Werte die Stufenleiter sofort.<br>
-    Band-Farben und -Werte sind Platzhalter bis zur Lieferung. Bilder: free-exercise-db (Public Domain), lokal kopiert.
-  </p>
 </div>
 </body>
 </html>

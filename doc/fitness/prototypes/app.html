@@ -97,6 +97,7 @@ h2{font-size:20px;margin:22px 0 10px;font-weight:800}
 .stepper .v span{font-size:13px;color:var(--muted)}
 .rir{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px}
 .rir.seven{grid-template-columns:repeat(7,1fr)}
+.rir.three{grid-template-columns:repeat(3,1fr)}
 .rir button{min-height:56px;border-radius:14px;background:var(--s2);font-size:20px;font-weight:800}
 .rir button.sel{background:var(--accent)}
 .label{font-size:13px;color:var(--muted);font-weight:700;margin-top:16px;text-transform:uppercase;letter-spacing:.05em}
@@ -168,7 +169,8 @@ const DB_STEPS=[2.5,3.5,4.5,5.5,6.5,8,9,10,11.5,13.5,16,18,20.5,22.5,24];
 const BANDS={gelb:{l:"Gelb",c:"#f2c94c",kg:4.5},rot:{l:"Rot",c:"#e5533d",kg:9.1},gruen:{l:"Grün",c:"#3aa357",kg:13.6},blau:{l:"Blau",c:"#3b6fd8",kg:18.1},schwarz:{l:"Schwarz",c:"#111",kg:22.7}};
 const BAND_LEVELS=[["gelb"],["rot"],["gruen"],["blau"],["schwarz"],["schwarz","gelb"],["schwarz","rot"],["schwarz","gruen"],["schwarz","blau"]];
 const DIST=["1 Schritt","2 Schritte","3 Schritte"];
-const IMG=id=>["img/"+id+"/0.jpg","img/"+id+"/1.jpg"];
+// own figures (lower-case slug) are SVG, free-exercise-db photos JPG
+const IMG=id=>[0,1].map(n=>"img/"+id+"/"+n+"."+(/^[a-z]/.test(id)?"svg":"jpg"));
 
 const SESSION={
   id:2201,seq:22,title:"Plan A · Ganzkörper",date:"Mittwoch, 3. März",minutes:29,block:"Block 2 · Woche 3 von 6",
@@ -185,14 +187,14 @@ const SESSION={
     {n:"Hüftbeuger-Dehnung",d:"30 s je Seite",img:null}]},
   blocks:[
     {id:"S1",label:"Supersatz 1",rounds:3,rest:75,trans:15,change:null,ex:[
-      {id:"goblet-squat",lbl:"A1",n:"Goblet Squat",img:IMG("Goblet_Squat"),cues:["Hantel senkrecht vor der Brust halten","Knie folgen den Zehen","Brust bleibt oben"],load:{t:"db",i:DB_STEPS.indexOf(16),n:1},reps:12,range:"10–12",rir:2},
-      {id:"lat-pulldown",lbl:"A2",n:"Kniender Latzug (Band)",img:IMG("Kneeling_High_Pulley_Row"),cues:["Kniend, Blick zur Tür","Ellbogen Richtung Hüfte ziehen","Schultern weg von den Ohren"],load:{t:"band",lv:2,d:1,anchor:"Anker oben"},reps:13,range:"12–15",rir:2}]},
+      {id:"goblet-squat",lbl:"A1",n:"Goblet Squat",img:IMG("goblet-squat"),cues:["Hantel senkrecht vor der Brust halten","Knie folgen den Zehen","Brust bleibt oben"],load:{t:"db",i:DB_STEPS.indexOf(16),n:1},reps:12,range:"10–12",rir:2},
+      {id:"lat-pulldown",lbl:"A2",n:"Kniender Latzug (Band)",img:IMG("kneeling-band-pulldown"),cues:["Kniend, Blick zur Tür","Ellbogen Richtung Hüfte ziehen","Schultern weg von den Ohren"],load:{t:"band",lv:2,d:1,anchor:"Anker oben"},reps:13,range:"12–15",rir:2}]},
     {id:"S2",label:"Supersatz 2",rounds:3,rest:60,trans:15,change:["Hantel 1 auf 10 kg stellen (Hantel 2 ist schon auf 10 kg)","Band wechseln: Grün → Gelb","Anker bleibt oben"],ex:[
       {id:"floor-press",lbl:"B1",n:"Floor Press",img:IMG("Dumbbell_Floor_Press"),cues:["Oberarme ca. 45° zum Körper","Ellbogen kurz am Boden ablegen","Schulterblätter zusammen"],load:{t:"db",i:DB_STEPS.indexOf(10),n:2},reps:10,range:"8–12",rir:2},
-      {id:"face-pull",lbl:"B2",n:"Face Pull (Band)",img:IMG("Face_Pull"),cues:["Zum Gesicht ziehen, Hände auseinander","Daumen zeigen nach hinten","Langsam zurück"],load:{t:"band",lv:0,d:1,anchor:"Anker oben"},reps:16,range:"15–20",rir:2}]},
+      {id:"face-pull",lbl:"B2",n:"Face Pull (Band)",img:IMG("face-pull"),cues:["Zum Gesicht ziehen, Hände auseinander","Daumen zeigen nach hinten","Langsam zurück"],load:{t:"band",lv:0,d:1,anchor:"Anker oben"},reps:16,range:"15–20",rir:2}]},
     {id:"S3",label:"Supersatz 3",rounds:2,rest:45,trans:15,change:["Hantel 1 zurück auf 16 kg","Matte vor das Sofa legen"],ex:[
-      {id:"hip-thrust",lbl:"C1",n:"Hip Thrust an der Sofakante",img:IMG("Barbell_Hip_Thrust"),cues:["Schulterblätter auf der Sofakante","Hantel quer auf der Hüfte","Oben 1 s Po anspannen"],load:{t:"db",i:DB_STEPS.indexOf(16),n:1},reps:12,range:"10–15",rir:2},
-      {id:"plank",lbl:"C2",n:"Unterarmstütz",img:IMG("Plank"),cues:["Ellbogen unter den Schultern","Bauch und Po fest","Nicht durchhängen"],load:{t:"bw"},sec:40,range:"30–60 s",rir:2}]}
+      {id:"hip-thrust",lbl:"C1",n:"Hip Thrust an der Sofakante",img:IMG("hip-thrust-sofa"),cues:["Schulterblätter auf der Sofakante","Hantel quer auf der Hüfte","Oben 1 s Po anspannen"],load:{t:"db",i:DB_STEPS.indexOf(16),n:1},reps:12,range:"10–15",rir:2},
+      {id:"plank",lbl:"C2",n:"Unterarmstütz",img:IMG("Plank"),cues:["Ellbogen unter den Schultern","Bauch und Po fest","Nicht durchhängen"],load:{t:"bw"},sec:45,range:"30–60 s",res:10}]}
   ]
 };
 const NEXT={title:"Plan B · Ganzkörper",date:"Freitag, 5. März",ex:[
@@ -222,8 +224,8 @@ function clearTimers(){clearInterval(timer);clearInterval(imgTimer);timer=imgTim
 function go(screen){clearTimers();closeSheet();({today,pair,menu}[screen]||today)()}
 function toggleNet(){online=!online;$("#net").textContent=online?"WLAN":"Offline";$("#net").classList.toggle("off",!online);$("#netBtn").classList.toggle("on",!online);if(online&&pendingLogs){setTimeout(()=>{pendingLogs=0;toast("Synchronisiert ✓ – 1 Einheit gesendet");refreshSync()},900)}}
 function syncHtml(){
-  if(pendingLogs) return `<div class="sync" id="sync"><span class="led wait"></span>${pendingLogs} Einheit wartet – wird gesendet, sobald Netz da ist</div>`;
-  return `<div class="sync" id="sync"><span class="led"></span>Synchronisiert · nächste 3 Einheiten offline verfügbar</div>`;
+  if(pendingLogs) return `<div class="sync" id="sync"><span class="led wait"></span>${pendingLogs} Einheit wartet auf Netz</div>`;
+  return `<div class="sync" id="sync"><span class="led"></span>Synchronisiert</div>`;
 }
 function refreshSync(){const s=$("#sync");if(s)s.outerHTML=syncHtml()}
 setInterval(()=>{const d=new Date();$("#clock").textContent=d.toLocaleTimeString("de-AT",{hour:"2-digit",minute:"2-digit"})},1000);
@@ -251,8 +253,8 @@ function today(){
 }
 function openSkip(skip){
   openSheet(`<div class="grab"></div><h2 style="margin-top:4px">${skip?"Einheit überspringen?":"Einheit verschieben"}</h2>
-   ${skip?`<p class="muted">Plan A fällt aus, als Nächstes kommt Plan B. Grund:</p><div class="opts two"><button onclick="skipDone('Keine Zeit')">Keine Zeit</button><button onclick="skipDone('Krank')">Krank</button><button onclick="skipDone('Schmerzen')">Schmerzen</button><button onclick="skipDone('Unterwegs')">Unterwegs</button></div>`
-   :`<p class="muted">plan-man schlägt erlaubte Tage vor (mind. 1 Ruhetag, nicht vor dem Fußball):</p><div class="opts three"><button onclick="skipDone('Verschoben auf Do 4.3.')">Do 4.3.</button><button onclick="skipDone('Verschoben auf Fr 5.3.')">Fr 5.3.</button><button onclick="skipDone('Verschoben auf Sa 6.3.')">Sa 6.3.</button></div>`}
+   ${skip?`<p class="muted">Grund:</p><div class="opts two"><button onclick="skipDone('Keine Zeit')">Keine Zeit</button><button onclick="skipDone('Krank')">Krank</button><button onclick="skipDone('Schmerzen')">Schmerzen</button><button onclick="skipDone('Unterwegs')">Unterwegs</button></div>`
+   :`<p class="muted">Mögliche Tage:</p><div class="opts three"><button onclick="skipDone('Verschoben auf Do 4.3.')">Do 4.3.</button><button onclick="skipDone('Verschoben auf Fr 5.3.')">Fr 5.3.</button><button onclick="skipDone('Verschoben auf Sa 6.3.')">Sa 6.3.</button></div>`}
    <button class="btn2" style="width:100%;margin-top:14px" onclick="closeSheet()">Abbrechen</button>`);
 }
 function skipDone(t){closeSheet();toast(online?t+" ✓":t+" – wird synchronisiert")}
@@ -260,7 +262,7 @@ function skipDone(t){closeSheet();toast(online?t+" ✓":t+" – wird synchronisi
 /* ---------- Menü ---------- */
 function menu(){
   openSheet(`<div class="grab"></div><h2 style="margin-top:4px">Menü</h2>
-    <div class="switch"><div><b>Fußball diese Woche</b><div class="muted small">Dienstag · Tag davor keine schweren Beine</div></div><button class="tgl ${footballThisWeek?"on":""}" onclick="footballThisWeek=!footballThisWeek;this.classList.toggle('on');toast(footballThisWeek?'Fußball diese Woche: ja':'Fußball diese Woche: nein – Vorschläge neu berechnet');today()"></button></div>
+    <div class="switch"><div><b>Fußball diese Woche</b><div class="muted small">Dienstag</div></div><button class="tgl ${footballThisWeek?"on":""}" onclick="footballThisWeek=!footballThisWeek;this.classList.toggle('on');toast(footballThisWeek?'Fußball diese Woche: ja':'Fußball diese Woche: nein – Vorschläge neu berechnet');today()"></button></div>
     <div class="list" style="margin-top:12px">
       <button class="row" style="width:100%;text-align:left" onclick="closeSheet();startAssessment()"><div style="flex:1"><div class="t">Einstufung</div><div class="s">Startgewichte bestimmen (Beispiel)</div></div>›</button>
       <button class="row" style="width:100%;text-align:left" onclick="closeSheet();pair()"><div style="flex:1"><div class="t">Gerät koppeln</div><div class="s">Gekoppelt als „Pixel 8“ seit 4.1.</div></div>›</button>
@@ -273,14 +275,14 @@ function menu(){
 function pair(){
   clearTimers();
   app().innerHTML=`<div class="screen"><div class="top"><button class="icon-btn" onclick="today()">←</button><span></span></div>
-    <h1>Gerät koppeln</h1><p class="muted">In plan-man unter <b>Gesundheit → Training → Plan → Training-App</b> auf „Gerät koppeln“ tippen und den QR-Code scannen – oder den Code hier eingeben.</p>
+    <h1>Gerät koppeln</h1><p class="muted">plan-man → Training → Einstellungen → Gerät koppeln</p>
     <input class="code" id="code" maxlength="8" placeholder="CODE" value="K7F29QXM">
-    <div class="muted small" style="margin-top:8px">Der Code gilt 10 Minuten und nur einmal. Das Gerät bekommt danach einen eigenen Schlüssel, den du in plan-man jederzeit widerrufen kannst.</div>
+
     <div class="spacer"></div><button class="big-btn" onclick="doPair()">Koppeln</button></div>`;
 }
 function doPair(){
   if(!online){toast("Offline – Koppeln braucht WLAN oder VPN");return}
-  app().innerHTML=`<div class="screen" style="justify-content:center;text-align:center"><div style="font-size:64px">✓</div><h1>Gekoppelt</h1><p class="muted">Hallo michael. Die nächsten 3 Einheiten und alle Bilder werden geladen …</p><div class="spacer"></div><button class="big-btn" onclick="today()">Weiter</button></div>`;
+  app().innerHTML=`<div class="screen" style="justify-content:center;text-align:center"><div style="font-size:64px">✓</div><h1>Gekoppelt</h1><p class="muted">Einheiten werden geladen …</p><div class="spacer"></div><button class="big-btn" onclick="today()">Weiter</button></div>`;
 }
 
 /* ---------- Session run ---------- */
@@ -327,40 +329,43 @@ function exercise(){
     <div class="muted">Satz ${run.r} von ${b.rounds} · Ziel ${ex.range}</div>
     <div class="target"><span class="n">${ex.sec?ex.sec:ex.reps}</span><span class="u">${ex.sec?"Sekunden":"Wiederholungen"}</span></div>
     <div class="loadline">${bandDots(ex.load)} ${loadText(ex.load)}</div>
-    <div class="muted small" style="margin-top:4px">Aufhören, wenn noch ${ex.rir} gingen</div>
+    <div class="muted small" style="margin-top:4px">${ex.sec?"Halten, solange die Form sauber ist":"Aufhören, wenn noch "+ex.rir+" gingen"}</div>
     <ul class="cues">${ex.cues.map(c=>`<li>${c}</li>`).join("")}</ul>
     <div class="spacer"></div>
-    <div class="sticky-bottom">${ex.sec?`<button class="big-btn ghost" style="margin-bottom:10px" onclick="hold(${ex.sec})">▶ ${ex.sec} s Timer starten</button>`:""}<button class="big-btn" onclick="openLog()">Satz erledigt</button></div>
+    <div class="sticky-bottom">${ex.sec?`<button class="big-btn" onclick="hold(${ex.sec})">▶ Halten starten</button><button class="btn2" style="width:100%;margin-top:10px" onclick="openLog()">Ohne Timer eintragen</button>`:`<button class="big-btn" onclick="openLog()">Satz erledigt</button>`}</div>
   </div>`;
   let f=0;imgTimer=setInterval(()=>{f=1-f;const a=$("#im1");if(a)a.style.opacity=f},1000);
 }
+let holdStart=0;
 function hold(sec){
-  const end=Date.now()+sec*1000;
-  openSheet(`<div class="grab"></div><div class="eyebrow" style="text-align:center">Halten</div><div class="ring">${ringSvg(260)}<div class="num" id="num">${sec}</div></div><button class="big-btn" onclick="clearInterval(timer);closeSheet();openLog()">Fertig</button>`);
-  tick(end,sec,()=>{closeSheet();openLog()});
+  holdStart=Date.now();const end=holdStart+sec*1000;
+  openSheet(`<div class="grab"></div><div class="eyebrow" style="text-align:center">Halten</div><div class="ring">${ringSvg(260)}<div class="num" id="num">${sec}</div></div><button class="big-btn" onclick="clearInterval(timer);closeSheet();openLog(Math.round((Date.now()-holdStart)/1000))">Abbrechen – so lange gehalten</button>`);
+  tick(end,sec,()=>{closeSheet();openLog(sec)});
 }
 function abortRun(){
-  openSheet(`<div class="grab"></div><h2 style="margin-top:4px">Einheit unterbrechen?</h2><p class="muted">Alles bisher Eingetragene bleibt auf dem Gerät gespeichert. Du kannst später genau hier weitermachen.</p>
+  openSheet(`<div class="grab"></div><h2 style="margin-top:4px">Einheit unterbrechen?</h2><p class="muted">Du machst später hier weiter.</p>
    <button class="big-btn" onclick="closeSheet()">Weitertrainieren</button><button class="btn2" style="width:100%;margin-top:10px" onclick="closeSheet();today()">Pausieren</button>`);
 }
 
 /* ---------- Satz eintragen (bottom sheet) ---------- */
 function lastLog(id){for(let i=run.logs.length-1;i>=0;i--)if(run.logs[i].id===id)return run.logs[i];return null}
-function openLog(){
+function openLog(held){
   const {ex}=cur();const prev=lastLog(ex.id);
-  sheetVals={reps:prev?prev.reps:(ex.sec||ex.reps),load:prev?{...prev.load}:{...ex.load},rir:prev?prev.rir:ex.rir};
+  sheetVals={reps:held!=null?held:prev?prev.reps:(ex.sec||ex.reps),load:prev?{...prev.load}:{...ex.load},rir:prev?prev.rir:(ex.sec?ex.res:ex.rir)};
   renderLog();
 }
 function renderLog(){
   const {ex}=cur(),v=sheetVals,timed=!!ex.sec;
   openSheet(`<div class="grab"></div>
     <div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:18px">${ex.n}</b><span class="tag">${ex.lbl} · Satz ${run.r}</span></div>
-    <div class="label">${timed?"Sekunden":"Wiederholungen"}</div>
+    <div class="label">${timed?"Gehalten (Sekunden)":"Wiederholungen"}</div>
     <div class="stepper"><button onclick="adj('reps',-1)">−</button><div class="v"><b>${v.reps}</b><span>Ziel ${timed?ex.sec+" s":ex.reps}</span></div><button onclick="adj('reps',1)">+</button></div>
     ${v.load.t!=="bw"?`<div class="label">${v.load.t==="db"?"Gewicht (nur echte Hantelstufen)":"Band & Abstand"}</div>
     <div class="stepper"><button onclick="adj('load',-1)">−</button><div class="v"><b style="font-size:22px">${bandDots(v.load)} ${loadText(v.load)}</b><span>${v.load.t==="db"?(v.load.n===2?"pro Hantel":"eine Hantel"):(v.load.anchor||"")}</span></div><button onclick="adj('load',1)">+</button></div>`:""}
-    <div class="label">Wie viele wären noch gegangen?</div>
-    <div class="rir">${[0,1,2,3].map(r=>`<button class="${v.rir===r?"sel":""}" onclick="sheetVals.rir=${r};renderLog()">${r===3?"3+":r}</button>`).join("")}</div>
+    ${timed?`<div class="label">Wie lange hättest du noch halten können?</div>
+    <div class="rir three">${[[0,"0 s"],[10,"~10 s"],[20,"20 s+"]].map(([r,t])=>`<button class="${v.rir===r?"sel":""}" onclick="sheetVals.rir=${r};renderLog()">${t}</button>`).join("")}</div>`
+    :`<div class="label">Wie viele Wiederholungen wären noch gegangen?</div>
+    <div class="rir">${[0,1,2,3].map(r=>`<button class="${v.rir===r?"sel":""}" onclick="sheetVals.rir=${r};renderLog()">${r===3?"3+":r}</button>`).join("")}</div>`}
     <button class="big-btn" style="margin-top:18px" onclick="saveSet()">Speichern</button>`);
 }
 function adj(what,d){
@@ -372,7 +377,8 @@ function adj(what,d){
 }
 function saveSet(){
   const {b,ex}=cur();
-  run.logs.push({id:ex.id,n:ex.n,set:run.r,reps:sheetVals.reps,load:{...sheetVals.load},rir:sheetVals.rir,timed:!!ex.sec,at:new Date().toISOString()});
+  // holds store seconds held + reserve in seconds (0/10/20); rep sets store reps + RIR
+  run.logs.push({id:ex.id,n:ex.n,set:run.r,reps:sheetVals.reps,load:{...sheetVals.load},...(ex.sec?{reserveSec:sheetVals.rir}:{rir:sheetVals.rir}),timed:!!ex.sec,at:new Date().toISOString()});
   closeSheet();
   if(run.e<b.ex.length-1){run.e++;rest(b.trans,true)}
   else if(run.r<b.rounds){run.r++;run.e=0;rest(b.rest,false)}
@@ -391,7 +397,7 @@ function rest(sec,transition){
     <div class="two"><button class="btn2" id="plus">+30 s</button><button class="btn2" onclick="clearInterval(timer);exercise()">Überspringen</button></div>
     <div class="eyebrow" style="margin-top:22px">Als Nächstes</div>
     <div class="next"><img class="thumb" src="${ex.img[0]}" alt=""><div><div class="t" style="font-weight:800">${ex.n} <span class="tag">${ex.lbl}</span></div><div class="s muted">${ex.sec?ex.sec+" s":ex.reps+" Wdh."} · ${loadText(ex.load)}${ex.load.anchor?" · "+ex.load.anchor:""}</div></div></div>
-    <div class="spacer"></div><div class="muted small" style="text-align:center">Vibration und Ton am Ende · Zeit läuft auch weiter, wenn du kurz die App wechselst</div>
+    <div class="spacer"></div>
   </div>`;
   $("#plus").onclick=()=>{end+=30000;total+=30;tick(end,total,exercise)};
   tick(end,total,exercise);
@@ -431,7 +437,7 @@ function finish(){
     <div class="eyebrow" style="margin-top:8px">Einheit ${SESSION.seq} geschafft</div><h1>Stark! 💪</h1>
     <div class="stats"><div class="stat"><b>${Math.floor(secs/60)}:${String(secs%60).padStart(2,"0")}</b><span>Dauer</span></div><div class="stat"><b>${run.logs.length}</b><span>Sätze</span></div><div class="stat"><b>${vol.toLocaleString("de-AT")}</b><span>kg bewegt</span></div></div>
     <h2>Neue Rekorde</h2>
-    <div class="card">${p.length?p.map(x=>`<div class="pr"><div class="star">★</div><div><b>${x.n}</b><div class="muted small">${x.txt}</div></div></div>`).join(""):`<div class="muted">Heute kein neuer Rekord – Volumen gehalten.</div>`}</div>
+    <div class="card">${p.length?p.map(x=>`<div class="pr"><div class="star">★</div><div><b>${x.n}</b><div class="muted small">${x.txt}</div></div></div>`).join(""):`<div class="muted">Heute kein neuer Rekord.</div>`}</div>
     <h2>Wie war's?</h2>
     <div class="label" style="margin-top:0">Anstrengung (1–10)</div>
     <div class="scale" id="effort"></div>
@@ -439,7 +445,7 @@ function finish(){
     <div class="opts" id="sore"></div>
     <div class="label">Offene Schmerzmeldung</div>
     <div class="card" id="openflags"></div>
-    <div class="switch"><div><b>Schmerzen heute?</b><div class="muted small">Nicht Muskelkater – etwas, das sich falsch anfühlt</div></div><button class="tgl" id="painTgl"></button></div>
+    <div class="switch"><div><b>Schmerzen heute?</b><div class="muted small">kein Muskelkater</div></div><button class="tgl" id="painTgl"></button></div>
     <div id="painBox"></div>
     <div id="syncBox"></div>
     <div class="sticky-bottom" id="saveBar"><button class="big-btn" onclick="saveLog()">Speichern</button></div>
@@ -476,7 +482,7 @@ function renderFeedback(){
     <div class="chips" style="justify-content:center;margin-top:8px">${ZONES.map(([k,l])=>`<button class="chip" style="${feedback.zones.includes(k)?"background:var(--bad)":""}" onclick="toggleZone('${k}')">${l}</button>`).join("")}</div>
     <div class="label">Seite</div><div class="opts">${[["LEFT","links"],["RIGHT","rechts"],["BOTH","beide"],["NONE","–"]].map(([k,l])=>`<button class="${feedback.side===k?"sel":""}" onclick="feedback.side='${k}';renderFeedback()">${l}</button>`).join("")}</div>
     <div class="label">Wie stark?</div><div class="opts three">${["leicht","deutlich","stark"].map((l,i)=>`<button class="${feedback.sev===i+1?"sel":""}" onclick="feedback.sev=${i+1};renderFeedback()">${l}</button>`).join("")}</div>
-    <div class="muted small" style="margin-top:8px">plan-man ersetzt oder erleichtert die betroffene Übung beim nächsten Mal und vermerkt es im Monats-Review.</div>`;
+`;
   $("#bodymap").querySelectorAll("[data-z]").forEach(e=>e.onclick=()=>toggleZone(e.dataset.z));
 }
 function toggleZone(k){const i=feedback.zones.indexOf(k);i<0?feedback.zones.push(k):feedback.zones.splice(i,1);renderFeedback()}
@@ -494,9 +500,9 @@ function saveLog(){
 
 /* ---------- Einstufung ---------- */
 const ASSESS=[
-  {id:"goblet-squat",n:"Goblet Squat",img:IMG("Goblet_Squat"),mode:"RAMP",ladder:[8,10,11.5,13.5,16,18,20.5].map(k=>({t:"db",i:DB_STEPS.indexOf(k),n:1})),start:0,cues:["Hantel senkrecht vor der Brust","Knie folgen den Zehen"]},
+  {id:"goblet-squat",n:"Goblet Squat",img:IMG("goblet-squat"),mode:"RAMP",ladder:[8,10,11.5,13.5,16,18,20.5].map(k=>({t:"db",i:DB_STEPS.indexOf(k),n:1})),start:0,cues:["Hantel senkrecht vor der Brust","Knie folgen den Zehen"]},
   {id:"floor-press",n:"Floor Press",img:IMG("Dumbbell_Floor_Press"),mode:"RAMP",ladder:[5.5,6.5,8,9,10,11.5,13.5].map(k=>({t:"db",i:DB_STEPS.indexOf(k),n:2})),start:1,cues:["Oberarme ca. 45° zum Körper","Ellbogen kurz am Boden ablegen"]},
-  {id:"lat-pulldown",n:"Kniender Latzug (Band)",img:IMG("Kneeling_High_Pulley_Row"),mode:"RAMP",ladder:[1,2,3,4,5].map(lv=>({t:"band",lv,d:2,anchor:"Anker oben"})),start:0,cues:["Ellbogen Richtung Hüfte","Oberkörper bleibt aufrecht"]},
+  {id:"lat-pulldown",n:"Kniender Latzug (Band)",img:IMG("kneeling-band-pulldown"),mode:"RAMP",ladder:[1,2,3,4,5].map(lv=>({t:"band",lv,d:2,anchor:"Anker oben"})),start:0,cues:["Ellbogen Richtung Hüfte","Oberkörper bleibt aufrecht"]},
   {id:"push-up",n:"Liegestütze – Maximaltest",img:IMG("Pushups"),mode:"MAX_REPS",cues:["Körper bleibt gerade","Brust bis knapp über den Boden"]},
   {id:"plank",n:"Unterarmstütz – Maximaltest",img:IMG("Plank"),mode:"MAX_HOLD",cues:["Ellbogen unter den Schultern","Aufhören, wenn die Hüfte durchhängt"]}
 ];
@@ -506,7 +512,7 @@ function startAssessment(){
   assess={i:0,step:0,sets:[],results:[]};
   app().innerHTML=`<div class="screen"><div class="top"><button class="icon-btn" onclick="today()">✕</button><div class="eyebrow">Einstufung</div><span style="width:48px"></span></div>
     <h1>Startwerte bestimmen</h1>
-    <p class="muted">Pro Übung steigerst du dich in wenigen Sätzen, bis 10–12 saubere Wiederholungen gerade noch mit 2–3 in Reserve gehen. plan-man gibt die Stufen vor und erstellt danach deinen ersten Plan.</p>
+    <p class="muted">Pro Übung ein paar Sätze, jeweils etwas schwerer, bis 10–12 Wiederholungen knapp werden.</p>
     <div class="list">${ASSESS.map((a,i)=>`<div class="row"><img class="thumb" src="${a.img[0]}" alt=""><div><div class="t">${a.n}</div><div class="s">${a.mode==="RAMP"?"Stufen ab "+loadText(a.ladder[a.start]):a.mode==="MAX_REPS"?"so viele saubere wie möglich":"so lange wie möglich halten"}</div></div></div>`).join("")}</div>
     <div class="muted small" style="margin-top:10px">Im echten Ablauf: 8 Übungen + 2 Tests, ca. 35 min. Hier gekürzt.</div>
     <div class="spacer"></div><div class="sticky-bottom"><button class="big-btn" onclick="keepAwake();assessEx()">Los geht's</button></div></div>`;
