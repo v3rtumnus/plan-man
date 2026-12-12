@@ -1,0 +1,897 @@
+openapi: 3.1.0
+info:
+  title: plan-man Fitness API
+  version: 0.1.0-draft
+  description: |
+    API between the training app (PWA, training.altenburger.io) and plan-man's fitness module.
+    Draft 2026-12-12 (doc/fitness/IMPLEMENTATION_PLAN.md § 5). The app contains no training logic:
+    every decision (exercise, load, progression) is made by plan-man; the app plays sessions and logs sets.
+
+    Conventions:
+    - Identifiers, enums and field names in English; display texts in German (`nameDe`, `cuesDe`, `text`).
+    - Dates ISO-8601 (`2027-03-03`), timestamps with offset (`2027-03-03T18:04:11+01:00`).
+    - Weights in kg as decimals; a dumbbell load is always one of the user's real dumbbell steps.
+    - Errors as `application/problem+json` (RFC 9457).
+    - Every request carries `X-Fitness-App-Version`; plan-man answers 426 if it is older than `minAppVersion`.
+servers:
+  - url: https://training.altenburger.io
+    description: Routed by Traefik to plan-man (LAN + Headscale only)
+security:
+  - deviceToken: []
+tags:
+  - name: devices
+  - name: sessions
+  - name: week
+  - name: media
+
+paths:
+  /api/fitness/devices/pair:
+    post:
+      tags: [devices]
+      summary: Exchange a one-time pairing code for a device token
+      description: |
+        The pairing code is created in plan-man (Training → Plan → Training-App → Gerät koppeln), valid 10 minutes,
+        usable once. Rate-limited by Traefik (`ratelimit-auth`).
+      security: []
+      operationId: pairDevice
+      parameters:
+        - $ref: '#/components/parameters/AppVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PairRequest' }
+            example: { pairingCode: K7F29QXM, deviceName: Pixel 8 }
+      responses:
+        '201':
+          description: Paired
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PairResponse' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '410':
+          description: Code expired or already used
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+
+  /api/fitness/me:
+    get:
+      tags: [devices]
+      summary: Profile, settings and app configuration
+      operationId: getMe
+      parameters:
+        - $ref: '#/components/parameters/AppVersion'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Me' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '426': { $ref: '#/components/responses/UpgradeRequired' }
+
+  /api/fitness/sessions/next:
+    get:
+      tags: [sessions]
+      summary: The next session, fully resolved
+      description: |
+        Exercises, sets, target reps, target load (real dumbbell step, or band combination + anchor + distance),
+        rest times, technique cues, image URLs, setup list and changeover hints. 204 only if nothing can be
+        planned (e.g. no equipment).
+      operationId: getNextSession
+      parameters:
+        - $ref: '#/components/parameters/AppVersion'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Session' }
+        '204':
+          description: No session can be planned
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '426': { $ref: '#/components/responses/UpgradeRequired' }
+
+  /api/fitness/sessions/upcoming:
+    get:
+      tags: [sessions]
+      summary: The next N sessions for prefetching (first = next)
+      operationId: getUpcomingSessions
+      parameters:
+        - $ref: '#/components/parameters/AppVersion'
+        - name: count
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 5, default: 3 }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [sessions, generatedAt]
+                properties:
+                  generatedAt: { type: string, format: date-time }
+                  sessions:
+                    type: array
+                    items: { $ref: '#/components/schemas/Session' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /api/fitness/sessions/{sessionId}:
+    get:
+      tags: [sessions]
+      summary: One session (frozen snapshot once started or done)
+      operationId: getSession
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+        - $ref: '#/components/parameters/AppVersion'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Session' }
+        '404': { $ref: '#/components/responses/Problem' }
+
+  /api/fitness/sessions/{sessionId}/start:
+    post:
+      tags: [sessions]
+      summary: Mark the session as started (freezes its plan)
+      description: Idempotent. Optional — when offline the app skips it and the log alone is enough.
+      operationId: startSession
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+        - $ref: '#/components/parameters/AppVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [startedAt, clientLogId]
+              properties:
+                startedAt: { type: string, format: date-time }
+                clientLogId: { type: string, format: uuid, description: The id the later log will carry }
+      responses:
+        '200':
+          description: Started (or already started); returns the frozen snapshot
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Session' }
+        '409':
+          description: Session already done or skipped
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+
+  /api/fitness/sessions/{sessionId}/log:
+    post:
+      tags: [sessions]
+      summary: Log a played session (idempotent via clientLogId)
+      description: |
+        Logs are facts: plan-man accepts a well-formed log for any planned or started session, even if the plan was
+        regenerated meanwhile (planVersion differs). The first post answers 201; a repeat with the same
+        clientLogId answers 200 with `duplicate: true` and the same result. A different clientLogId for a
+        session that is already DONE answers 409.
+      operationId: logSession
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+        - $ref: '#/components/parameters/AppVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SessionLog' }
+      responses:
+        '201':
+          description: Stored and evaluated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LogResult' }
+        '200':
+          description: Duplicate of an already stored log
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LogResult' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409':
+          description: Session already logged with another clientLogId
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '426': { $ref: '#/components/responses/UpgradeRequired' }
+
+  /api/fitness/sessions/{sessionId}/skip:
+    post:
+      tags: [sessions]
+      summary: Skip the session; the queue moves on
+      operationId: skipSession
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+        - $ref: '#/components/parameters/AppVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [clientRequestId]
+              properties:
+                clientRequestId: { type: string, format: uuid }
+                reason: { $ref: '#/components/schemas/SkipReason' }
+                note: { type: string, maxLength: 200 }
+      responses:
+        '200':
+          description: Skipped; returns the new next session
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Session' }
+
+  /api/fitness/sessions/{sessionId}/reschedule:
+    post:
+      tags: [sessions]
+      summary: Move the suggested date (rolling queue keeps the order)
+      operationId: rescheduleSession
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+        - $ref: '#/components/parameters/AppVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [clientRequestId, date]
+              properties:
+                clientRequestId: { type: string, format: uuid }
+                date: { type: string, format: date }
+      responses:
+        '200':
+          description: Rescheduled; returns the week with the new suggestions
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Week' }
+        '422':
+          description: Date not allowed (e.g. less than one rest day after the last session); `detail` explains
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+
+  /api/fitness/week:
+    get:
+      tags: [week]
+      summary: Week overview (suggestions, done sessions, football)
+      operationId: getWeek
+      parameters:
+        - $ref: '#/components/parameters/AppVersion'
+        - name: date
+          in: query
+          description: Any day of the week; default today
+          schema: { type: string, format: date }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Week' }
+
+  /api/fitness/weeks/{isoWeek}/football:
+    put:
+      tags: [week]
+      summary: "Fußball diese Woche: ja/nein (+ weekday)"
+      operationId: setFootballWeek
+      parameters:
+        - name: isoWeek
+          in: path
+          required: true
+          schema: { type: string, pattern: '^\d{4}-W\d{2}$', examples: ['2027-W09'] }
+        - $ref: '#/components/parameters/AppVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [planned]
+              properties:
+                planned: { type: boolean }
+                weekday: { $ref: '#/components/schemas/Weekday' }
+      responses:
+        '200':
+          description: Saved; suggestions recomputed
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Week' }
+
+  /api/fitness/pain-flags/open:
+    get:
+      tags: [sessions]
+      summary: Open pain flags (the finish screen asks "noch Schmerzen?" for each)
+      operationId: getOpenPainFlags
+      parameters:
+        - $ref: '#/components/parameters/AppVersion'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/OpenPainFlag' }
+
+  /api/fitness/sources:
+    get:
+      tags: [media]
+      summary: Image sources and licenses (app page "Quellen")
+      operationId: getSources
+      parameters:
+        - $ref: '#/components/parameters/AppVersion'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/MediaSource' }
+
+  /media/fitness/{mediaId}:
+    get:
+      tags: [media]
+      summary: Exercise image
+      description: |
+        Content-addressed (mediaId = sha256 of the file), so responses are `Cache-Control: public, max-age=31536000,
+        immutable`. Not authenticated (public-domain images and own exercise photos; LAN/VPN only via `internal-only`).
+      security: []
+      operationId: getMedia
+      parameters:
+        - name: mediaId
+          in: path
+          required: true
+          schema: { type: string, pattern: '^[a-f0-9]{64}\.(jpg|webp|png)$' }
+      responses:
+        '200':
+          description: The image
+          content:
+            image/jpeg: { schema: { type: string, format: binary } }
+            image/webp: { schema: { type: string, format: binary } }
+        '404':
+          description: Unknown media id
+
+components:
+  securitySchemes:
+    deviceToken:
+      type: http
+      scheme: bearer
+      description: Device token from /api/fitness/devices/pair; revocable in plan-man; valid for /api/fitness/** only.
+
+  parameters:
+    SessionId:
+      name: sessionId
+      in: path
+      required: true
+      schema: { type: integer, format: int64 }
+    AppVersion:
+      name: X-Fitness-App-Version
+      in: header
+      required: true
+      schema: { type: string, examples: ['1.0.0'] }
+
+  responses:
+    Problem:
+      description: Error
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Unauthorized:
+      description: Missing, unknown or revoked device token → app shows "Gerät neu koppeln"
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    UpgradeRequired:
+      description: App older than minAppVersion → app updates between sessions
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+
+  schemas:
+    Problem:
+      type: object
+      properties:
+        type: { type: string, format: uri }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string, description: German, shown to the user where it makes sense }
+        instance: { type: string }
+        errors:
+          type: array
+          items:
+            type: object
+            properties:
+              field: { type: string }
+              message: { type: string }
+
+    PairRequest:
+      type: object
+      required: [pairingCode, deviceName]
+      properties:
+        pairingCode: { type: string, pattern: '^[A-Z0-9]{8}$' }
+        deviceName: { type: string, maxLength: 60 }
+
+    PairResponse:
+      type: object
+      required: [deviceId, token, userDisplayName]
+      properties:
+        deviceId: { type: integer, format: int64 }
+        token: { type: string, description: 256-bit random, base64url; shown once }
+        userDisplayName: { type: string, examples: [michael] }
+
+    Me:
+      type: object
+      required: [user, settings, app]
+      properties:
+        user:
+          type: object
+          properties:
+            displayName: { type: string }
+            assessmentDone: { type: boolean }
+        settings:
+          type: object
+          properties:
+            targetPerWeek: { type: integer, examples: [3] }
+            minPerWeek: { type: integer, examples: [2] }
+            sessionMinutes: { type: integer, examples: [30] }
+            paused: { type: boolean, description: Health "Pause" active }
+        app:
+          type: object
+          properties:
+            minAppVersion: { type: string }
+            transitionSeconds: { type: integer, description: Pause between the two exercises of a superset, examples: [15] }
+            painLocations:
+              type: array
+              items: { $ref: '#/components/schemas/PainLocation' }
+        device:
+          type: object
+          properties:
+            id: { type: integer, format: int64 }
+            name: { type: string }
+
+    Weekday:
+      type: string
+      enum: [MON, TUE, WED, THU, FRI, SAT, SUN]
+
+    SessionKind:
+      type: string
+      enum: [REGULAR, DELOAD, ASSESSMENT, REENTRY]
+
+    SessionStatus:
+      type: string
+      enum: [PLANNED, STARTED, DONE, SKIPPED]
+
+    Pattern:
+      type: string
+      enum: [KNEE, HIP, H_PUSH, H_PULL, V_PUSH, V_PULL, PREHAB, CORE, WARMUP]
+
+    AnchorPosition:
+      type: string
+      enum: [TOP, MIDDLE, BOTTOM]
+
+    Session:
+      type: object
+      required: [id, planVersion, sequenceNo, kind, status, templateCode, titleDe, estimatedMinutes, setup, blocks]
+      properties:
+        id: { type: integer, format: int64 }
+        planVersion: { type: integer, description: Increases whenever plan-man regenerates this planned session }
+        sequenceNo: { type: integer, description: Running number of the session ("Einheit 22") }
+        kind: { $ref: '#/components/schemas/SessionKind' }
+        status: { $ref: '#/components/schemas/SessionStatus' }
+        templateCode: { type: string, examples: [A] }
+        titleDe: { type: string, examples: ['Plan A · Ganzkörper'] }
+        suggestedDate: { type: string, format: date }
+        estimatedMinutes: { type: integer, examples: [29] }
+        blockInfoDe: { type: string, examples: ['Block 2 · Woche 3 von 6'] }
+        notices:
+          type: array
+          description: Server-made hints shown on "Heute" (football tomorrow, pain regression, deload, calibration)
+          items: { $ref: '#/components/schemas/Notice' }
+        setup:
+          type: array
+          description: Everything to prepare before starting, in order
+          items: { $ref: '#/components/schemas/SetupItem' }
+        warmup: { $ref: '#/components/schemas/Warmup' }
+        blocks:
+          type: array
+          items: { $ref: '#/components/schemas/Block' }
+
+    Notice:
+      type: object
+      required: [kind, textDe]
+      properties:
+        kind: { type: string, enum: [FOOTBALL_TOMORROW, PAIN_REGRESSION, DELOAD, REENTRY, CALIBRATION, PUSHUP_TEST, ASSESSMENT] }
+        textDe: { type: string, examples: ['Fußball morgen: Beine heute leicht.'] }
+
+    SetupItem:
+      type: object
+      required: [kind, textDe]
+      properties:
+        kind: { type: string, enum: [DUMBBELL, BAND, ANCHOR, PLACE] }
+        textDe: { type: string, examples: ['Hantel 1: 16 kg', 'Band: Grün', 'Türanker oben', 'Matte vor dem Sofa'] }
+
+    Warmup:
+      type: object
+      required: [durationSeconds, items]
+      properties:
+        durationSeconds: { type: integer, examples: [180] }
+        items:
+          type: array
+          items:
+            type: object
+            required: [exerciseId, nameDe]
+            properties:
+              exerciseId: { type: string }
+              nameDe: { type: string }
+              reps: { type: integer }
+              seconds: { type: integer }
+              images:
+                type: array
+                items: { $ref: '#/components/schemas/Image' }
+
+    Block:
+      type: object
+      description: A superset (2 exercises, alternated per round) or a single exercise
+      required: [id, type, rounds, restAfterRoundSeconds, exercises]
+      properties:
+        id: { type: string, examples: [S1] }
+        type: { type: string, enum: [SUPERSET, SINGLE] }
+        labelDe: { type: string, examples: [Supersatz 1] }
+        rounds: { type: integer, minimum: 1, maximum: 5 }
+        restAfterRoundSeconds: { type: integer, examples: [75] }
+        transitionSeconds: { type: integer, description: Between the exercises of a round, examples: [15] }
+        changeoverBefore: { $ref: '#/components/schemas/Changeover' }
+        exercises:
+          type: array
+          minItems: 1
+          maxItems: 2
+          items: { $ref: '#/components/schemas/PlannedExercise' }
+
+    Changeover:
+      type: object
+      required: [textDe, actions]
+      properties:
+        textDe: { type: string, examples: ['Hantel 1 auf 10 kg stellen · Band wechseln: Grün → Gelb'] }
+        actions:
+          type: array
+          items:
+            type: object
+            required: [kind, textDe]
+            properties:
+              kind: { type: string, enum: [DUMBBELL_CHANGE, BAND_CHANGE, ANCHOR_MOVE, PLACE] }
+              textDe: { type: string }
+              from: { type: string }
+              to: { type: string }
+
+    PlannedExercise:
+      type: object
+      required: [slotId, exerciseId, labelDe, nameDe, pattern, laterality, images, cuesDe, load, sets]
+      properties:
+        slotId: { type: integer, format: int64 }
+        exerciseId: { type: string, examples: [goblet-squat] }
+        labelDe: { type: string, description: Position in the superset, examples: [A1] }
+        nameDe: { type: string, examples: [Goblet Squat] }
+        pattern: { $ref: '#/components/schemas/Pattern' }
+        laterality: { type: string, enum: [BILATERAL, UNILATERAL, ALTERNATING], description: 'UNILATERAL: target reps are per side' }
+        images:
+          type: array
+          description: Start and end position; the app alternates them every second
+          minItems: 1
+          maxItems: 2
+          items: { $ref: '#/components/schemas/Image' }
+        cuesDe:
+          type: array
+          maxItems: 3
+          items: { type: string }
+          examples: [['Hantel senkrecht vor der Brust', 'Knie folgen den Zehen', 'Brust bleibt oben']]
+        setupDe: { type: string, examples: ['Rücken zur Tür, 2 Schritte Abstand'] }
+        technique:
+          type: string
+          enum: [NORMAL, SLOW_ECCENTRIC, PAUSE, ONE_AND_HALF]
+        techniqueDe: { type: string, examples: ['3 Sekunden absenken'] }
+        load: { $ref: '#/components/schemas/Load' }
+        loadOptions: { $ref: '#/components/schemas/LoadOptions' }
+        sets:
+          type: array
+          items: { $ref: '#/components/schemas/PlannedSet' }
+        assessment: { $ref: '#/components/schemas/AssessmentProtocol' }
+
+    Image:
+      type: object
+      required: [url, position]
+      properties:
+        url: { type: string, examples: ['/media/fitness/3f2a…c1.jpg'] }
+        position: { type: string, enum: [START, END] }
+        altDe: { type: string }
+
+    Load:
+      description: What to use for this exercise. Always a real dumbbell step or a configured band level.
+      oneOf:
+        - $ref: '#/components/schemas/DumbbellLoad'
+        - $ref: '#/components/schemas/BandLoad'
+        - $ref: '#/components/schemas/BodyweightLoad'
+      discriminator:
+        propertyName: type
+        mapping:
+          DUMBBELL: '#/components/schemas/DumbbellLoad'
+          BAND: '#/components/schemas/BandLoad'
+          BODYWEIGHT: '#/components/schemas/BodyweightLoad'
+
+    DumbbellLoad:
+      type: object
+      required: [type, kgPerDumbbell, dumbbells, textDe]
+      properties:
+        type: { const: DUMBBELL }
+        kgPerDumbbell: { type: number, examples: [16] }
+        dumbbells: { type: integer, enum: [1, 2] }
+        textDe: { type: string, examples: ['16 kg', '2 × 10 kg'] }
+
+    BandLoad:
+      type: object
+      required: [type, levelId, bands, totalKg, anchor, distance, textDe]
+      properties:
+        type: { const: BAND }
+        levelId: { type: integer, format: int64 }
+        bands:
+          type: array
+          items:
+            type: object
+            required: [id, labelDe, colourHex, nominalKg]
+            properties:
+              id: { type: integer, format: int64 }
+              labelDe: { type: string, examples: [Rot] }
+              colourHex: { type: string, examples: ['#d63c3c'] }
+              nominalKg: { type: number, examples: [9.1] }
+        totalKg: { type: number, examples: [27.2] }
+        anchor: { $ref: '#/components/schemas/AnchorPosition' }
+        facing: { type: string, enum: [TOWARDS, AWAY, SIDEWAYS] }
+        distance: { type: integer, minimum: 1, maximum: 3 }
+        distanceLabelDe: { type: string, examples: ['2 Schritte'] }
+        textDe: { type: string, examples: ['Schwarz + Gelb · 2 Schritte'] }
+
+    BodyweightLoad:
+      type: object
+      required: [type, textDe]
+      properties:
+        type: { const: BODYWEIGHT }
+        textDe: { type: string, examples: ['Körpergewicht', 'Füße auf der Stufe'] }
+
+    LoadOptions:
+      type: object
+      description: |
+        What the log sheet may offer for ± adjustments (only real steps/levels). The app moves within these lists;
+        it does not decide anything.
+      properties:
+        dumbbellSteps:
+          type: array
+          items: { type: number }
+          examples: [[2.5, 3.5, 4.5, 5.5, 6.5, 8, 9, 10, 11.5, 13.5, 16, 18, 20.5, 22.5, 24]]
+        bandLevels:
+          type: array
+          items:
+            type: object
+            properties:
+              levelId: { type: integer, format: int64 }
+              textDe: { type: string, examples: ['Schwarz + Gelb'] }
+              totalKg: { type: number }
+        distances:
+          type: array
+          items:
+            type: object
+            properties:
+              distance: { type: integer }
+              labelDe: { type: string }
+
+    PlannedSet:
+      type: object
+      required: [setNo, targetRir]
+      properties:
+        setNo: { type: integer }
+        targetReps: { type: integer, description: Per side if UNILATERAL }
+        repRangeMin: { type: integer }
+        repRangeMax: { type: integer }
+        targetSeconds: { type: integer, description: For timed exercises (plank) }
+        targetRir: { type: integer, minimum: 0, maximum: 4 }
+        restSeconds: { type: integer, description: Only for SINGLE blocks; supersets use restAfterRoundSeconds }
+
+    AssessmentProtocol:
+      type: object
+      description: |
+        Assessment only. The engine's decision table, played by the app as a lookup: after a ramp set the app looks up
+        the logged RIR in `jump` and moves that many steps up the `ladder` (0 = done). For MAX_REPS/MAX_HOLD the app
+        records one all-out set.
+      required: [mode]
+      properties:
+        mode: { type: string, enum: [RAMP, MAX_REPS, MAX_HOLD] }
+        instructionDe: { type: string, examples: ['10–12 saubere Wiederholungen, aufhören, wenn noch 2–3 gingen.'] }
+        targetReps: { type: integer, examples: [12] }
+        ladder:
+          type: array
+          items: { $ref: '#/components/schemas/Load' }
+        startIndex: { type: integer }
+        jump:
+          type: array
+          items:
+            type: object
+            required: [minRir, steps]
+            properties:
+              minRir: { type: integer, description: 'Applies when logged RIR >= minRir (3 = "3+", 6 = "6+")' }
+              steps: { type: integer, description: 0 = stop, this exercise is done }
+          examples: [[{ minRir: 6, steps: 2 }, { minRir: 4, steps: 1 }, { minRir: 0, steps: 0 }]]
+        maxSets: { type: integer, examples: [4] }
+        restSeconds: { type: integer, examples: [90] }
+
+    SessionLog:
+      type: object
+      required: [clientLogId, planVersion, startedAt, finishedAt, sets, feedback]
+      properties:
+        clientLogId: { type: string, format: uuid, description: UUIDv7 created when the session starts }
+        planVersion: { type: integer }
+        deviceTime: { type: string, format: date-time, description: Device clock at upload (clock-skew check) }
+        startedAt: { type: string, format: date-time }
+        finishedAt: { type: string, format: date-time }
+        warmupSkipped: { type: boolean }
+        sets:
+          type: array
+          items: { $ref: '#/components/schemas/SetLog' }
+        skippedExercises:
+          type: array
+          items:
+            type: object
+            properties:
+              slotId: { type: integer, format: int64 }
+              reason: { type: string, enum: [PAIN, EQUIPMENT, TIME, OTHER] }
+        feedback: { $ref: '#/components/schemas/Feedback' }
+        appVersion: { type: string }
+
+    SetLog:
+      type: object
+      required: [slotId, exerciseId, setNo, rir, completedAt]
+      properties:
+        slotId: { type: integer, format: int64 }
+        exerciseId: { type: string }
+        setNo: { type: integer }
+        reps: { type: integer, minimum: 0, maximum: 100 }
+        seconds: { type: integer, minimum: 0, maximum: 600 }
+        load:
+          description: The load actually used (may differ from the plan via ±)
+          $ref: '#/components/schemas/Load'
+        rir:
+          type: integer
+          minimum: 0
+          maximum: 6
+          description: 'Reps in reserve; regular sets offer 0/1/2/3 (3 = "3+"); assessment ramp sets allow up to 6 ("6+")'
+        assessmentStep: { type: integer, description: Index in the assessment ladder }
+        completedAt: { type: string, format: date-time }
+
+    PainLocation:
+      type: string
+      enum: [SHOULDER, ELBOW, WRIST, NECK, UPPER_BACK, LOWER_BACK, HIP, KNEE, ANKLE, OTHER]
+
+    Feedback:
+      type: object
+      required: [effort, soreness]
+      properties:
+        effort: { type: integer, minimum: 1, maximum: 10 }
+        soreness: { type: integer, minimum: 0, maximum: 3, description: '0 keiner, 1 leicht, 2 mittel, 3 stark' }
+        painFlags:
+          type: array
+          items:
+            type: object
+            required: [location, side, severity]
+            properties:
+              location: { $ref: '#/components/schemas/PainLocation' }
+              side: { type: string, enum: [LEFT, RIGHT, BOTH, NONE] }
+              severity: { type: integer, minimum: 1, maximum: 3, description: '1 leicht, 2 deutlich, 3 stark' }
+              exerciseId: { type: string }
+              note: { type: string, maxLength: 200 }
+        openFlagAnswers:
+          type: array
+          description: Answers to "Noch Schmerzen?" for open flags
+          items:
+            type: object
+            required: [painFlagId, stillPainful]
+            properties:
+              painFlagId: { type: integer, format: int64 }
+              stillPainful: { type: boolean }
+        note: { type: string, maxLength: 500 }
+
+    LogResult:
+      type: object
+      required: [logId, duplicate, personalRecords]
+      properties:
+        logId: { type: integer, format: int64 }
+        duplicate: { type: boolean }
+        personalRecords:
+          type: array
+          items:
+            type: object
+            required: [exerciseId, nameDe, kind, textDe]
+            properties:
+              exerciseId: { type: string }
+              nameDe: { type: string }
+              kind: { type: string, enum: [E1RM, REPS_AT_LOAD, LOAD, SECONDS, MAX_REPS] }
+              textDe: { type: string, examples: ['16 kg × 12 (vorher 16 kg × 11)'] }
+        assessmentResults:
+          type: array
+          description: Only after an assessment session
+          items:
+            type: object
+            properties:
+              exerciseId: { type: string }
+              nameDe: { type: string }
+              startLoad: { $ref: '#/components/schemas/Load' }
+              textDe: { type: string, examples: ['Start: 13,5 kg · 3 × 10'] }
+        engineMessagesDe:
+          type: array
+          items: { type: string }
+          examples: [['Goblet Squat: nächstes Mal 18 kg.']]
+        next:
+          type: object
+          properties:
+            sessionId: { type: integer, format: int64 }
+            titleDe: { type: string }
+            suggestedDate: { type: string, format: date }
+
+    SkipReason:
+      type: string
+      enum: [NO_TIME, SICK, PAIN, TRAVEL, OTHER]
+
+    Week:
+      type: object
+      required: [isoWeek, days, done, target, minimum]
+      properties:
+        isoWeek: { type: string, examples: ['2027-W09'] }
+        done: { type: integer }
+        target: { type: integer }
+        minimum: { type: integer }
+        football:
+          type: object
+          properties:
+            planned: { type: boolean }
+            weekday: { $ref: '#/components/schemas/Weekday' }
+            actual: { type: string, enum: [PLAYED, CANCELLED, UNKNOWN] }
+        days:
+          type: array
+          minItems: 7
+          maxItems: 7
+          items:
+            type: object
+            required: [date, state]
+            properties:
+              date: { type: string, format: date }
+              state: { type: string, enum: [DONE, SUGGESTED, REST, FOOTBALL, BLOCKED_BEFORE_FOOTBALL, PAUSED] }
+              sessionId: { type: integer, format: int64 }
+              titleDe: { type: string }
+
+    OpenPainFlag:
+      type: object
+      required: [id, location, side, severity, sinceDate, textDe]
+      properties:
+        id: { type: integer, format: int64 }
+        location: { $ref: '#/components/schemas/PainLocation' }
+        side: { type: string, enum: [LEFT, RIGHT, BOTH, NONE] }
+        severity: { type: integer }
+        sinceDate: { type: string, format: date }
+        textDe: { type: string, examples: ['Schulter rechts'] }
+
+    MediaSource:
+      type: object
+      required: [mediaUrl, source, license]
+      properties:
+        mediaUrl: { type: string }
+        exerciseNameDe: { type: string }
+        source: { type: string, enum: [FREE_EXERCISE_DB, WGER, OWN] }
+        sourceRef: { type: string, examples: [Goblet_Squat/0.jpg] }
+        license: { type: string, examples: [Unlicense, CC BY-SA 4.0, eigene Aufnahme] }
+        author: { type: string }
+        sourceUrl: { type: string, format: uri }

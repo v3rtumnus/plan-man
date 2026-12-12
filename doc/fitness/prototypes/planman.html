@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta content="maximum-scale=1.0, initial-scale=1.0, width=device-width" name="viewport">
+<title>Training · Plan-Man (Prototyp)</title>
+<meta name="claude:search" content="Admin dashboard prototype in a Bootstrap NiceAdmin look for a strength-training module: weekly plan with football toggle, upcoming sessions, progress charts, dumbbell steps and resistance band ladder, exercise catalog and a monthly review to edit and approve. German UI, sample data.">
+<link href="https://fonts.googleapis.com/css?family=Open+Sans:300,400,600,700|Nunito:300,400,600,700|Poppins:300,400,500,600,700" rel="stylesheet">
+<link href="assets/bootstrap.min.css" rel="stylesheet">
+<link href="assets/bootstrap-icons.css" rel="stylesheet">
+<link href="assets/style.css" rel="stylesheet">
+<style>
+/* prototype-only additions, in plan-man's palette */
+.proto-note{position:fixed;right:12px;bottom:76px;z-index:1100;font-size:12px;background:#012970;color:#fff;padding:6px 10px;border-radius:8px;opacity:.85}
+.proto-note a{color:#cfe0ff}
+@media (min-width:768px){.proto-note{bottom:12px}}
+.fit-week{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.fit-day{border:1px solid #e6eaf5;border-radius:10px;padding:8px 4px;text-align:center;min-height:92px;background:#fff}
+.fit-day .d{font-size:12px;color:#899bbd;font-weight:600}
+.fit-day .n{font-weight:700;color:#012970}
+.fit-day .s{font-size:12px;margin-top:4px}
+.fit-day.today{border:2px solid #4154f1}
+.fit-day.done{background:#eefaf3}
+.fit-day.blocked{background:repeating-linear-gradient(135deg,#fff,#fff 6px,#f3f5fa 6px,#f3f5fa 12px)}
+.blocks{display:grid;grid-template-columns:repeat(6,1fr);gap:4px}
+.blk{border-radius:6px;padding:6px 4px;text-align:center;font-size:12px;background:#e9edf7;color:#5f6f94}
+.blk.past{background:#d7f3e3;color:#1c7c45}
+.blk.cur{background:#4154f1;color:#fff;font-weight:700}
+.blk.deload{background:#fff3cd;color:#8a6d00}
+.thumb{width:44px;height:44px;border-radius:8px;object-fit:cover;background:#f6f9ff;border:1px solid #e6eaf5}
+.thumb.ph{display:inline-grid;place-items:center;color:#899bbd;font-size:18px}
+.pat{white-space:nowrap;font-size:11px;font-weight:700;padding:3px 6px;border-radius:6px;background:#e0e8ff;color:#4154f1}
+.swatch{display:inline-block;width:16px;height:16px;border-radius:50%;border:2px solid rgba(0,0,0,.15);vertical-align:-3px}
+.step-chip{display:inline-flex;align-items:center;gap:4px;border:1px solid #cdd5ea;border-radius:999px;padding:4px 10px;margin:3px;font-weight:600;font-size:14px;cursor:pointer;background:#fff;color:#012970}
+.step-chip.off{opacity:.45;text-decoration:line-through}
+.ev{display:flex;gap:10px;padding:10px 0;border-top:1px solid #eef1f7}
+.ev:first-child{border-top:0}
+.ev i{font-size:18px}
+.chg{background:#fff8e1}
+.chart-box{position:relative;height:260px}
+.qr{width:180px;height:180px;image-rendering:pixelated;border:8px solid #fff;outline:1px solid #e6eaf5}
+.diff{font-size:12px;font-weight:700;padding:2px 6px;border-radius:6px}
+.diff.new{background:#fff3cd;color:#8a6d00}
+.check{padding:6px 0;border-top:1px solid #eef1f7}
+.check:first-child{border-top:0}
+.mini-bar{height:8px;border-radius:4px;background:#e9edf7;position:relative}
+.mini-bar span{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:#4154f1}
+td .form-select-sm,td .form-control-sm{min-width:120px}
+.nav-tabs-bordered .nav-link{white-space:nowrap}
+.fitness-tabs{overflow-x:auto;flex-wrap:nowrap}
+</style>
+</head>
+<body>
+
+<header id="header" class="header fixed-top d-flex align-items-center">
+  <div class="d-flex align-items-center justify-content-between">
+    <a href="index.html" class="logo d-flex align-items-center"><span class="d-none d-lg-block">Plan-Man</span></a>
+    <i class="bi bi-list toggle-sidebar-btn" onclick="document.body.classList.toggle('toggle-sidebar')"></i>
+  </div>
+  <nav class="header-nav ms-auto">
+    <ul class="d-flex align-items-center">
+      <li class="nav-item dropdown">
+        <a class="nav-link nav-icon" href="#" data-bs-toggle="dropdown" aria-label="Benachrichtigungen">
+          <i class="bi bi-bell"></i><span class="badge bg-primary badge-number">1</span>
+        </a>
+        <ul class="dropdown-menu dropdown-menu-end dropdown-menu-arrow notifications">
+          <li class="dropdown-header">1 neue Benachrichtigung</li>
+          <li><hr class="dropdown-divider"></li>
+          <li class="notification-item"><i class="bi bi-clipboard2-pulse text-primary"></i>
+            <div><h4>Trainings-Review Februar bereit</h4><p>Vorschlag für Block 3 – bitte prüfen und freigeben.</p><p>vor 2 Tagen</p></div></li>
+        </ul>
+      </li>
+      <li class="nav-item pe-3"><a class="nav-link nav-profile d-flex align-items-center pe-0" href="#"><span class="d-none d-md-block ps-2">michael</span></a></li>
+    </ul>
+  </nav>
+</header>
+
+<aside id="sidebar" class="sidebar">
+  <ul class="sidebar-nav" id="sidebar-nav">
+    <li class="nav-item"><a class="nav-link collapsed" href="#"><i class="bi bi-grid"></i><span>Home</span></a></li>
+    <li class="nav-item"><a class="nav-link collapsed" href="#"><i class="bi bi-cart2"></i><span>Ausgaben</span><i class="bi bi-chevron-down ms-auto"></i></a></li>
+    <li class="nav-item"><a class="nav-link collapsed" href="#"><i class="bi bi-bandaid"></i><span>Privatversicherung</span></a></li>
+    <li class="nav-item"><a class="nav-link collapsed" href="#"><i class="bi bi-calendar-check"></i><span>Monatsbilanz</span></a></li>
+    <li class="nav-item"><a class="nav-link collapsed" href="#"><i class="bi bi-house"></i><span>Kredit</span><i class="bi bi-chevron-down ms-auto"></i></a></li>
+    <li class="nav-item"><a class="nav-link collapsed" href="#"><i class="bi bi-bank"></i><span>Finanzübersicht</span></a></li>
+    <li class="nav-item"><a class="nav-link collapsed" href="#"><i class="bi bi-graph-up"></i><span>Wertpapiere</span><i class="bi bi-chevron-down ms-auto"></i></a></li>
+    <li class="nav-item">
+      <a class="nav-link" data-bs-target="#health-nav" data-bs-toggle="collapse" href="#"><i class="bi bi-heart-pulse"></i><span>Gesundheit</span><i class="bi bi-chevron-down ms-auto"></i></a>
+      <ul id="health-nav" class="nav-content collapse show" data-bs-parent="#sidebar-nav">
+        <li><a href="#"><i class="bi bi-circle"></i><span>Heute</span></a></li>
+        <li><a href="#" class="active"><i class="bi bi-circle"></i><span>Training</span></a></li>
+        <li><a href="#"><i class="bi bi-circle"></i><span>Ziel &amp; Verlauf</span></a></li>
+      </ul>
+    </li>
+  </ul>
+</aside>
+
+<main id="main" class="main">
+  <div class="pagetitle">
+    <h1>Training</h1>
+    <nav><ol class="breadcrumb"><li class="breadcrumb-item"><a href="#">Gesundheit</a></li>
+      <li class="breadcrumb-item active">Diese Woche: Krafttraining 0 von 3 · Fußball gespielt</li></ol></nav>
+  </div>
+
+  <nav class="health-tabs" aria-label="Gesundheit">
+    <a href="#" class="health-tab">Heute</a><a href="#" class="health-tab">Woche</a>
+    <a href="#" class="health-tab active" aria-current="page">Training</a><a href="#" class="health-tab">Ziel</a>
+  </nav>
+
+  <ul class="nav nav-tabs nav-tabs-bordered fitness-tabs mb-3" role="tablist">
+    <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#t-plan" id="tab-plan">Plan</button></li>
+    <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#t-progress" id="tab-progress">Fortschritt</button></li>
+    <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#t-equipment" id="tab-equipment">Ausrüstung</button></li>
+    <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#t-catalog" id="tab-catalog">Übungen</button></li>
+    <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#t-review" id="tab-review">Review <span class="badge bg-primary">1</span></button></li>
+  </ul>
+
+  <div class="tab-content">
+
+  <!-- ===================== PLAN ===================== -->
+  <div class="tab-pane fade show active" id="t-plan" role="tabpanel">
+    <div class="alert alert-primary d-none" id="plan-alert"></div>
+    <div class="row">
+      <div class="col-lg-7">
+        <div class="card"><div class="card-body pt-3">
+          <div class="d-flex justify-content-between align-items-baseline">
+            <h5 class="card-title pt-0 pb-2">Diese Woche · KW 9 (1.–7. März)</h5>
+            <span class="small text-muted">0 von 3 · mind. 2</span>
+          </div>
+          <div class="fit-week" id="week"></div>
+          <div class="d-flex flex-wrap gap-3 align-items-center mt-3">
+            <div class="form-check form-switch m-0">
+              <input class="form-check-input" type="checkbox" id="football" checked onchange="renderWeek()">
+              <label class="form-check-label" for="football">Fußball diese Woche</label>
+            </div>
+            <select class="form-select form-select-sm w-auto" id="footballDay" onchange="renderWeek()">
+              <option value="1">Montag</option><option value="2" selected>Dienstag</option><option value="3">Mittwoch</option><option value="4">Donnerstag</option>
+            </select>
+            <span class="small text-muted" id="weekNote">Tag vor dem Fußball: keine Einheit vorgeschlagen.</span>
+          </div>
+        </div></div>
+
+        <div class="card"><div class="card-body pt-3">
+          <h5 class="card-title pt-0 pb-2">Nächste Einheiten</h5>
+          <div class="list-group list-group-flush">
+            <div class="list-group-item px-0">
+              <div class="d-flex justify-content-between align-items-center">
+                <div><b>Einheit 22 · Plan A</b> <span class="badge bg-light text-primary">heute vorgeschlagen</span><div class="small text-muted">Mi 3.3. · ≈ 29 min · Goblet Squat 16 kg, Kniender Latzug Grün, Floor Press 2 × 10 kg, Face Pull Gelb, Hip Thrust 16 kg, Unterarmstütz 40 s</div></div>
+                <div class="dropdown"><button class="btn btn-sm btn-outline-primary" data-bs-toggle="dropdown">…</button>
+                  <ul class="dropdown-menu dropdown-menu-end"><li><a class="dropdown-item" href="#" onclick="planMsg('Einheit 22 auf Do 4.3. verschoben.')">Verschieben</a></li><li><a class="dropdown-item" href="#" onclick="planMsg('Einheit 22 übersprungen – als Nächstes kommt Plan B.')">Überspringen</a></li></ul></div>
+              </div>
+            </div>
+            <div class="list-group-item px-0"><b>Einheit 23 · Plan B</b><div class="small text-muted">Fr 5.3. · ≈ 30 min · Rumänisches Kreuzheben 2 × 13,5 kg, Rudern Schwarz, Schulterdrücken 2 × 6,5 kg <span class="badge bg-warning text-dark">Schmerz-Anpassung</span>, Außenrotation Gelb, Bulgarian Split Squat 2 × 6,5 kg, Pallof Press Rot</div></div>
+            <div class="list-group-item px-0"><b>Einheit 24 · Plan A</b> <span class="badge bg-light text-dark">Liegestütz-Test am Anfang</span><div class="small text-muted">So 7.3. · ≈ 30 min</div></div>
+          </div>
+        </div></div>
+
+        <div class="card"><div class="card-body pt-3">
+          <h5 class="card-title pt-0 pb-2">Plan A und Plan B · Block 2</h5>
+          <div class="table-responsive">
+          <table class="table table-sm align-middle mb-0">
+            <thead><tr><th></th><th>Übung</th><th>Runden × Wdh.</th><th>Aktuell</th><th>Status</th></tr></thead>
+            <tbody id="templates"></tbody>
+          </table></div>
+        </div></div>
+      </div>
+
+      <div class="col-lg-5">
+        <div class="card"><div class="card-body pt-3">
+          <h5 class="card-title pt-0 pb-2">Block 2 · Woche 3 von 6</h5>
+          <div class="blocks mb-2">
+            <div class="blk past">W1<br>15.2.</div><div class="blk past">W2<br>22.2.</div><div class="blk cur">W3<br>1.3.</div><div class="blk">W4<br>8.3.</div><div class="blk">W5<br>15.3.</div><div class="blk deload">W6<br>Deload</div>
+          </div>
+          <div class="small text-muted">Deload 22.–28. März: eine Runde weniger, gleiches Gewicht, 4 Wdh. Reserve. Danach Block 3 (aus dem Review, sobald freigegeben).</div>
+          <hr>
+          <div class="d-flex justify-content-between"><span>Einstufung</span><span class="small">4.1.2027 · <a href="#" onclick="planMsg('Neue Einstufung als nächste Einheit eingeplant.')">neu einstufen</a></span></div>
+          <div class="d-flex justify-content-between mt-1"><span>Liegestütz-Test</span><span class="small">zuletzt 1.2. (21) · nächster So 7.3.</span></div>
+        </div></div>
+
+        <div class="card"><div class="card-body pt-3">
+          <h5 class="card-title pt-0 pb-2">Was die Regel-Engine entschieden hat</h5>
+          <div class="ev"><i class="bi bi-arrow-up-circle text-success"></i><div><b>Goblet Squat</b>: 3 × 11 mit 2 Reserve → Ziel 12 Wdh.<div class="small text-muted">So 28.2. · Einheit 21</div></div></div>
+          <div class="ev"><i class="bi bi-bandaid text-warning"></i><div><b>Schulterdrücken</b>: Schmerz Schulter rechts (leicht) → 6,5 kg statt 8 kg, 3 Reserve, keine Steigerung<div class="small text-muted">Fr 26.2. · Einheit 20</div></div></div>
+          <div class="ev"><i class="bi bi-pause-circle text-secondary"></i><div><b>Floor Press</b>: 3 Einheiten ohne Fortschritt (10 kg × 11) → nächster Block: anderer Wiederholungsbereich<div class="small text-muted">Fr 26.2.</div></div></div>
+          <div class="ev"><i class="bi bi-arrow-up-circle text-success"></i><div><b>Kniender Latzug</b>: Grün · 1 Schritt → 2 Schritte, Ziel 12 Wdh.<div class="small text-muted">Mi 24.2.</div></div></div>
+          <div class="ev"><i class="bi bi-calendar-event text-primary"></i><div><b>Fußball abgesagt</b> (KW 8) → Montag 22.2. freigegeben<div class="small text-muted">Mo 22.2.</div></div></div>
+        </div></div>
+
+        <div class="card"><div class="card-body pt-3">
+          <h5 class="card-title pt-0 pb-2">Training-App</h5>
+          <div class="d-flex justify-content-between align-items-center health-row"><div><b>Pixel 8</b><div class="small text-muted">gekoppelt 4.1. · zuletzt heute 07:12 · App 1.0.0</div></div><button class="btn btn-sm btn-outline-danger" onclick="this.closest('.health-row').classList.add('opacity-50');this.textContent='widerrufen';this.disabled=true">Widerrufen</button></div>
+          <button class="btn btn-primary mt-2" data-bs-toggle="modal" data-bs-target="#pairModal" onclick="startPair()"><i class="bi bi-qr-code me-1"></i>Gerät koppeln</button>
+          <div class="small text-muted mt-2">Die App läuft unter <b>training.altenburger.io</b> (nur WLAN/VPN). Koppeln gibt dem Gerät einen eigenen Schlüssel nur für Trainingsdaten.</div>
+        </div></div>
+
+        <div class="card"><div class="card-body pt-3">
+          <h5 class="card-title pt-0 pb-2">Einstellungen</h5>
+          <div class="row g-2 align-items-center">
+            <div class="col-7">Einheiten pro Woche</div><div class="col-5"><select class="form-select form-select-sm"><option>2</option><option selected>3</option><option>4</option></select></div>
+            <div class="col-7">Im Plan ab</div><div class="col-5"><select class="form-select form-select-sm"><option>1</option><option selected>2</option></select></div>
+            <div class="col-7">Dauer</div><div class="col-5"><select class="form-select form-select-sm"><option>25 min</option><option selected>30 min</option><option>40 min</option></select></div>
+            <div class="col-12">Bevorzugte Tage</div>
+            <div class="col-12" id="prefDays"></div>
+            <div class="col-7">Fußball normalerweise</div><div class="col-5"><select class="form-select form-select-sm"><option>aus</option><option selected>Dienstag</option></select></div>
+            <div class="col-7">Erinnerung an Trainingstagen</div><div class="col-5"><input class="form-control form-control-sm" type="time" value="17:30"></div>
+          </div>
+          <div class="small text-muted mt-2">Erinnerungen zählen zu den höchstens zwei Gesundheits-Pushes pro Tag; während einer Pause keine.</div>
+        </div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== FORTSCHRITT ===================== -->
+  <div class="tab-pane fade" id="t-progress" role="tabpanel">
+    <div class="row g-3 mb-3">
+      <div class="col-6 col-lg-3"><div class="card health-tile h-100 mb-0"><div class="card-body pt-3 pb-3"><div class="small text-muted">Einheiten (4 Wochen)</div><div class="health-tile-value">11 von 12</div><div class="small text-muted">92 %</div></div></div></div>
+      <div class="col-6 col-lg-3"><div class="card health-tile h-100 mb-0"><div class="card-body pt-3 pb-3"><div class="small text-muted">Wochen im Plan (≥ 2)</div><div class="health-tile-value">8 von 8</div><div class="small text-muted">seit 4.1.</div></div></div></div>
+      <div class="col-6 col-lg-3"><div class="card health-tile h-100 mb-0"><div class="card-body pt-3 pb-3"><div class="small text-muted">Rekorde im Februar</div><div class="health-tile-value">9</div><div class="small text-muted">Jänner: 14</div></div></div></div>
+      <div class="col-6 col-lg-3"><div class="card health-tile h-100 mb-0"><div class="card-body pt-3 pb-3"><div class="small text-muted">Schmerzmeldungen</div><div class="health-tile-value">1 offen</div><div class="small text-muted">Schulter rechts, leicht</div></div></div></div>
+    </div>
+    <div class="row">
+      <div class="col-lg-7">
+        <div class="card"><div class="card-body pt-3">
+          <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <h5 class="card-title pt-0 pb-0 mb-0">Geschätztes Maximum (1RM) pro Woche</h5>
+            <select class="form-select form-select-sm w-auto" id="exSel" onchange="drawE1rm()"></select>
+          </div>
+          <div class="small text-muted mb-2" id="e1rmSub"></div>
+          <div class="chart-box"><canvas id="e1rmChart" aria-label="Geschätztes Maximum pro Woche"></canvas></div>
+          <details class="mt-2"><summary class="small">Als Tabelle</summary><table class="table table-sm small mt-2"><thead><tr><th>Woche</th><th>Bester Satz</th><th>1RM geschätzt</th></tr></thead><tbody id="e1rmTable"></tbody></table></details>
+        </div></div>
+        <div class="card"><div class="card-body pt-3">
+          <h5 class="card-title pt-0 pb-1">Einheiten pro Woche</h5>
+          <div class="small text-muted mb-2">Ziel 3, im Plan ab 2 · KW 6 Deload</div>
+          <div class="chart-box" style="height:220px"><canvas id="adhChart" aria-label="Einheiten pro Woche"></canvas></div>
+        </div></div>
+      </div>
+      <div class="col-lg-5">
+        <div class="card"><div class="card-body pt-3">
+          <h5 class="card-title pt-0 pb-1">Harte Sätze pro Muskelgruppe · diese Woche</h5>
+          <div class="small text-muted mb-2">Plan A/B/A · Grenzen 4–12 Sätze (Hauptmuskel 1, Nebenmuskel ½)</div>
+          <div class="chart-box" style="height:330px"><canvas id="volChart" aria-label="Sätze pro Muskelgruppe"></canvas></div>
+        </div></div>
+        <div class="card"><div class="card-body pt-3">
+          <h5 class="card-title pt-0 pb-2">Persönliche Rekorde</h5>
+          <table class="table table-sm align-middle mb-0 small">
+            <thead><tr><th>Übung</th><th>Rekord</th><th>am</th></tr></thead>
+            <tbody>
+              <tr><td>Goblet Squat</td><td>16 kg × 11 <span class="text-muted">(1RM ≈ 23,5)</span></td><td>24.2.</td></tr>
+              <tr><td>Rumänisches Kreuzheben</td><td>2 × 13,5 kg × 12</td><td>26.2.</td></tr>
+              <tr><td>Floor Press</td><td>2 × 10 kg × 11</td><td>12.2.</td></tr>
+              <tr><td>Schulterdrücken</td><td>2 × 8 kg × 10</td><td>19.2.</td></tr>
+              <tr><td>Kniender Latzug</td><td>Grün · 2 Schritte × 13</td><td>28.2.</td></tr>
+              <tr><td>Liegestütze (Test)</td><td>21</td><td>1.2.</td></tr>
+              <tr><td>Unterarmstütz</td><td>55 s</td><td>21.2.</td></tr>
+            </tbody>
+          </table>
+        </div></div>
+      </div>
+    </div>
+    <div class="card"><div class="card-body pt-3">
+      <h5 class="card-title pt-0 pb-2">Übungen im Überblick</h5>
+      <div class="table-responsive"><table class="table table-sm align-middle mb-0">
+        <thead><tr><th>Übung</th><th>Aktuell</th><th>vor 4 Wochen</th><th>Trend</th><th>Status</th></tr></thead>
+        <tbody>
+          <tr><td>Goblet Squat</td><td>16 kg · 3 × 12</td><td>13,5 kg · 3 × 10</td><td class="text-success">+21 %</td><td><span class="badge bg-success">Fortschritt</span></td></tr>
+          <tr><td>Rumänisches Kreuzheben</td><td>2 × 13,5 kg · 3 × 10</td><td>2 × 11,5 kg · 3 × 11</td><td class="text-success">+14 %</td><td><span class="badge bg-success">Fortschritt</span></td></tr>
+          <tr><td>Floor Press</td><td>2 × 10 kg · 3 × 11</td><td>2 × 10 kg · 3 × 10</td><td class="text-muted">+2 %</td><td><span class="badge bg-warning text-dark">Stillstand · 3 Einheiten</span></td></tr>
+          <tr><td>Schulterdrücken</td><td>2 × 6,5 kg · 3 × 9</td><td>2 × 8 kg · 3 × 8</td><td class="text-muted">−6 %</td><td><span class="badge bg-warning text-dark">Schmerz-Anpassung</span></td></tr>
+          <tr><td>Kniender Latzug</td><td>Grün · 2 Schritte · 3 × 13</td><td>Rot · 3 Schritte · 3 × 15</td><td class="text-success">+18 %</td><td><span class="badge bg-success">Fortschritt</span></td></tr>
+          <tr><td>Face Pull</td><td>Gelb · 2 Schritte · 3 × 16</td><td>Gelb · 1 Schritt · 3 × 18</td><td class="text-success">+8 %</td><td><span class="badge bg-success">Fortschritt</span></td></tr>
+        </tbody></table></div>
+    </div></div>
+  </div>
+
+  <!-- ===================== AUSRÜSTUNG ===================== -->
+  <div class="tab-pane fade" id="t-equipment" role="tabpanel">
+    <div class="row">
+      <div class="col-lg-6">
+        <div class="card"><div class="card-body pt-3">
+          <h5 class="card-title pt-0 pb-1">Kurzhanteln · BRAINGAIN 24 kg (Paar)</h5>
+          <div class="small text-muted mb-2">Stufen pro Hantel. Die Progression springt nur zwischen aktiven Stufen. Antippen = aktiv/inaktiv.</div>
+          <div id="dbSteps"></div>
+          <div class="input-group input-group-sm mt-2" style="max-width:260px"><input class="form-control" id="newStep" type="number" step="0.5" placeholder="z. B. 26"><span class="input-group-text">kg</span><button class="btn btn-outline-primary" onclick="addStep()">Stufe hinzufügen</button></div>
+        </div></div>
+        <div class="card"><div class="card-body pt-3">
+          <h5 class="card-title pt-0 pb-1">Türanker</h5>
+          <table class="table table-sm mb-0">
+            <tr><td><b>oben</b></td><td class="small">Tür oben eingeklemmt, über Kopfhöhe · Latzug, Face Pull, Straight-Arm Pulldown</td></tr>
+            <tr><td><b>Mitte</b></td><td class="small">Brust- bis Ellbogenhöhe · Rudern, Außenrotation, Pallof Press, Brustdrücken</td></tr>
+            <tr><td><b>unten</b></td><td class="small">knapp über dem Boden · Pull-Through, Kickback</td></tr>
+          </table>
+          <div class="small text-muted mt-2"><i class="bi bi-exclamation-triangle"></i> Anker auf der Scharnierseite, Tür geht von dir weg auf, Tür abschließen.</div>
+        </div></div>
+        <div class="card"><div class="card-body pt-3">
+          <h5 class="card-title pt-0 pb-1">Zu Hause</h5>
+          <div class="form-check"><input class="form-check-input" type="checkbox" checked id="h1"><label class="form-check-label" for="h1">Stabiler Stuhl <span class="small text-muted">(Rudern einarmig, Bulgarian Split Squat)</span></label></div>
+          <div class="form-check"><input class="form-check-input" type="checkbox" checked id="h2"><label class="form-check-label" for="h2">Sofakante <span class="small text-muted">(Hip Thrust, Liegestütze erhöht)</span></label></div>
+          <div class="form-check"><input class="form-check-input" type="checkbox" checked id="h3"><label class="form-check-label" for="h3">Treppenstufe <span class="small text-muted">(Step-up, Wadenheben, Füße erhöht)</span></label></div>
+          <div class="form-check"><input class="form-check-input" type="checkbox" checked id="h4"><label class="form-check-label" for="h4">Boden / Matte</label></div>
+        </div></div>
+        <div class="card"><div class="card-body pt-3">
+          <h5 class="card-title pt-0 pb-1">Später möglich</h5>
+          <div class="small text-muted mb-2">Neue Geräte brauchen keinen Code: sie bringen eine Fähigkeit mit, und Übungen, die sie verlangen, werden verfügbar.</div>
+          <div class="health-row"><div><b>Schlingentrainer</b><div class="small text-muted">Fähigkeit SUSPENSION_TRAINER · 4 Übungen im Katalog</div></div><button class="btn btn-sm btn-outline-primary" onclick="addLater(this,4)">Hinzufügen</button></div>
+          <div class="health-row"><div><b>Klimmzugstange (Wand)</b><div class="small text-muted">Fähigkeit PULLUP_BAR · 3 Übungen im Katalog</div></div><button class="btn btn-sm btn-outline-primary" onclick="addLater(this,3)">Hinzufügen</button></div>
+        </div></div>
+      </div>
+      <div class="col-lg-6">
+        <div class="card"><div class="card-body pt-3">
+          <h5 class="card-title pt-0 pb-1">Tube-Bänder · NEOLYMP (5 Bänder) <span class="badge bg-warning text-dark">nach Lieferung prüfen</span></h5>
+          <div class="small text-muted mb-2">Farben und Werte sind Platzhalter. Änderungen berechnen die Stufenleiter sofort neu.</div>
+          <table class="table table-sm align-middle"><thead><tr><th>Farbe</th><th>Name</th><th style="width:120px">Nennwert</th></tr></thead><tbody id="bandRows"></tbody></table>
+          <h6 class="mt-3 mb-1" style="color:#012970;font-weight:700">Stufenleiter (Kombinationen)</h6>
+          <div class="small text-muted mb-2">Alle Kombinationen, sortiert; eine Stufe zählt nur, wenn sie ≥ 2 kg über der vorigen liegt; liegen zwei näher beisammen, gewinnt die mit weniger Bändern.</div>
+          <table class="table table-sm align-middle mb-0"><thead><tr><th>Stufe</th><th>Bänder</th><th>gesamt</th><th>aktiv</th></tr></thead><tbody id="ladder"></tbody></table>
+        </div></div>
+        <div class="card"><div class="card-body pt-3">
+          <h5 class="card-title pt-0 pb-1">Abstand zur Tür</h5>
+          <div class="row g-2">
+            <div class="col-4"><label class="small text-muted">Stufe 1</label><input class="form-control form-control-sm" value="1 Schritt"></div>
+            <div class="col-4"><label class="small text-muted">Stufe 2</label><input class="form-control form-control-sm" value="2 Schritte"></div>
+            <div class="col-4"><label class="small text-muted">Stufe 3</label><input class="form-control form-control-sm" value="3 Schritte"></div>
+          </div>
+          <div class="small text-muted mt-2">Progression bei Bändern: Wiederholungen → Abstand 1 → 2 → 3 → nächste Stufe mit Abstand 1.</div>
+        </div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== ÜBUNGEN ===================== -->
+  <div class="tab-pane fade" id="t-catalog" role="tabpanel">
+    <div class="card"><div class="card-body pt-3">
+      <div class="d-flex flex-wrap gap-2 align-items-center mb-2">
+        <h5 class="card-title pt-0 pb-0 mb-0 me-auto">Übungskatalog</h5>
+        <select class="form-select form-select-sm w-auto" id="fPat" onchange="renderCatalog()"><option value="">Alle Muster</option></select>
+        <select class="form-select form-select-sm w-auto" id="fEq" onchange="renderCatalog()"><option value="">Alle Geräte</option><option>Kurzhanteln</option><option>Band</option><option>Körpergewicht</option></select>
+        <input class="form-control form-control-sm w-auto" id="fQ" placeholder="Suchen" oninput="renderCatalog()">
+        <button class="btn btn-sm btn-primary" onclick="openEx(-1)"><i class="bi bi-plus-lg"></i> Neue Übung</button>
+      </div>
+      <div class="table-responsive"><table class="table table-sm align-middle mb-0">
+        <thead><tr><th></th><th>Übung</th><th>Muster</th><th>Geräte</th><th>Schwierigkeit</th><th>Varianten</th><th>Bild</th></tr></thead>
+        <tbody id="catalog"></tbody></table></div>
+      <div class="small text-muted mt-2">Bilder: <a href="sources.html">Quellen &amp; Lizenzen</a> · ✅ passend · ≈ Vorlage (Kabel statt Band, Kettlebell statt Hantel) · ❌ fehlt (eigenes Foto empfohlen)</div>
+    </div></div>
+  </div>
+
+  <!-- ===================== REVIEW ===================== -->
+  <div class="tab-pane fade" id="t-review" role="tabpanel">
+    <div class="alert alert-success d-none" id="rev-ok"></div>
+    <div class="row">
+      <div class="col-lg-8">
+        <div class="card"><div class="card-body pt-3">
+          <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
+            <div><h5 class="card-title pt-0 pb-0 mb-0">Monats-Review Februar 2027</h5>
+              <div class="small text-muted">erstellt Mo 1.3. 05:46 · Claude Opus 5.5 · 14 210 / 2 080 Tokens · 0,10 $ · Sicherheit: mittel</div></div>
+            <span class="badge bg-primary" id="rev-status">Entwurf – wartet auf Freigabe</span>
+          </div>
+          <h6 class="mt-3" style="color:#012970;font-weight:700">Kurzfazit</h6>
+          <p class="mb-2">Starker Februar: 11 von 12 Einheiten, 9 Rekorde. Beine und Zugübungen legen stetig zu (Goblet Squat 13,5 → 16 kg, Rumänisches Kreuzheben 11,5 → 13,5 kg). Die Floor Press steht seit drei Einheiten bei 10 kg × 11 – Zeit für einen neuen Reiz. Die rechte Schulter hat sich am 26.2. einmal leicht gemeldet (Schulterdrücken); seither lief es mit 6,5 kg schmerzfrei.</p>
+          <div class="row small">
+            <div class="col-md-6"><b class="text-success">Gut</b><ul class="mb-2"><li>Keine Woche unter 2 Einheiten, Ø Anstrengung 7,1</li><li>Face Pull und Außenrotation in jeder Einheit</li><li>Band-Progression beim Latzug planmäßig (Grün erreicht)</li></ul></div>
+            <div class="col-md-6"><b class="text-warning">Achtung</b><ul class="mb-2"><li>Floor Press: Stillstand seit 3 Einheiten</li><li>Schulter rechts: Meldung noch offen, Schulterdrücken vorsichtig steigern</li></ul></div>
+          </div>
+
+          <div class="d-flex justify-content-between align-items-center mt-2">
+            <h6 class="mb-0" style="color:#012970;font-weight:700">Vorschlag Block 3 · 5 Wochen ab Mo 29.3. · Deload in Woche 5</h6>
+            <button class="btn btn-sm btn-outline-primary" id="editBtn" onclick="toggleEdit()"><i class="bi bi-pencil"></i> Bearbeiten</button>
+          </div>
+          <div class="table-responsive mt-2"><table class="table table-sm align-middle">
+            <thead><tr><th>Plan</th><th>Supersatz</th><th>Muster</th><th>Übung</th><th>Runden</th><th>Wdh.</th><th>Reserve</th></tr></thead>
+            <tbody id="proposal"></tbody></table></div>
+
+          <h6 style="color:#012970;font-weight:700">Volumen (harte Sätze pro Woche)</h6>
+          <table class="table table-sm align-middle small"><thead><tr><th>Muskelgruppe</th><th>jetzt</th><th>Änderung</th><th>neu</th><th>Grenzen</th><th>Grund</th></tr></thead>
+            <tbody>
+              <tr><td>Gesäß</td><td>8</td><td class="text-success">+1</td><td>9</td><td>4–12</td><td>Einbeiniger Hip Thrust, gute Erholung</td></tr>
+              <tr><td>Oberer Rücken</td><td>7,5</td><td class="text-success">+1</td><td>8,5</td><td>4–12</td><td>Gegengewicht zum Drücken, schulterfreundlich</td></tr>
+              <tr><td>Schulter vorne</td><td>6</td><td class="text-danger">−1</td><td>5</td><td>4–12</td><td>Offene Schmerzmeldung</td></tr>
+            </tbody></table>
+
+          <h6 style="color:#012970;font-weight:700">Begründung</h6>
+          <p class="small">Die Struktur bleibt, weil sie funktioniert und du kaum Einheiten verpasst. Für die Floor Press bringt eine Pause unten und ein niedrigerer Wiederholungsbereich einen neuen Reiz, ohne mehr Gewicht zu brauchen. Beim Schulterdrücken nimmt die einarmige Variante mit neutralem Griff Druck von der rechten Schulter; sie zählt weiter als vertikales Drücken. Hip Thrust und Unterarmstütz sind bei dir schnell leicht geworden – die einbeinige Variante und der Seitstütz bringen mehr ohne zusätzliches Gerät.</p>
+        </div></div>
+      </div>
+
+      <div class="col-lg-4">
+        <div class="card"><div class="card-body pt-3">
+          <h5 class="card-title pt-0 pb-2">Prüfung durch die Regel-Engine</h5>
+          <div id="checks"></div>
+          <div class="d-grid gap-2 mt-3">
+            <button class="btn btn-primary" id="approveBtn" onclick="approve()"><i class="bi bi-check2-circle"></i> Freigeben</button>
+            <button class="btn btn-outline-secondary" onclick="discard()">Verwerfen</button>
+          </div>
+          <div class="small text-muted mt-2">Nichts wird automatisch übernommen. Ohne Freigabe läuft Block 2 nach den Regeln weiter.</div>
+        </div></div>
+        <div class="card"><div class="card-body pt-3">
+          <h5 class="card-title pt-0 pb-2">Verlauf</h5>
+          <div class="health-row"><div><b>Februar 2027</b><div class="small text-muted">1.3. · Entwurf</div></div><span class="badge bg-primary" id="hist-feb">offen</span></div>
+          <div class="health-row"><div><b>Jänner 2027</b><div class="small text-muted">1. Versuch 1.2. fehlgeschlagen (KI nicht erreichbar), erstellt 2.2. · freigegeben 3.2. mit 1 Änderung → Block 2</div></div><span class="badge bg-success">freigegeben</span></div>
+        </div></div>
+      </div>
+    </div>
+  </div>
+
+  </div><!-- tab-content -->
+</main>
+
+<!-- Pair modal -->
+<div class="modal fade" id="pairModal" tabindex="-1"><div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+  <div class="modal-header"><h5 class="modal-title">Gerät koppeln</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+  <div class="modal-body text-center">
+    <canvas class="qr" id="qr" width="29" height="29"></canvas>
+    <div class="mt-2" style="font-size:26px;letter-spacing:.2em;font-weight:700;color:#012970">K7F2 9QXM</div>
+    <div class="small text-muted">Mit der Handy-Kamera scannen oder in der App eingeben · gültig noch <b id="pairLeft">10:00</b> · nur einmal</div>
+    <div class="small mt-2"><code>https://training.altenburger.io/#pair=K7F29QXM</code></div>
+  </div>
+</div></div></div>
+
+<!-- Exercise modal -->
+<div class="modal fade" id="exModal" tabindex="-1"><div class="modal-dialog modal-lg modal-dialog-scrollable"><div class="modal-content">
+  <div class="modal-header"><h5 class="modal-title" id="exTitle">Übung</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+  <div class="modal-body" id="exBody"></div>
+  <div class="modal-footer"><button class="btn btn-outline-secondary" data-bs-dismiss="modal">Abbrechen</button><button class="btn btn-primary" data-bs-dismiss="modal">Speichern</button></div>
+</div></div></div>
+
+<nav class="bottom-nav d-md-none" aria-label="Schnellnavigation">
+  <a href="#" class="bottom-nav-link"><i class="bi bi-grid"></i><span>Home</span></a>
+  <a href="#" class="bottom-nav-link"><i class="bi bi-cart2"></i><span>Ausgaben</span></a>
+  <div class="bottom-nav-add"><button type="button" class="bottom-nav-fab" aria-label="Eintragen"><i class="bi bi-plus-lg"></i></button></div>
+  <a href="#" class="bottom-nav-link active"><i class="bi bi-heart-pulse"></i><span>Gesundheit</span></a>
+  <button type="button" class="bottom-nav-link border-0 bg-transparent" onclick="document.body.classList.toggle('toggle-sidebar')"><i class="bi bi-list"></i><span>Menü</span></button>
+</nav>
+
+<div class="proto-note">Prototyp · Beispieldaten · <a href="index.html">Übersicht</a></div>
+
+<script src="assets/bootstrap.bundle.min.js"></script>
+<script src="assets/chart.umd.js"></script>
+<script>
+"use strict";
+const BLUE="#4154f1",GREY="#899bbd",TEXT="#012970",GRID="#eef1f7";
+const nf=d=>new Intl.NumberFormat("de-AT",{minimumFractionDigits:d,maximumFractionDigits:d});
+const $=s=>document.querySelector(s);
+function planMsg(t){const a=$("#plan-alert");a.textContent=t;a.classList.remove("d-none")}
+
+/* ---------- Plan: week ---------- */
+const WEEK=[["Mo","1.3."],["Di","2.3."],["Mi","3.3."],["Do","4.3."],["Fr","5.3."],["Sa","6.3."],["So","7.3."]];
+function renderWeek(){
+  const fb=$("#football").checked,fd=+$("#footballDay").value-1;
+  // rolling queue suggestion: last session So 28.2. → ≥1 rest day; no session on/the day before football; prefer Mi/Fr/So
+  // today = Mi (index 2); last session So 28.2. (index -1); ≥ 1 rest day; never on or the day before football; prefer Mi/Fr/So
+  const pref=[2,4,6],blocked=d=>fb&&(d===fd||d===fd-1);let last=-1;const sugg=[];
+  for(let d=2;d<7&&sugg.length<3;d++){
+    if(d-last<2||blocked(d))continue;
+    if(!pref.includes(d)&&d<6&&pref.includes(d+1)&&!blocked(d+1))continue;
+    sugg.push(d);last=d;
+  }
+  const codes=["A","B","A"];
+  $("#week").innerHTML=WEEK.map((w,i)=>{
+    let cls="fit-day",s="<span class='text-muted'>Ruhetag</span>";
+    if(fb&&i===fd){s="⚽ Fußball<br><span class='text-success small'>"+(i<2?"gespielt":"geplant")+"</span>"}
+    else if(fb&&i===fd-1){cls+=" blocked";s="<span class='text-muted'>vor Fußball</span>"}
+    const k=sugg.indexOf(i);if(k>=0)s=`<span class="pat">Plan ${codes[k]}</span><div class="small text-muted mt-1">${i===2?"heute":"Vorschlag"}</div>`;
+    if(i===2)cls+=" today";
+    return `<div class="${cls}"><div class="d">${w[0]}</div><div class="n">${w[1]}</div><div class="s">${s}</div></div>`}).join("");
+  $("#weekNote").textContent=fb?"Tag vor dem Fußball: keine Einheit vorgeschlagen.":"Kein Fußball diese Woche: alle Tage mit 1 Ruhetag Abstand möglich.";
+}
+renderWeek();
+$("#prefDays").innerHTML=["Mo","Di","Mi","Do","Fr","Sa","So"].map((d,i)=>`<input type="checkbox" class="btn-check" id="pd${i}" ${[2,4,6].includes(i)?"checked":""}><label class="btn btn-outline-primary btn-sm me-1 mb-1" for="pd${i}">${d}</label>`).join("");
+
+const TPL=[
+  ["A","S1","Goblet Squat","3 × 10–12","16 kg · Ziel 12","up"],["A","S1","Kniender Latzug (Band)","3 × 12–15","Grün · 2 Schritte · 13","up"],
+  ["A","S2","Floor Press","3 × 8–12","2 × 10 kg · Ziel 11","stall"],["A","S2","Face Pull (Band)","3 × 15–20","Gelb · 2 Schritte · 16","up"],
+  ["A","S3","Hip Thrust an der Sofakante","2 × 10–15","16 kg · Ziel 12","hold"],["A","S3","Unterarmstütz","2 × 30–60 s","40 s","up"],
+  ["B","S1","Rumänisches Kreuzheben","3 × 10–12","2 × 13,5 kg · Ziel 10","up"],["B","S1","Rudern (Band)","3 × 12–15","Schwarz · 1 Schritt · 12","hold"],
+  ["B","S2","Schulterdrücken","3 × 8–12","2 × 6,5 kg · Ziel 9","pain"],["B","S2","Außenrotation (Band)","3 × 15–20","Gelb · 2 Schritte · 15","hold"],
+  ["B","S3","Bulgarian Split Squat","2 × 8–12 je Seite","2 × 6,5 kg · Ziel 10","up"],["B","S3","Pallof Press","2 × 10–15 je Seite","Rot · 2 Schritte · 12","up"]];
+const ST={up:'<span class="badge bg-success">↑ steigt</span>',hold:'<span class="badge bg-light text-dark">= hält</span>',stall:'<span class="badge bg-warning text-dark">Stillstand 3</span>',pain:'<span class="badge bg-warning text-dark">Schmerz</span>'};
+$("#templates").innerHTML=TPL.map((r,i)=>`<tr${i===6?' style="border-top:2px solid #cdd5ea"':''}><td><span class="pat">${r[0]} · ${r[1]}</span></td><td>${r[2]}</td><td class="small">${r[3]}</td><td class="small">${r[4]}</td><td>${ST[r[5]]}</td></tr>`).join("");
+
+/* ---------- Pairing QR (placeholder pattern) ---------- */
+let pairTimer=null;
+function startPair(){
+  const c=$("#qr"),x=c.getContext&&c.getContext("2d");
+  if(x){x.fillStyle="#fff";x.fillRect(0,0,29,29);x.fillStyle="#012970";let s=7;
+    for(let i=0;i<29;i++)for(let j=0;j<29;j++){s=(s*9301+49297)%233280;if(s/233280>.55)x.fillRect(i,j,1,1)}
+    [[0,0],[22,0],[0,22]].forEach(([a,b])=>{x.fillStyle="#012970";x.fillRect(a,b,7,7);x.fillStyle="#fff";x.fillRect(a+1,b+1,5,5);x.fillStyle="#012970";x.fillRect(a+2,b+2,3,3)})}
+  const end=Date.now()+600000;clearInterval(pairTimer);
+  pairTimer=setInterval(()=>{const r=Math.max(0,end-Date.now())/1000;$("#pairLeft").textContent=Math.floor(r/60)+":"+String(Math.floor(r%60)).padStart(2,"0")},500);
+}
+
+/* ---------- Fortschritt: charts ---------- */
+const WEEKS=["KW 1","KW 2","KW 3","KW 4","KW 5","KW 6","KW 7","KW 8","KW 9"];
+const E1RM={
+  "Goblet Squat":[["8 kg × 12 (R3)",12],["10 kg × 12 (R3)",15],["11,5 kg × 11 (R2)",16.5],["13,5 kg × 10 (R2)",18.9],["13,5 kg × 12 (R2)",20.7],["Deload 13,5 kg × 10",null],["16 kg × 10 (R2)",22.4],["16 kg × 11 (R2)",23.5],["16 kg × 12 (R2)",24.5]],
+  "Floor Press":[["2 × 6,5 kg × 12 (R3)",9.8],["2 × 8 kg × 10 (R3)",10.9],["2 × 8 kg × 12 (R2)",11.7],["2 × 9 kg × 11 (R2)",12.9],["2 × 10 kg × 10 (R2)",14],["Deload",null],["2 × 10 kg × 11 (R1)",14],["2 × 10 kg × 11 (R1)",14],["2 × 10 kg × 11 (R1)",14]],
+  "Rumänisches Kreuzheben":[["2 × 8 kg × 12 (R3)",12],["2 × 9 kg × 12 (R3)",13.5],["2 × 10 kg × 12 (R2)",14.7],["2 × 11,5 kg × 11 (R2)",16.1],["2 × 11,5 kg × 12 (R2)",16.9],["Deload",null],["2 × 13,5 kg × 10 (R2)",18.9],["2 × 13,5 kg × 11 (R2)",19.8],["2 × 13,5 kg × 12 (R2)",20.7]],
+  "Schulterdrücken":[["2 × 5,5 kg × 10 (R3)",7.8],["2 × 6,5 kg × 9 (R3)",9.1],["2 × 6,5 kg × 11 (R2)",9.5],["2 × 8 kg × 8 (R2)",10.7],["2 × 8 kg × 9 (R2)",11.0],["Deload",null],["2 × 8 kg × 10 (R2)",11.2],["2 × 6,5 kg × 9 (R3) · Schmerz",9.1],["–",null]]
+};
+let e1rmChart=null;
+const refLines={id:"refLines",afterDatasetsDraw(chart,args,opts){
+  const {ctx,chartArea:a,scales}=chart;(opts.lines||[]).forEach(l=>{
+    const horiz=chart.options.indexAxis!=="y";const sc=horiz?scales.y:scales.x;const p=sc.getPixelForValue(l.value);
+    ctx.save();ctx.setLineDash([6,4]);ctx.lineWidth=1.5;ctx.strokeStyle=GREY;ctx.beginPath();
+    if(horiz){ctx.moveTo(a.left,p);ctx.lineTo(a.right,p)}else{ctx.moveTo(p,a.top);ctx.lineTo(p,a.bottom)}
+    ctx.stroke();ctx.setLineDash([]);ctx.fillStyle="#6c7a99";ctx.font="11px 'Open Sans',sans-serif";
+    if(horiz){ctx.textAlign="right";ctx.fillText(l.label,a.right,p-4)}else{const nearRight=p>a.right-50;ctx.textAlign=nearRight?"right":"left";ctx.fillText(l.label,nearRight?p-4:p+4,a.top+10)}
+    ctx.restore()})}};
+function baseOpts(){return{responsive:true,maintainAspectRatio:false,animation:false,
+  plugins:{legend:{display:false},tooltip:{backgroundColor:"#fff",titleColor:TEXT,bodyColor:"#444",borderColor:"#e6eaf5",borderWidth:1,padding:10}},
+  scales:{x:{grid:{color:GRID},ticks:{color:"#6c7a99"}},y:{grid:{color:GRID},ticks:{color:"#6c7a99"}}}}}
+function drawE1rm(){
+  if(typeof Chart==="undefined")return;
+  const name=$("#exSel").value,data=E1RM[name];
+  $("#e1rmSub").textContent="Aus dem besten Satz: Gewicht × (1 + (Wdh. + Reserve) / 30) · Deload-Woche ohne Wertung";
+  $("#e1rmTable").innerHTML=data.map((d,i)=>`<tr><td>${WEEKS[i]}</td><td>${d[0]}</td><td>${d[1]==null?"–":nf(1).format(d[1])+" kg"}</td></tr>`).join("");
+  if(e1rmChart)e1rmChart.destroy();
+  const o=baseOpts();o.spanGaps=true;o.scales.y.ticks.callback=v=>nf(0).format(v)+" kg";
+  o.plugins.tooltip.callbacks={label:c=>nf(1).format(c.parsed.y)+" kg · "+data[c.dataIndex][0]};
+  e1rmChart=new Chart($("#e1rmChart"),{type:"line",data:{labels:WEEKS,datasets:[{label:name,data:data.map(d=>d[1]),borderColor:BLUE,backgroundColor:"rgba(65,84,241,.10)",fill:true,borderWidth:2,pointRadius:4,pointHoverRadius:6,pointBackgroundColor:BLUE,pointBorderColor:"#fff",pointBorderWidth:2,tension:0}]},options:o});
+}
+function drawStatic(){
+  if(typeof Chart==="undefined")return;
+  const adh=[3,3,2,3,3,2,3,3,0];
+  const o=baseOpts();o.scales.y.min=0;o.scales.y.max=4;o.scales.y.ticks.stepSize=1;
+  o.plugins.refLines={lines:[{value:3,label:"Ziel 3"},{value:2,label:"im Plan 2"}]};
+  o.plugins.tooltip.callbacks={label:c=>c.parsed.y+" Einheiten"+(c.dataIndex===5?" (Deload)":"")+(c.dataIndex===8?" (läuft)":"")};
+  new Chart($("#adhChart"),{type:"bar",data:{labels:WEEKS,datasets:[{data:adh,backgroundColor:adh.map((v,i)=>i===8?"rgba(65,84,241,.35)":BLUE),borderRadius:4,borderSkipped:"bottom",maxBarThickness:24}]},options:o,plugins:[refLines]});
+  const groups=["Quadrizeps","Gesäß","Beinbeuger","Brust","Latissimus","Oberer Rücken","Schulter vorne","Schulter seitl./hinten","Rotatorenmanschette","Rumpf"];
+  const sets=[7.5,8,4.5,6,6,7.5,6,6,6,6.5];
+  const v=baseOpts();v.indexAxis="y";v.scales.x.min=0;v.scales.x.max=14;v.scales.y.grid={display:false};
+  v.plugins.refLines={lines:[{value:4,label:"min 4"},{value:12,label:"max 12"}]};
+  v.plugins.tooltip.callbacks={label:c=>nf(1).format(c.parsed.x)+" Sätze (Grenzen 4–12)"};
+  new Chart($("#volChart"),{type:"bar",data:{labels:groups,datasets:[{data:sets,backgroundColor:BLUE,borderRadius:4,borderSkipped:"left",maxBarThickness:18}]},options:v,plugins:[refLines]});
+}
+$("#exSel").innerHTML=Object.keys(E1RM).map(n=>`<option>${n}</option>`).join("");
+let chartsDone=false;
+document.getElementById("tab-progress").addEventListener("shown.bs.tab",()=>{if(!chartsDone){chartsDone=true;drawE1rm();drawStatic()}});
+
+/* ---------- Ausrüstung ---------- */
+const STEPS=[2.5,3.5,4.5,5.5,6.5,8,9,10,11.5,13.5,16,18,20.5,22.5,24].map(k=>({k,on:true}));
+function renderSteps(){$("#dbSteps").innerHTML=STEPS.map((s,i)=>`<span class="step-chip ${s.on?"":"off"}" onclick="STEPS[${i}].on=!STEPS[${i}].on;renderSteps()">${nf(s.k%1?1:0).format(s.k)} kg</span>`).join("")}
+function addStep(){const v=parseFloat($("#newStep").value);if(!v||STEPS.some(s=>s.k===v))return;STEPS.push({k:v,on:true});STEPS.sort((a,b)=>a.k-b.k);$("#newStep").value="";renderSteps()}
+renderSteps();
+const BANDS=[{n:"Gelb",c:"#f2c94c",kg:4.5},{n:"Rot",c:"#e5533d",kg:9.1},{n:"Grün",c:"#3aa357",kg:13.6},{n:"Blau",c:"#3b6fd8",kg:18.1},{n:"Schwarz",c:"#222222",kg:22.7}];
+function renderBands(){
+  $("#bandRows").innerHTML=BANDS.map((b,i)=>`<tr><td><input type="color" class="form-control form-control-color form-control-sm" value="${b.c}" oninput="BANDS[${i}].c=this.value;renderLadder()"></td><td><input class="form-control form-control-sm" value="${b.n}" oninput="BANDS[${i}].n=this.value;renderLadder()"></td><td><div class="input-group input-group-sm"><input class="form-control" type="number" step="0.1" value="${b.kg}" oninput="BANDS[${i}].kg=parseFloat(this.value)||0;renderLadder()"><span class="input-group-text">kg</span></div></td></tr>`).join("");
+  renderLadder();
+}
+function renderLadder(){
+  const combos=[];
+  for(let m=1;m<32;m++){const idx=[0,1,2,3,4].filter(i=>m&(1<<i));combos.push({idx,kg:idx.reduce((a,i)=>a+BANDS[i].kg,0)})}
+  combos.sort((a,b)=>a.kg-b.kg||a.idx.length-b.idx.length);
+  const keep=[];combos.forEach(c=>{const prev=keep[keep.length-1];if(!prev||c.kg>=prev.kg+2)keep.push(c);else if(c.idx.length<prev.idx.length)keep[keep.length-1]=c});
+  $("#ladder").innerHTML=keep.map((c,i)=>`<tr><td>${i+1}</td><td>${c.idx.map(j=>`<span class="swatch" style="background:${BANDS[j].c}"></span> ${BANDS[j].n}`).join(" + ")}</td><td>${nf(1).format(c.kg)} kg</td><td><input class="form-check-input" type="checkbox" ${c.idx.length<=3?"checked":""}></td></tr>`).join("");
+}
+renderBands();
+function addLater(btn,n){btn.outerHTML=`<span class="badge bg-success">aktiv · ${n} Übungen verfügbar</span>`}
+
+/* ---------- Übungen ---------- */
+const PAT={KNEE:"Knie",HIP:"Hüfte",H_PUSH:"Drücken horiz.",H_PULL:"Ziehen horiz.",V_PULL:"Ziehen vert.",V_PUSH:"Drücken vert.",PREHAB:"Schulter-Prehab",CORE:"Rumpf",WARMUP:"Aufwärmen"};
+const HAVE=new Set(["Goblet_Squat","Kneeling_High_Pulley_Row","Dumbbell_Floor_Press","Face_Pull","Barbell_Hip_Thrust","Plank","Stiff-Legged_Dumbbell_Deadlift","Seated_Cable_Rows","Dumbbell_Shoulder_Press","External_Rotation_with_Band","Split_Squat_with_Dumbbells","Pallof_Press","Band_Pull_Apart","Bodyweight_Squat","Pushups","One-Arm_Dumbbell_Row"]);
+const EX=[
+  ["Goblet Squat","KNEE","Kurzhanteln",2,"Kniebeuge zum Stuhl","Bulgarian Split Squat","Goblet_Squat","≈",["Hantel senkrecht vor der Brust","Knie folgen den Zehen","Brust bleibt oben"]],
+  ["Bulgarian Split Squat","KNEE","Kurzhanteln",3,"Ausfallschritt rückwärts","1½ Wiederholungen","Split_Squat_with_Dumbbells","✅",["Hinterer Fuß auf Stuhl/Sofa","Oberkörper leicht nach vorne","Vorderes Knie stabil"]],
+  ["Ausfallschritt rückwärts","KNEE","Kurzhanteln",2,"Split Squat","Bulgarian Split Squat","Dumbbell_Rear_Lunge","✅",[]],
+  ["Step-up (Treppe)","KNEE","Kurzhanteln",2,"–","Step-up höher","Dumbbell_Step_Ups","≈",[]],
+  ["Split Squat (statisch)","KNEE","Kurzhanteln",1,"–","Ausfallschritt rückwärts","","❌",[]],
+  ["Rumänisches Kreuzheben","HIP","Kurzhanteln",2,"Glute Bridge","Einbeiniges Kreuzheben","Stiff-Legged_Dumbbell_Deadlift","✅",["Knie leicht gebeugt","Hüfte nach hinten schieben","Rücken gerade, Hanteln nah am Bein"]],
+  ["Einbeiniges Kreuzheben","HIP","Kurzhanteln",3,"Rumänisches Kreuzheben","Pause unten","Kettlebell_One-Legged_Deadlift","≈",[]],
+  ["Hip Thrust an der Sofakante","HIP","Kurzhanteln",2,"Glute Bridge","Einbeiniger Hip Thrust","Barbell_Hip_Thrust","≈",["Schulterblätter auf der Sofakante","Hantel quer auf der Hüfte","Oben 1 s Po anspannen"]],
+  ["Floor Press","H_PUSH","Kurzhanteln",2,"Liegestütze erhöht","Floor Press mit Pause","Dumbbell_Floor_Press","✅",["Oberarme ca. 45° zum Körper","Ellbogen kurz ablegen","Schulterblätter zusammen"]],
+  ["Liegestütze","H_PUSH","Körpergewicht",2,"Liegestütze erhöht (Sofa)","Füße erhöht (Stufe)","Pushups","✅",[]],
+  ["Brustdrücken (Band)","H_PUSH","Band",2,"–","Einarmig","Standing_Cable_Chest_Press","≈",[]],
+  ["Rudern einarmig (Stuhl)","H_PULL","Kurzhanteln",2,"Rudern (Band)","Pause oben","One-Arm_Dumbbell_Row","≈",[]],
+  ["Rudern (Band)","H_PULL","Band",1,"–","Rudern einarmig","Seated_Cable_Rows","≈",["Anker Mitte, aufrecht stehen","Ellbogen eng nach hinten","Schulterblätter zusammen"]],
+  ["Kniender Latzug (Band)","V_PULL","Band",1,"–","Einarmiger Latzug","Kneeling_High_Pulley_Row","≈",["Kniend, Blick zur Tür","Ellbogen Richtung Hüfte","Schultern weg von den Ohren"]],
+  ["Schulterdrücken","V_PUSH","Kurzhanteln",2,"Einarmig, neutraler Griff","Stehend, langsam ablassen","Dumbbell_Shoulder_Press","✅",[]],
+  ["Pike Push-up","V_PUSH","Körpergewicht",3,"–","Füße erhöht","","❌",[]],
+  ["Face Pull (Band)","PREHAB","Band",1,"–","Mit Außenrotation","Face_Pull","≈",["Zum Gesicht ziehen, Hände auseinander","Daumen zeigen nach hinten","Langsam zurück"]],
+  ["Außenrotation (Band)","PREHAB","Band",1,"Seitlich liegend mit Hantel","–","External_Rotation_with_Band","✅",[]],
+  ["Band Pull-Apart","PREHAB","Band",1,"–","–","Band_Pull_Apart","✅",[]],
+  ["Pallof Press","CORE","Band",2,"Halbkniend","Mit Rotation","Pallof_Press","≈",[]],
+  ["Unterarmstütz","CORE","Körpergewicht",1,"Auf den Knien","Seitstütz","Plank","✅",[]],
+  ["Bird Dog","CORE","Körpergewicht",1,"–","Dead Bug","","❌",[]],
+  ["Kniebeugen ohne Gewicht","WARMUP","Körpergewicht",1,"–","–","Bodyweight_Squat","✅",[]]];
+$("#fPat").innerHTML+=Object.entries(PAT).map(([k,v])=>`<option value="${k}">${v}</option>`).join("");
+function thumb(id){return id&&HAVE.has(id)?`<img class="thumb" src="img/${id}/0.jpg" alt="">`:`<span class="thumb ph"><i class="bi bi-image"></i></span>`}
+function renderCatalog(){
+  const p=$("#fPat").value,e=$("#fEq").value,q=$("#fQ").value.toLowerCase();
+  $("#catalog").innerHTML=EX.map((x,i)=>({x,i})).filter(({x})=>(!p||x[1]===p)&&(!e||x[2]===e)&&(!q||x[0].toLowerCase().includes(q))).map(({x,i})=>
+    `<tr style="cursor:pointer" onclick="openEx(${i})"><td>${thumb(x[6])}</td><td><b>${x[0]}</b></td><td><span class="pat">${PAT[x[1]]}</span></td><td class="small">${x[2]}</td><td class="text-primary">${"●".repeat(x[3])}<span class="text-muted">${"○".repeat(5-x[3])}</span></td><td class="small">↓ ${x[4]}<br>↑ ${x[5]}</td><td>${x[7]}</td></tr>`).join("");
+}
+renderCatalog();
+let exModal=null;
+function openEx(i){
+  const x=i>=0?EX[i]:["","KNEE","Kurzhanteln",1,"","","","❌",[]];
+  $("#exTitle").textContent=i>=0?x[0]:"Neue Übung";
+  const img=n=>x[6]&&HAVE.has(x[6])?`<img src="img/${x[6]}/${n}.jpg" class="img-fluid rounded border" alt="">`:`<div class="border rounded d-flex align-items-center justify-content-center text-muted" style="aspect-ratio:3/2">${x[6]?"Bild "+x[6]+"/"+n+".jpg":"kein Bild"}</div>`;
+  $("#exBody").innerHTML=`<div class="row g-3">
+    <div class="col-md-6"><label class="form-label small">Name (Deutsch)</label><input class="form-control" value="${x[0]}"></div>
+    <div class="col-md-3"><label class="form-label small">Muster</label><select class="form-select">${Object.entries(PAT).map(([k,v])=>`<option ${k===x[1]?"selected":""}>${v}</option>`).join("")}</select></div>
+    <div class="col-md-3"><label class="form-label small">Belastung</label><select class="form-select"><option ${x[2]==="Kurzhanteln"?"selected":""}>Kurzhantel-Stufen</option><option ${x[2]==="Band"?"selected":""}>Band-Stufen</option><option ${x[2]==="Körpergewicht"?"selected":""}>Körpergewicht</option><option>Zeit</option></select></div>
+    <div class="col-md-3"><label class="form-label small">Hanteln</label><select class="form-select"><option>0</option><option>1</option><option selected>2</option></select></div>
+    <div class="col-md-3"><label class="form-label small">Seitigkeit</label><select class="form-select"><option>beidseitig</option><option>einseitig (je Seite)</option><option>abwechselnd</option></select></div>
+    <div class="col-md-3"><label class="form-label small">Anker</label><select class="form-select"><option>–</option><option ${/Face|Latzug/.test(x[0])?"selected":""}>oben</option><option ${/Rudern \(Band|Pallof|Außen|Brust/.test(x[0])?"selected":""}>Mitte</option><option>unten</option></select></div>
+    <div class="col-md-3"><label class="form-label small">Schwierigkeit</label><input type="range" class="form-range" min="1" max="5" value="${x[3]}"></div>
+    <div class="col-md-3"><label class="form-label small">Wdh. von</label><input class="form-control" type="number" value="8"></div>
+    <div class="col-md-3"><label class="form-label small">bis</label><input class="form-control" type="number" value="12"></div>
+    <div class="col-md-6"><label class="form-label small">Benötigt</label><div>${["Kurzhanteln","Band","Türanker","Stuhl","Sofakante","Treppenstufe","Boden"].map(c=>`<span class="badge ${(x[2]===c||(c==="Türanker"&&x[2]==="Band"))?"bg-primary":"bg-light text-dark"} me-1">${c}</span>`).join("")}</div></div>
+    <div class="col-md-6"><label class="form-label small">Leichter</label><input class="form-control" value="${x[4]}"></div>
+    <div class="col-md-6"><label class="form-label small">Schwerer</label><input class="form-control" value="${x[5]}"></div>
+    <div class="col-12"><label class="form-label small">Technik-Hinweise (2–3, in der App unter den Bildern)</label>${[0,1,2].map(k=>`<input class="form-control form-control-sm mb-1" value="${x[8][k]||""}">`).join("")}</div>
+    <div class="col-md-6"><label class="form-label small">Startposition</label>${img(0)}</div>
+    <div class="col-md-6"><label class="form-label small">Endposition</label>${img(1)}</div>
+    <div class="col-12 small text-muted">Quelle: ${x[6]?`free-exercise-db <code>${x[6]}</code> · Unlicense (Public Domain) · Übereinstimmung ${x[7]}`:"– (Lücke: eigenes Foto hochladen, wird auf 1024 px verkleinert)"} · <a href="#" onclick="return false">Eigenes Foto hochladen</a></div>
+  </div>`;
+  exModal=exModal||new bootstrap.Modal($("#exModal"));exModal.show();
+}
+
+/* ---------- Review ---------- */
+const CATALOG_FOR=["Goblet Squat","Bulgarian Split Squat","Kniender Latzug (Band)","Floor Press","Floor Press mit Pause (2 s)","Liegestütze","Face Pull (Band)","Hip Thrust an der Sofakante","Einbeiniger Hip Thrust","Unterarmstütz","Seitstütz","Rumänisches Kreuzheben","Rudern (Band)","Schulterdrücken","Schulterdrücken einarmig, neutraler Griff","Außenrotation (Band)","Pallof Press","Klimmzug (Stange)"];
+let PROP=[
+  ["A","1","Knie","Goblet Squat",3,"10–12",2,false],["A","1","Ziehen vert.","Kniender Latzug (Band)",3,"12–15",2,false],
+  ["A","2","Drücken horiz.","Floor Press mit Pause (2 s)",3,"8–10",2,true],["A","2","Schulter-Prehab","Face Pull (Band)",3,"15–20",2,false],
+  ["A","3","Hüfte","Einbeiniger Hip Thrust",2,"10–12",2,true],["A","3","Rumpf","Seitstütz",2,"30–45 s",2,true],
+  ["B","1","Hüfte","Rumänisches Kreuzheben",3,"10–12",2,false],["B","1","Ziehen horiz.","Rudern (Band)",3,"12–15",2,false],
+  ["B","2","Drücken vert.","Schulterdrücken einarmig, neutraler Griff",3,"8–12",3,true],["B","2","Schulter-Prehab","Außenrotation (Band)",3,"15–20",2,false],
+  ["B","3","Knie","Bulgarian Split Squat",2,"8–10",2,false],["B","3","Rumpf","Pallof Press",2,"10–15",2,false]];
+let editing=false;
+function renderProposal(){
+  $("#proposal").innerHTML=PROP.map((r,i)=>`<tr class="${r[7]?"chg":""}"${i===6?' style="border-top:2px solid #cdd5ea"':''}><td><span class="pat">${r[0]}</span></td><td>${r[1]}</td><td class="small">${r[2]}</td>
+    <td>${editing?`<select class="form-select form-select-sm" onchange="PROP[${i}][3]=this.value;PROP[${i}][7]=true;renderChecks()">${CATALOG_FOR.map(n=>`<option ${n===r[3]?"selected":""}>${n}</option>`).join("")}</select>`:r[3]+(r[7]?' <span class="diff new">neu</span>':"")}</td>
+    <td>${editing?`<input class="form-control form-control-sm" type="number" min="1" max="6" value="${r[4]}" style="width:70px" oninput="PROP[${i}][4]=+this.value;renderChecks()">`:r[4]}</td><td class="small">${r[5]}</td><td>${r[6]}</td></tr>`).join("");
+}
+function toggleEdit(){editing=!editing;$("#editBtn").innerHTML=editing?'<i class="bi bi-check2"></i> Fertig':'<i class="bi bi-pencil"></i> Bearbeiten';renderProposal();renderChecks()}
+function renderChecks(){
+  const errs=[],warns=[];
+  if(PROP.some(r=>r[3]==="Klimmzug (Stange)"))errs.push("Klimmzug (Stange): Klimmzugstange ist nicht vorhanden (Ausrüstung → Später möglich).");
+  PROP.forEach(r=>{if(r[4]>4||r[4]<1)errs.push(r[3]+": "+r[4]+" Runden – erlaubt sind 1–4.")});
+  if(PROP.some(r=>r[3]==="Schulterdrücken"))errs.push("Schulterdrücken belastet die rechte Schulter (offene Meldung, deutlich) – entlastende Variante wählen.");
+  const rounds=t=>PROP.filter(r=>r[0]===t).reduce((a,r)=>a+r[4],0)/2;
+  const durA=Math.round(3+rounds("A")*3.1),durB=Math.round(3+rounds("B")*3.2);
+  if(durA>32||durB>32)errs.push("Geschätzte Dauer A "+durA+" min / B "+durB+" min – Grenze 32 min.");
+  const changes=PROP.filter(r=>r[7]).length;if(changes>3)warns.push(changes+" Übungswechsel in einem Block (Empfehlung höchstens 3).");
+  const ok=["Alle Übungen im Katalog und mit deiner Ausrüstung machbar","Jeder Plan: 3 Supersätze, genau eine Schulter-Prehab-Übung","A + B decken alle 8 Bewegungsmuster ab","Sätze und Wiederholungsbereiche in den Grenzen","Volumen je Muskelgruppe 4–12 Sätze/Woche","Geschätzte Dauer A "+durA+" min, B "+durB+" min (≤ 32)","Schulter rechts: entlastende Variante statt Schulterdrücken"];
+  $("#checks").innerHTML=(errs.length?errs.map(e=>`<div class="check text-danger"><i class="bi bi-x-circle"></i> ${e}</div>`).join(""):ok.map(o=>`<div class="check"><i class="bi bi-check-circle text-success"></i> ${o}</div>`).join(""))+warns.map(w=>`<div class="check text-warning-emphasis"><i class="bi bi-exclamation-triangle text-warning"></i> ${w}</div>`).join("");
+  $("#approveBtn").disabled=errs.length>0;
+}
+function approve(){$("#rev-ok").innerHTML="<b>Freigegeben.</b> Block 3 ist angelegt und startet nach dem Deload am Mo 29.3. Neue Übungen beginnen mit einer Kalibrierungs-Einheit.";$("#rev-ok").classList.remove("d-none");$("#rev-status").className="badge bg-success";$("#rev-status").textContent="freigegeben";$("#hist-feb").className="badge bg-success";$("#hist-feb").textContent="freigegeben";$("#approveBtn").disabled=true}
+function discard(){$("#rev-ok").className="alert alert-secondary";$("#rev-ok").innerHTML="<b>Verworfen.</b> Block 2 läuft weiter; am Blockende erstellt die Regel-Engine Block 3 selbst (gleiche Struktur, Stillstands-Regeln).";$("#rev-status").className="badge bg-secondary";$("#rev-status").textContent="verworfen";$("#hist-feb").className="badge bg-secondary";$("#hist-feb").textContent="verworfen"}
+renderProposal();renderChecks();
+
+/* open tab from hash: planman.html#review etc. */
+const map={plan:"tab-plan",fortschritt:"tab-progress",ausruestung:"tab-equipment",uebungen:"tab-catalog",review:"tab-review"};
+const h=location.hash.slice(1);if(map[h])bootstrap.Tab.getOrCreateInstance(document.getElementById(map[h])).show();
+</script>
+</body>
+</html>

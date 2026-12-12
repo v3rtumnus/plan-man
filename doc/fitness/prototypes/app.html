@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#000000">
+<title>Training-App · Prototyp</title>
+<meta name="claude:search" content="Clickable phone prototype of a dark workout player: today screen with setup list, exercise screens with alternating start and end images, set logging bottom sheet, rest timer, changeover hints, finish feedback with a body map and an assessment mode. German UI, sample data.">
+<style>
+:root{
+  --bg:#000;--s1:#121212;--s2:#1c1c1e;--s3:#2a2a2d;--line:#2c2c2e;
+  --text:#fff;--muted:#a1a1a6;--dim:#6e6e73;
+  --accent:#3d7bff;--accent2:#6d9bff;--ok:#30d158;--warn:#ffd60a;--bad:#ff453a;
+  --r:16px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#0b0b0c;color:var(--text);font-family:-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+.proto-bar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;justify-content:center;padding:8px;font-size:13px;color:#ccc;background:#161618;border-bottom:1px solid #2a2a2a}
+.proto-bar a,.proto-bar button{color:#9ec0ff;text-decoration:none;padding:6px 10px;border-radius:8px;background:#222}
+.proto-bar .on{background:#3d7bff;color:#fff}
+.stage{display:flex;justify-content:center;padding:18px 0}
+.phone{position:relative;width:390px;height:844px;background:var(--bg);border-radius:46px;border:10px solid #1e1e20;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+@media (max-width:520px){
+  .stage{padding:0}
+  .phone{width:100vw;height:calc(100dvh - 44px);border:0;border-radius:0}
+  .proto-bar{font-size:12px;padding:6px}
+}
+.status{height:34px;display:flex;justify-content:space-between;align-items:center;padding:0 22px;font-size:13px;font-weight:600;color:#fff}
+.status .net{font-weight:500;color:var(--muted)}
+.status .net.off{color:var(--warn)}
+#app{position:absolute;inset:34px 0 0 0;overflow-y:auto;overflow-x:hidden}
+.screen{min-height:100%;padding:8px 20px 28px;display:flex;flex-direction:column}
+.top{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:48px}
+.icon-btn{width:48px;height:48px;border-radius:24px;display:grid;place-items:center;background:var(--s2);font-size:20px}
+.eyebrow{color:var(--muted);font-size:13px;letter-spacing:.06em;text-transform:uppercase;font-weight:700}
+h1{font-size:30px;line-height:1.1;margin:6px 0 4px;font-weight:800;letter-spacing:-.01em}
+h2{font-size:20px;margin:22px 0 10px;font-weight:800}
+.muted{color:var(--muted)}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{background:var(--s2);border-radius:999px;padding:8px 12px;font-size:14px;font-weight:600;display:inline-flex;gap:6px;align-items:center}
+.chip.ok{color:var(--ok)}
+.chip.warn{color:var(--warn)}
+.card{background:var(--s1);border-radius:var(--r);padding:14px 16px}
+.list{background:var(--s1);border-radius:var(--r);overflow:hidden}
+.row{display:flex;gap:12px;align-items:center;padding:12px 14px;border-top:1px solid var(--line)}
+.row:first-child{border-top:0}
+.thumb{width:56px;height:56px;border-radius:12px;object-fit:cover;background:#fff;flex:none}
+.row .t{font-weight:700}
+.row .s{font-size:14px;color:var(--muted);margin-top:2px}
+.tag{font-size:11px;font-weight:800;padding:3px 6px;border-radius:6px;background:var(--s3);color:var(--accent2)}
+.setup li{padding:7px 0;border-top:1px solid var(--line);display:flex;gap:10px;align-items:center}
+.setup li:first-child{border-top:0}
+.setup ul{list-style:none;margin:0;padding:0}
+.dot{width:14px;height:14px;border-radius:50%;display:inline-block;border:2px solid rgba(255,255,255,.25);flex:none}
+.big-btn{display:block;width:100%;min-height:64px;border-radius:999px;background:var(--accent);color:#fff;font-size:19px;font-weight:800;letter-spacing:.02em}
+.big-btn.white{background:#fff;color:#000}
+.big-btn.ghost{background:var(--s2);color:#fff}
+.btn2{min-height:52px;border-radius:999px;background:var(--s2);font-weight:700;padding:0 18px}
+.sticky-bottom{position:sticky;bottom:0;padding:14px 0 4px;background:linear-gradient(transparent,var(--bg) 30%)}
+.spacer{flex:1}
+.week{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:12px}
+.wd{background:var(--s1);border-radius:12px;padding:8px 0;text-align:center;font-size:12px;color:var(--muted)}
+.wd b{display:block;font-size:15px;color:#fff;margin-top:2px}
+.wd.today{outline:2px solid var(--accent)}
+.wd .m{font-size:14px;margin-top:2px;height:18px}
+.sync{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--muted);margin-top:14px}
+.sync .led{width:9px;height:9px;border-radius:50%;background:var(--ok)}
+.sync .led.wait{background:var(--warn)}
+.sync .led.err{background:var(--bad)}
+.notice{background:#1d2a45;color:#cfe0ff;border-radius:12px;padding:10px 12px;font-size:14px;margin-top:10px}
+/* exercise */
+.progress{display:flex;gap:4px;margin:6px 0 10px}
+.progress i{flex:1;height:4px;border-radius:2px;background:var(--s3)}
+.progress i.done{background:var(--accent)}
+.imgbox{position:relative;background:#fff;border-radius:20px;overflow:hidden;aspect-ratio:850/567}
+.imgbox img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;transition:opacity .15s}
+.imgbox .lbl{position:absolute;left:10px;top:10px;background:rgba(0,0,0,.65);color:#fff;font-size:12px;font-weight:700;padding:4px 8px;border-radius:8px}
+.imgbox .anchor{position:absolute;right:10px;top:10px;background:var(--accent);color:#fff;font-size:12px;font-weight:800;padding:4px 8px;border-radius:8px}
+.target{display:flex;align-items:baseline;gap:10px;margin:14px 0 2px}
+.target .n{font-size:64px;font-weight:900;line-height:1}
+.target .u{font-size:20px;font-weight:700;color:var(--muted)}
+.loadline{font-size:20px;font-weight:800;margin-top:2px}
+.cues{margin:12px 0 0;padding:0;list-style:none}
+.cues li{padding:6px 0 6px 22px;position:relative;color:#e5e5ea;font-size:15px}
+.cues li:before{content:"";position:absolute;left:4px;top:13px;width:8px;height:8px;border-radius:50%;background:var(--accent)}
+/* sheet */
+.overlay{position:absolute;inset:0;background:rgba(0,0,0,.55);display:none;z-index:20}
+.overlay.show{display:block}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:#1a1a1c;border-radius:24px 24px 0 0;padding:10px 20px 22px;z-index:21;transform:translateY(110%);transition:transform .22s ease}
+.sheet.show{transform:none}
+.grab{width:40px;height:5px;border-radius:3px;background:#48484a;margin:0 auto 12px}
+.stepper{display:flex;align-items:center;justify-content:space-between;background:var(--s2);border-radius:18px;padding:8px;margin-top:10px}
+.stepper button{width:64px;height:64px;border-radius:16px;background:var(--s3);font-size:30px;font-weight:700}
+.stepper .v{text-align:center}
+.stepper .v b{display:block;font-size:30px;font-weight:900}
+.stepper .v span{font-size:13px;color:var(--muted)}
+.rir{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px}
+.rir.seven{grid-template-columns:repeat(7,1fr)}
+.rir button{min-height:56px;border-radius:14px;background:var(--s2);font-size:20px;font-weight:800}
+.rir button.sel{background:var(--accent)}
+.label{font-size:13px;color:var(--muted);font-weight:700;margin-top:16px;text-transform:uppercase;letter-spacing:.05em}
+/* rest */
+.ring{position:relative;width:260px;height:260px;margin:18px auto 8px}
+.ring svg{transform:rotate(-90deg)}
+.ring .num{position:absolute;inset:0;display:grid;place-items:center;font-size:72px;font-weight:900;font-variant-numeric:tabular-nums}
+.ring .cap{position:absolute;left:0;right:0;bottom:62px;text-align:center;color:var(--muted);font-weight:700}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.next{display:flex;gap:12px;align-items:center;background:var(--s1);border-radius:var(--r);padding:12px;margin-top:16px}
+/* finish */
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.stat{background:var(--s1);border-radius:14px;padding:12px;text-align:center}
+.stat b{display:block;font-size:22px;font-weight:900}
+.stat span{font-size:12px;color:var(--muted)}
+.pr{display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.pr:first-child{border-top:0}
+.pr .star{width:34px;height:34px;border-radius:17px;background:#3a2f00;color:var(--warn);display:grid;place-items:center;font-weight:900}
+.scale{display:grid;grid-template-columns:repeat(10,1fr);gap:4px;margin-top:8px}
+.scale button{min-height:48px;border-radius:10px;background:var(--s2);font-weight:800}
+.scale button.sel{background:var(--accent)}
+.opts{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px}
+.opts button{min-height:48px;border-radius:12px;background:var(--s2);font-weight:700;font-size:14px}
+.opts button.sel{background:var(--accent)}
+.opts.three{grid-template-columns:repeat(3,1fr)}
+.opts.two{grid-template-columns:repeat(2,1fr)}
+.body{display:flex;gap:14px;justify-content:center;margin-top:10px}
+.body svg .zone{fill:#2c2c2e;stroke:#48484a;stroke-width:1.5;cursor:pointer}
+.body svg .zone.sel{fill:var(--bad)}
+.body svg .base{fill:#1c1c1e;stroke:#3a3a3c;stroke-width:1.5}
+.switch{display:flex;justify-content:space-between;align-items:center;background:var(--s1);border-radius:14px;padding:12px 14px;margin-top:10px}
+.tgl{width:52px;height:32px;border-radius:16px;background:var(--s3);position:relative}
+.tgl:after{content:"";position:absolute;width:26px;height:26px;border-radius:13px;background:#fff;left:3px;top:3px;transition:left .15s}
+.tgl.on{background:var(--ok)}
+.tgl.on:after{left:23px}
+input.code{width:100%;font-size:28px;letter-spacing:.25em;text-align:center;padding:16px;border-radius:16px;border:2px solid var(--s3);background:var(--s1);color:#fff;text-transform:uppercase;margin-top:12px}
+.counter{font-size:110px;font-weight:900;text-align:center;line-height:1;margin:20px 0 6px;font-variant-numeric:tabular-nums}
+.ok-badge{display:inline-flex;align-items:center;gap:6px;color:var(--ok);font-weight:800}
+.small{font-size:13px}
+.result{display:flex;justify-content:space-between;padding:12px 0;border-top:1px solid var(--line)}
+.result:first-child{border-top:0}
+.toast{position:absolute;left:16px;right:16px;bottom:24px;background:#2c2c2e;border-radius:14px;padding:12px 14px;font-weight:600;z-index:30;display:none}
+.toast.show{display:block}
+</style>
+</head>
+<body>
+<div class="proto-bar">
+  <span>Prototyp · Beispieldaten ·</span>
+  <a href="index.html">← Übersicht</a>
+  <button onclick="go('today')">Heute</button>
+  <button onclick="startAssessment()">Einstufung</button>
+  <button onclick="go('pair')">Koppeln</button>
+  <button id="netBtn" onclick="toggleNet()">Offline simulieren</button>
+</div>
+<div class="stage">
+  <div class="phone" id="phone">
+    <div class="status"><span id="clock">18:04</span><span class="net" id="net">WLAN</span></div>
+    <div id="app"></div>
+    <div class="overlay" id="overlay" onclick="closeSheet()"></div>
+    <div class="sheet" id="sheet"></div>
+    <div class="toast" id="toast"></div>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ---------- Sample data (what GET /api/fitness/sessions/next would return) ---------- */
+const DB_STEPS=[2.5,3.5,4.5,5.5,6.5,8,9,10,11.5,13.5,16,18,20.5,22.5,24];
+const BANDS={gelb:{l:"Gelb",c:"#f2c94c",kg:4.5},rot:{l:"Rot",c:"#e5533d",kg:9.1},gruen:{l:"Grün",c:"#3aa357",kg:13.6},blau:{l:"Blau",c:"#3b6fd8",kg:18.1},schwarz:{l:"Schwarz",c:"#111",kg:22.7}};
+const BAND_LEVELS=[["gelb"],["rot"],["gruen"],["blau"],["schwarz"],["schwarz","gelb"],["schwarz","rot"],["schwarz","gruen"],["schwarz","blau"]];
+const DIST=["1 Schritt","2 Schritte","3 Schritte"];
+const IMG=id=>["img/"+id+"/0.jpg","img/"+id+"/1.jpg"];
+
+const SESSION={
+  id:2201,seq:22,title:"Plan A · Ganzkörper",date:"Mittwoch, 3. März",minutes:29,block:"Block 2 · Woche 3 von 6",
+  setup:[
+    {k:"db",t:"Hantel 1: 16 kg"},{k:"db",t:"Hantel 2: 10 kg"},
+    {k:"anchor",t:"Türanker oben – bleibt die ganze Einheit"},
+    {k:"band",t:"Band Grün am Griff",c:BANDS.gruen.c},
+    {k:"place",t:"Matte, Sofa"}
+  ],
+  warmup:{sec:180,items:[
+    {n:"Band Pull-Apart (Gelb)",d:"15 Wdh.",img:IMG("Band_Pull_Apart")},
+    {n:"Kniebeugen ohne Gewicht",d:"10 Wdh.",img:IMG("Bodyweight_Squat")},
+    {n:"Armkreisen",d:"30 s",img:null},
+    {n:"Hüftbeuger-Dehnung",d:"30 s je Seite",img:null}]},
+  blocks:[
+    {id:"S1",label:"Supersatz 1",rounds:3,rest:75,trans:15,change:null,ex:[
+      {id:"goblet-squat",lbl:"A1",n:"Goblet Squat",img:IMG("Goblet_Squat"),cues:["Hantel senkrecht vor der Brust halten","Knie folgen den Zehen","Brust bleibt oben"],load:{t:"db",i:DB_STEPS.indexOf(16),n:1},reps:12,range:"10–12",rir:2},
+      {id:"lat-pulldown",lbl:"A2",n:"Kniender Latzug (Band)",img:IMG("Kneeling_High_Pulley_Row"),cues:["Kniend, Blick zur Tür","Ellbogen Richtung Hüfte ziehen","Schultern weg von den Ohren"],load:{t:"band",lv:2,d:1,anchor:"Anker oben"},reps:13,range:"12–15",rir:2}]},
+    {id:"S2",label:"Supersatz 2",rounds:3,rest:60,trans:15,change:["Hantel 1 auf 10 kg stellen (Hantel 2 ist schon auf 10 kg)","Band wechseln: Grün → Gelb","Anker bleibt oben"],ex:[
+      {id:"floor-press",lbl:"B1",n:"Floor Press",img:IMG("Dumbbell_Floor_Press"),cues:["Oberarme ca. 45° zum Körper","Ellbogen kurz am Boden ablegen","Schulterblätter zusammen"],load:{t:"db",i:DB_STEPS.indexOf(10),n:2},reps:10,range:"8–12",rir:2},
+      {id:"face-pull",lbl:"B2",n:"Face Pull (Band)",img:IMG("Face_Pull"),cues:["Zum Gesicht ziehen, Hände auseinander","Daumen zeigen nach hinten","Langsam zurück"],load:{t:"band",lv:0,d:1,anchor:"Anker oben"},reps:16,range:"15–20",rir:2}]},
+    {id:"S3",label:"Supersatz 3",rounds:2,rest:45,trans:15,change:["Hantel 1 zurück auf 16 kg","Matte vor das Sofa legen"],ex:[
+      {id:"hip-thrust",lbl:"C1",n:"Hip Thrust an der Sofakante",img:IMG("Barbell_Hip_Thrust"),cues:["Schulterblätter auf der Sofakante","Hantel quer auf der Hüfte","Oben 1 s Po anspannen"],load:{t:"db",i:DB_STEPS.indexOf(16),n:1},reps:12,range:"10–15",rir:2},
+      {id:"plank",lbl:"C2",n:"Unterarmstütz",img:IMG("Plank"),cues:["Ellbogen unter den Schultern","Bauch und Po fest","Nicht durchhängen"],load:{t:"bw"},sec:40,range:"30–60 s",rir:2}]}
+  ]
+};
+const NEXT={title:"Plan B · Ganzkörper",date:"Freitag, 5. März",ex:[
+  ["Rumänisches Kreuzheben","3 × 10 · 2 × 13,5 kg","Stiff-Legged_Dumbbell_Deadlift"],
+  ["Rudern (Band)","3 × 12 · Schwarz · Anker Mitte","Seated_Cable_Rows"],
+  ["Schulterdrücken","3 × 9 · 2 × 8 kg","Dumbbell_Shoulder_Press"],
+  ["Außenrotation (Band)","3 × 15 · Gelb · Anker Mitte","External_Rotation_with_Band"],
+  ["Bulgarian Split Squat","2 × 10 je Seite · 2 × 6,5 kg","Split_Squat_with_Dumbbells"],
+  ["Pallof Press","2 × 12 je Seite · Rot · Anker Mitte","Pallof_Press"]]};
+const PREV_BEST={"goblet-squat":{kg:16,reps:11},"floor-press":{kg:10,reps:11},"face-pull":{lv:0,d:1,reps:15},"lat-pulldown":{lv:2,d:1,reps:13},"hip-thrust":{kg:16,reps:13},"plank":{sec:45}};
+const OPEN_FLAGS=[{id:31,t:"Schulter rechts",since:"26.2."}];
+
+/* ---------- App state ---------- */
+let online=true, pendingLogs=0, footballThisWeek=true, wakeLock=null;
+let run=null, timer=null, imgTimer=null, sheetVals=null, feedback=null, assess=null;
+const $=s=>document.querySelector(s);
+const app=()=>$("#app");
+const fmtKg=k=>String(k).replace(".",",")+" kg";
+function loadText(l){
+  if(l.t==="db") return (l.n===2?"2 × ":"")+fmtKg(DB_STEPS[l.i]);
+  if(l.t==="band") return BAND_LEVELS[l.lv].map(b=>BANDS[b].l).join(" + ")+" · "+DIST[l.d-1];
+  return "Körpergewicht";
+}
+function bandDots(l){return l.t==="band"?BAND_LEVELS[l.lv].map(b=>`<span class="dot" style="background:${BANDS[b].c}"></span>`).join(""):""}
+function toast(t){const e=$("#toast");e.textContent=t;e.classList.add("show");setTimeout(()=>e.classList.remove("show"),2200)}
+function clearTimers(){clearInterval(timer);clearInterval(imgTimer);timer=imgTimer=null}
+function go(screen){clearTimers();closeSheet();({today,pair,menu}[screen]||today)()}
+function toggleNet(){online=!online;$("#net").textContent=online?"WLAN":"Offline";$("#net").classList.toggle("off",!online);$("#netBtn").classList.toggle("on",!online);if(online&&pendingLogs){setTimeout(()=>{pendingLogs=0;toast("Synchronisiert ✓ – 1 Einheit gesendet");refreshSync()},900)}}
+function syncHtml(){
+  if(pendingLogs) return `<div class="sync" id="sync"><span class="led wait"></span>${pendingLogs} Einheit wartet – wird gesendet, sobald Netz da ist</div>`;
+  return `<div class="sync" id="sync"><span class="led"></span>Synchronisiert · nächste 3 Einheiten offline verfügbar</div>`;
+}
+function refreshSync(){const s=$("#sync");if(s)s.outerHTML=syncHtml()}
+setInterval(()=>{const d=new Date();$("#clock").textContent=d.toLocaleTimeString("de-AT",{hour:"2-digit",minute:"2-digit"})},1000);
+
+/* ---------- Heute ---------- */
+function today(){
+  clearTimers();
+  const ex=SESSION.blocks.flatMap(b=>b.ex.map(e=>({...e,rounds:b.rounds,blk:b.label})));
+  const days=[["Mo","1",""],["Di","2",footballThisWeek?"⚽":""],["Mi","3","A"],["Do","4",""],["Fr","5","B"],["Sa","6",""],["So","7","A"]];
+  app().innerHTML=`<div class="screen">
+    <div class="top"><div><div class="eyebrow">${SESSION.date}</div></div><button class="icon-btn" onclick="menu()" aria-label="Menü">☰</button></div>
+    <h1>${SESSION.title}</h1>
+    <div class="chips"><span class="chip">⏱ ${SESSION.minutes} min</span><span class="chip">${ex.length} Übungen</span><span class="chip">Einheit ${SESSION.seq}</span></div>
+    <div class="muted small" style="margin-top:8px">${SESSION.block}</div>
+    <div class="week">${days.map(d=>`<div class="wd ${d[1]==="3"?"today":""}">${d[0]}<b>${d[1]}</b><div class="m">${d[2]==="⚽"?"⚽":d[2]?`<span class="tag">${d[2]}</span>`:""}</div></div>`).join("")}</div>
+    <div class="chips" style="margin-top:10px"><span class="chip">Woche: 0 von 3</span><span class="chip ${footballThisWeek?"ok":""}">⚽ ${footballThisWeek?"Di gespielt":"keine Woche"}</span></div>
+    <h2>Vorbereiten</h2>
+    <div class="card setup"><ul>${SESSION.setup.map(s=>`<li>${s.k==="band"?`<span class="dot" style="background:${s.c}"></span>`:`<span style="width:14px;text-align:center">${{db:"🏋",anchor:"⚓",place:"▭"}[s.k]||"•"}</span>`}<span>${s.t}</span></li>`).join("")}</ul></div>
+    <h2>Übungen</h2>
+    <div class="list">${ex.map(e=>`<div class="row"><img class="thumb" src="${e.img[0]}" alt=""><div style="flex:1"><div class="t">${e.n} <span class="tag">${e.lbl}</span></div><div class="s">${e.rounds} × ${e.sec?e.sec+" s":e.reps+" Wdh."} · ${loadText(e.load)}${e.load.anchor?" · "+e.load.anchor:""}</div></div></div>`).join("")}</div>
+    ${syncHtml()}
+    <div class="sticky-bottom"><button class="big-btn" onclick="startRun()">Start</button>
+      <div class="two" style="margin-top:10px"><button class="btn2" onclick="openSkip()">Verschieben</button><button class="btn2" onclick="openSkip(true)">Überspringen</button></div></div>
+  </div>`;
+}
+function openSkip(skip){
+  openSheet(`<div class="grab"></div><h2 style="margin-top:4px">${skip?"Einheit überspringen?":"Einheit verschieben"}</h2>
+   ${skip?`<p class="muted">Plan A fällt aus, als Nächstes kommt Plan B. Grund:</p><div class="opts two"><button onclick="skipDone('Keine Zeit')">Keine Zeit</button><button onclick="skipDone('Krank')">Krank</button><button onclick="skipDone('Schmerzen')">Schmerzen</button><button onclick="skipDone('Unterwegs')">Unterwegs</button></div>`
+   :`<p class="muted">plan-man schlägt erlaubte Tage vor (mind. 1 Ruhetag, nicht vor dem Fußball):</p><div class="opts three"><button onclick="skipDone('Verschoben auf Do 4.3.')">Do 4.3.</button><button onclick="skipDone('Verschoben auf Fr 5.3.')">Fr 5.3.</button><button onclick="skipDone('Verschoben auf Sa 6.3.')">Sa 6.3.</button></div>`}
+   <button class="btn2" style="width:100%;margin-top:14px" onclick="closeSheet()">Abbrechen</button>`);
+}
+function skipDone(t){closeSheet();toast(online?t+" ✓":t+" – wird synchronisiert")}
+
+/* ---------- Menü ---------- */
+function menu(){
+  openSheet(`<div class="grab"></div><h2 style="margin-top:4px">Menü</h2>
+    <div class="switch"><div><b>Fußball diese Woche</b><div class="muted small">Dienstag · Tag davor keine schweren Beine</div></div><button class="tgl ${footballThisWeek?"on":""}" onclick="footballThisWeek=!footballThisWeek;this.classList.toggle('on');toast(footballThisWeek?'Fußball diese Woche: ja':'Fußball diese Woche: nein – Vorschläge neu berechnet');today()"></button></div>
+    <div class="list" style="margin-top:12px">
+      <button class="row" style="width:100%;text-align:left" onclick="closeSheet();startAssessment()"><div style="flex:1"><div class="t">Einstufung</div><div class="s">Startgewichte bestimmen (Beispiel)</div></div>›</button>
+      <button class="row" style="width:100%;text-align:left" onclick="closeSheet();pair()"><div style="flex:1"><div class="t">Gerät koppeln</div><div class="s">Gekoppelt als „Pixel 8“ seit 4.1.</div></div>›</button>
+      <a class="row" style="color:#fff;text-decoration:none" href="sources.html"><div style="flex:1"><div class="t">Quellen & Lizenzen</div><div class="s">Übungsbilder: free-exercise-db (Public Domain)</div></div>›</a>
+    </div>
+    <div class="muted small" style="margin-top:12px">App 1.0.0 · Daten von plan-man</div>`);
+}
+
+/* ---------- Koppeln ---------- */
+function pair(){
+  clearTimers();
+  app().innerHTML=`<div class="screen"><div class="top"><button class="icon-btn" onclick="today()">←</button><span></span></div>
+    <h1>Gerät koppeln</h1><p class="muted">In plan-man unter <b>Gesundheit → Training → Plan → Training-App</b> auf „Gerät koppeln“ tippen und den QR-Code scannen – oder den Code hier eingeben.</p>
+    <input class="code" id="code" maxlength="8" placeholder="CODE" value="K7F29QXM">
+    <div class="muted small" style="margin-top:8px">Der Code gilt 10 Minuten und nur einmal. Das Gerät bekommt danach einen eigenen Schlüssel, den du in plan-man jederzeit widerrufen kannst.</div>
+    <div class="spacer"></div><button class="big-btn" onclick="doPair()">Koppeln</button></div>`;
+}
+function doPair(){
+  if(!online){toast("Offline – Koppeln braucht WLAN oder VPN");return}
+  app().innerHTML=`<div class="screen" style="justify-content:center;text-align:center"><div style="font-size:64px">✓</div><h1>Gekoppelt</h1><p class="muted">Hallo michael. Die nächsten 3 Einheiten und alle Bilder werden geladen …</p><div class="spacer"></div><button class="big-btn" onclick="today()">Weiter</button></div>`;
+}
+
+/* ---------- Session run ---------- */
+async function keepAwake(){try{wakeLock=await navigator.wakeLock?.request("screen")}catch(e){}}
+let audioCtx=null;
+function unlockAudio(){try{audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}
+function beep(){try{navigator.vibrate&&navigator.vibrate([300,120,300]);if(!audioCtx)return;[0,0.25].forEach(t=>{const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.frequency.value=880;g.gain.value=0.15;o.connect(g);g.connect(audioCtx.destination);o.start(audioCtx.currentTime+t);o.stop(audioCtx.currentTime+t+0.15)})}catch(e){}}
+function totalSets(){return SESSION.blocks.reduce((a,b)=>a+b.rounds*b.ex.length,0)}
+function startRun(){
+  unlockAudio();keepAwake();
+  run={b:0,r:1,e:0,logs:[],started:Date.now(),clientLogId:"0190f6a2-7c1e-7b3a-9d41-"+Math.random().toString(16).slice(2,14)};
+  warmup();
+}
+function warmup(){
+  clearTimers();
+  const end=Date.now()+SESSION.warmup.sec*1000;
+  app().innerHTML=`<div class="screen"><div class="top"><button class="icon-btn" onclick="abortRun()">✕</button><div class="eyebrow">Aufwärmen</div><span style="width:48px"></span></div>
+    <div class="ring" style="width:200px;height:200px">${ringSvg(200)}<div class="num" id="num" style="font-size:56px">3:00</div></div>
+    <div class="list">${SESSION.warmup.items.map(i=>`<div class="row">${i.img?`<img class="thumb" src="${i.img[0]}" alt="">`:`<div class="thumb" style="background:var(--s3)"></div>`}<div><div class="t">${i.n}</div><div class="s">${i.d}</div></div></div>`).join("")}</div>
+    <div class="spacer"></div><div class="sticky-bottom"><button class="big-btn white" onclick="run.warmupSkipped=true;exercise()">Aufwärmen überspringen</button></div></div>`;
+  tick(end,SESSION.warmup.sec,()=>exercise(),true);
+}
+function ringSvg(size){const r=size/2-10,c=2*Math.PI*r;return `<svg width="${size}" height="${size}"><circle cx="${size/2}" cy="${size/2}" r="${r}" stroke="#2a2a2d" stroke-width="12" fill="none"/><circle id="arc" cx="${size/2}" cy="${size/2}" r="${r}" stroke="#3d7bff" stroke-width="12" fill="none" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="0" data-c="${c}"/></svg>`}
+/* timestamp-based countdown: remaining = end - now, recomputed on every tick */
+function tick(end,total,done,mmss){
+  clearInterval(timer);
+  const upd=()=>{const rem=Math.max(0,end-Date.now()),s=Math.ceil(rem/1000);const n=$("#num");if(!n){clearInterval(timer);return}
+    n.textContent=mmss?Math.floor(s/60)+":"+String(s%60).padStart(2,"0"):s;
+    const a=$("#arc");if(a)a.setAttribute("stroke-dashoffset",a.dataset.c*(1-rem/(total*1000)));
+    if(rem<=0){clearInterval(timer);beep();done()}};
+  upd();timer=setInterval(upd,200);
+}
+function cur(){const b=SESSION.blocks[run.b];return {b,ex:b.ex[run.e]}}
+function doneCount(){return run.logs.length}
+function exercise(){
+  clearTimers();
+  const {b,ex}=cur();
+  const n=totalSets(),d=doneCount();
+  app().innerHTML=`<div class="screen">
+    <div class="top"><button class="icon-btn" onclick="abortRun()">✕</button><div class="eyebrow">${b.label} · Runde ${run.r} von ${b.rounds}</div><button class="icon-btn" onclick="toast('Info: Beschreibung, Varianten, Quellen')">i</button></div>
+    <div class="progress">${Array.from({length:n},(_,i)=>`<i class="${i<d?"done":""}"></i>`).join("")}</div>
+    <div class="imgbox"><img id="im0" src="${ex.img[0]}" alt="Startposition"><img id="im1" src="${ex.img[1]}" alt="Endposition" style="opacity:0"><span class="lbl">${ex.lbl}</span>${ex.load.anchor?`<span class="anchor">⚓ ${ex.load.anchor}</span>`:""}</div>
+    <h1 style="margin-top:14px">${ex.n}</h1>
+    <div class="muted">Satz ${run.r} von ${b.rounds} · Ziel ${ex.range}</div>
+    <div class="target"><span class="n">${ex.sec?ex.sec:ex.reps}</span><span class="u">${ex.sec?"Sekunden":"Wiederholungen"}</span></div>
+    <div class="loadline">${bandDots(ex.load)} ${loadText(ex.load)}</div>
+    <div class="muted small" style="margin-top:4px">Aufhören, wenn noch ${ex.rir} gingen</div>
+    <ul class="cues">${ex.cues.map(c=>`<li>${c}</li>`).join("")}</ul>
+    <div class="spacer"></div>
+    <div class="sticky-bottom">${ex.sec?`<button class="big-btn ghost" style="margin-bottom:10px" onclick="hold(${ex.sec})">▶ ${ex.sec} s Timer starten</button>`:""}<button class="big-btn" onclick="openLog()">Satz erledigt</button></div>
+  </div>`;
+  let f=0;imgTimer=setInterval(()=>{f=1-f;const a=$("#im1");if(a)a.style.opacity=f},1000);
+}
+function hold(sec){
+  const end=Date.now()+sec*1000;
+  openSheet(`<div class="grab"></div><div class="eyebrow" style="text-align:center">Halten</div><div class="ring">${ringSvg(260)}<div class="num" id="num">${sec}</div></div><button class="big-btn" onclick="clearInterval(timer);closeSheet();openLog()">Fertig</button>`);
+  tick(end,sec,()=>{closeSheet();openLog()});
+}
+function abortRun(){
+  openSheet(`<div class="grab"></div><h2 style="margin-top:4px">Einheit unterbrechen?</h2><p class="muted">Alles bisher Eingetragene bleibt auf dem Gerät gespeichert. Du kannst später genau hier weitermachen.</p>
+   <button class="big-btn" onclick="closeSheet()">Weitertrainieren</button><button class="btn2" style="width:100%;margin-top:10px" onclick="closeSheet();today()">Pausieren</button>`);
+}
+
+/* ---------- Satz eintragen (bottom sheet) ---------- */
+function lastLog(id){for(let i=run.logs.length-1;i>=0;i--)if(run.logs[i].id===id)return run.logs[i];return null}
+function openLog(){
+  const {ex}=cur();const prev=lastLog(ex.id);
+  sheetVals={reps:prev?prev.reps:(ex.sec||ex.reps),load:prev?{...prev.load}:{...ex.load},rir:prev?prev.rir:ex.rir};
+  renderLog();
+}
+function renderLog(){
+  const {ex}=cur(),v=sheetVals,timed=!!ex.sec;
+  openSheet(`<div class="grab"></div>
+    <div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:18px">${ex.n}</b><span class="tag">${ex.lbl} · Satz ${run.r}</span></div>
+    <div class="label">${timed?"Sekunden":"Wiederholungen"}</div>
+    <div class="stepper"><button onclick="adj('reps',-1)">−</button><div class="v"><b>${v.reps}</b><span>Ziel ${timed?ex.sec+" s":ex.reps}</span></div><button onclick="adj('reps',1)">+</button></div>
+    ${v.load.t!=="bw"?`<div class="label">${v.load.t==="db"?"Gewicht (nur echte Hantelstufen)":"Band & Abstand"}</div>
+    <div class="stepper"><button onclick="adj('load',-1)">−</button><div class="v"><b style="font-size:22px">${bandDots(v.load)} ${loadText(v.load)}</b><span>${v.load.t==="db"?(v.load.n===2?"pro Hantel":"eine Hantel"):(v.load.anchor||"")}</span></div><button onclick="adj('load',1)">+</button></div>`:""}
+    <div class="label">Wie viele wären noch gegangen?</div>
+    <div class="rir">${[0,1,2,3].map(r=>`<button class="${v.rir===r?"sel":""}" onclick="sheetVals.rir=${r};renderLog()">${r===3?"3+":r}</button>`).join("")}</div>
+    <button class="big-btn" style="margin-top:18px" onclick="saveSet()">Speichern</button>`);
+}
+function adj(what,d){
+  const v=sheetVals,{ex}=cur();
+  if(what==="reps"){v.reps=Math.max(0,v.reps+(ex.sec?5*d:d))}
+  else if(v.load.t==="db"){v.load.i=Math.min(DB_STEPS.length-1,Math.max(0,v.load.i+d))}
+  else if(v.load.t==="band"){let k=v.load.lv*3+(v.load.d-1)+d;k=Math.max(0,Math.min(BAND_LEVELS.length*3-1,k));v.load.lv=Math.floor(k/3);v.load.d=k%3+1}
+  renderLog();
+}
+function saveSet(){
+  const {b,ex}=cur();
+  run.logs.push({id:ex.id,n:ex.n,set:run.r,reps:sheetVals.reps,load:{...sheetVals.load},rir:sheetVals.rir,timed:!!ex.sec,at:new Date().toISOString()});
+  closeSheet();
+  if(run.e<b.ex.length-1){run.e++;rest(b.trans,true)}
+  else if(run.r<b.rounds){run.r++;run.e=0;rest(b.rest,false)}
+  else if(run.b<SESSION.blocks.length-1){run.b++;run.r=1;run.e=0;changeover()}
+  else finish();
+}
+
+/* ---------- Pause ---------- */
+function rest(sec,transition){
+  clearTimers();
+  let end=Date.now()+sec*1000,total=sec;
+  const {ex}=cur();
+  app().innerHTML=`<div class="screen">
+    <div class="top"><button class="icon-btn" onclick="abortRun()">✕</button><div class="eyebrow">${transition?"Wechsel":"Pause"}</div><span style="width:48px"></span></div>
+    <div class="ring">${ringSvg(260)}<div class="num" id="num">${sec}</div><div class="cap">Sekunden</div></div>
+    <div class="two"><button class="btn2" id="plus">+30 s</button><button class="btn2" onclick="clearInterval(timer);exercise()">Überspringen</button></div>
+    <div class="eyebrow" style="margin-top:22px">Als Nächstes</div>
+    <div class="next"><img class="thumb" src="${ex.img[0]}" alt=""><div><div class="t" style="font-weight:800">${ex.n} <span class="tag">${ex.lbl}</span></div><div class="s muted">${ex.sec?ex.sec+" s":ex.reps+" Wdh."} · ${loadText(ex.load)}${ex.load.anchor?" · "+ex.load.anchor:""}</div></div></div>
+    <div class="spacer"></div><div class="muted small" style="text-align:center">Vibration und Ton am Ende · Zeit läuft auch weiter, wenn du kurz die App wechselst</div>
+  </div>`;
+  $("#plus").onclick=()=>{end+=30000;total+=30;tick(end,total,exercise)};
+  tick(end,total,exercise);
+}
+
+/* ---------- Umbau ---------- */
+function changeover(){
+  clearTimers();
+  const {b}=cur();
+  app().innerHTML=`<div class="screen">
+    <div class="top"><button class="icon-btn" onclick="abortRun()">✕</button><div class="eyebrow">Umbau</div><span style="width:48px"></span></div>
+    <h1>Kurz umbauen</h1><p class="muted">Danach: ${b.label} · ${b.ex.map(e=>e.n).join(" + ")}</p>
+    <div class="card setup"><ul>${b.change.map(c=>`<li><span style="width:14px;text-align:center">→</span><span style="font-size:17px">${c}</span></li>`).join("")}</ul></div>
+    <div class="next">${b.ex.map(e=>`<img class="thumb" src="${e.img[0]}" alt="">`).join("")}<div class="muted small">${b.rounds} Runden · ${b.rest} s Pause</div></div>
+    <div class="spacer"></div><div class="sticky-bottom"><button class="big-btn" onclick="exercise()">Bereit</button></div></div>`;
+}
+
+/* ---------- Fertig ---------- */
+function prs(){
+  const out=[];
+  const best={};
+  run.logs.forEach(l=>{const p=PREV_BEST[l.id];if(!p)return;let better=false,txt="";
+    if(l.load.t==="db"){const kg=DB_STEPS[l.load.i];better=kg>p.kg||(kg===p.kg&&l.reps>p.reps);txt=fmtKg(kg)+" × "+l.reps+" (vorher "+fmtKg(p.kg)+" × "+p.reps+")"}
+    else if(l.load.t==="band"){const k=l.load.lv*3+l.load.d,pk=p.lv*3+p.d;better=k>pk||(k===pk&&l.reps>p.reps);txt=loadText(l.load)+" × "+l.reps+" (vorher "+p.reps+")"}
+    else if(l.timed){better=l.reps>p.sec;txt=l.reps+" s (vorher "+p.sec+" s)"}
+    if(better&&!best[l.id]){best[l.id]=1;out.push({n:l.n,txt})}});
+  return out;
+}
+function finish(){
+  clearTimers();
+  try{wakeLock&&wakeLock.release()}catch(e){}
+  const secs=Math.round((Date.now()-run.started)/1000);
+  const vol=run.logs.filter(l=>l.load.t==="db").reduce((a,l)=>a+DB_STEPS[l.load.i]*l.load.n*l.reps,0);
+  feedback={effort:7,soreness:1,pain:false,zones:[],side:"RIGHT",sev:1,flags:{31:null}};
+  const p=prs();
+  app().innerHTML=`<div class="screen">
+    <div class="eyebrow" style="margin-top:8px">Einheit ${SESSION.seq} geschafft</div><h1>Stark! 💪</h1>
+    <div class="stats"><div class="stat"><b>${Math.floor(secs/60)}:${String(secs%60).padStart(2,"0")}</b><span>Dauer</span></div><div class="stat"><b>${run.logs.length}</b><span>Sätze</span></div><div class="stat"><b>${vol.toLocaleString("de-AT")}</b><span>kg bewegt</span></div></div>
+    <h2>Neue Rekorde</h2>
+    <div class="card">${p.length?p.map(x=>`<div class="pr"><div class="star">★</div><div><b>${x.n}</b><div class="muted small">${x.txt}</div></div></div>`).join(""):`<div class="muted">Heute kein neuer Rekord – Volumen gehalten.</div>`}</div>
+    <h2>Wie war's?</h2>
+    <div class="label" style="margin-top:0">Anstrengung (1–10)</div>
+    <div class="scale" id="effort"></div>
+    <div class="label">Muskelkater von der letzten Einheit</div>
+    <div class="opts" id="sore"></div>
+    <div class="label">Offene Schmerzmeldung</div>
+    <div class="card" id="openflags"></div>
+    <div class="switch"><div><b>Schmerzen heute?</b><div class="muted small">Nicht Muskelkater – etwas, das sich falsch anfühlt</div></div><button class="tgl" id="painTgl"></button></div>
+    <div id="painBox"></div>
+    <div id="syncBox"></div>
+    <div class="sticky-bottom" id="saveBar"><button class="big-btn" onclick="saveLog()">Speichern</button></div>
+  </div>`;
+  renderFeedback();
+  $("#painTgl").onclick=()=>{feedback.pain=!feedback.pain;$("#painTgl").classList.toggle("on",feedback.pain);renderFeedback()};
+}
+const ZONES=[["SHOULDER","Schulter"],["ELBOW","Ellbogen"],["WRIST","Handgelenk"],["NECK","Nacken"],["UPPER_BACK","Oberer Rücken"],["LOWER_BACK","Unterer Rücken"],["HIP","Hüfte"],["KNEE","Knie"],["ANKLE","Sprunggelenk"],["OTHER","Sonstiges"]];
+function bodySvg(){
+  const z=k=>feedback.zones.includes(k)?"zone sel":"zone";
+  const zone=(k,shape)=>shape.replace("/>",` class="${z(k)}" data-z="${k}"/>`);
+  return `<svg width="150" height="250" viewBox="0 0 150 250" aria-label="Körper vorne">
+    <circle class="base" cx="75" cy="24" r="17"/><rect class="base" x="45" y="48" width="60" height="78" rx="16"/>
+    <rect class="base" x="52" y="122" width="20" height="110" rx="9"/><rect class="base" x="78" y="122" width="20" height="110" rx="9"/>
+    <rect class="base" x="22" y="54" width="18" height="90" rx="9"/><rect class="base" x="110" y="54" width="18" height="90" rx="9"/>
+    ${zone("NECK",'<rect x="66" y="38" width="18" height="12" rx="5"/>')}
+    ${zone("SHOULDER",'<circle cx="38" cy="58" r="11"/>')}${zone("SHOULDER",'<circle cx="112" cy="58" r="11"/>')}
+    ${zone("ELBOW",'<circle cx="31" cy="100" r="8"/>')}${zone("ELBOW",'<circle cx="119" cy="100" r="8"/>')}
+    ${zone("WRIST",'<circle cx="31" cy="138" r="7"/>')}${zone("WRIST",'<circle cx="119" cy="138" r="7"/>')}
+    ${zone("UPPER_BACK",'<rect x="58" y="56" width="34" height="22" rx="8"/>')}
+    ${zone("LOWER_BACK",'<rect x="58" y="96" width="34" height="18" rx="8"/>')}
+    ${zone("HIP",'<rect x="50" y="116" width="50" height="14" rx="7"/>')}
+    ${zone("KNEE",'<circle cx="62" cy="182" r="9"/>')}${zone("KNEE",'<circle cx="88" cy="182" r="9"/>')}
+    ${zone("ANKLE",'<circle cx="62" cy="228" r="7"/>')}${zone("ANKLE",'<circle cx="88" cy="228" r="7"/>')}
+  </svg>`;
+}
+function renderFeedback(){
+  $("#effort").innerHTML=[1,2,3,4,5,6,7,8,9,10].map(n=>`<button class="${feedback.effort===n?"sel":""}" onclick="feedback.effort=${n};renderFeedback()">${n}</button>`).join("");
+  $("#sore").innerHTML=["keiner","leicht","mittel","stark"].map((t,i)=>`<button class="${feedback.soreness===i?"sel":""}" onclick="feedback.soreness=${i};renderFeedback()">${t}</button>`).join("");
+  $("#openflags").innerHTML=OPEN_FLAGS.map(f=>`<div><b>Noch Schmerzen: ${f.t}?</b> <span class="muted small">seit ${f.since}</span></div><div class="opts two" style="margin-top:8px"><button class="${feedback.flags[f.id]===true?"sel":""}" onclick="feedback.flags[${f.id}]=true;renderFeedback()">Ja, noch</button><button class="${feedback.flags[f.id]===false?"sel":""}" onclick="feedback.flags[${f.id}]=false;renderFeedback()">Nein, weg</button></div>`).join("");
+  const box=$("#painBox");
+  if(!feedback.pain){box.innerHTML="";return}
+  box.innerHTML=`<div class="body" id="bodymap">${bodySvg()}</div>
+    <div class="chips" style="justify-content:center;margin-top:8px">${ZONES.map(([k,l])=>`<button class="chip" style="${feedback.zones.includes(k)?"background:var(--bad)":""}" onclick="toggleZone('${k}')">${l}</button>`).join("")}</div>
+    <div class="label">Seite</div><div class="opts">${[["LEFT","links"],["RIGHT","rechts"],["BOTH","beide"],["NONE","–"]].map(([k,l])=>`<button class="${feedback.side===k?"sel":""}" onclick="feedback.side='${k}';renderFeedback()">${l}</button>`).join("")}</div>
+    <div class="label">Wie stark?</div><div class="opts three">${["leicht","deutlich","stark"].map((l,i)=>`<button class="${feedback.sev===i+1?"sel":""}" onclick="feedback.sev=${i+1};renderFeedback()">${l}</button>`).join("")}</div>
+    <div class="muted small" style="margin-top:8px">plan-man ersetzt oder erleichtert die betroffene Übung beim nächsten Mal und vermerkt es im Monats-Review.</div>`;
+  $("#bodymap").querySelectorAll("[data-z]").forEach(e=>e.onclick=()=>toggleZone(e.dataset.z));
+}
+function toggleZone(k){const i=feedback.zones.indexOf(k);i<0?feedback.zones.push(k):feedback.zones.splice(i,1);renderFeedback()}
+function saveLog(){
+  $("#saveBar").innerHTML=`<button class="big-btn ghost" onclick="today()">Fertig</button>`;
+  const box=$("#syncBox");
+  box.innerHTML=`<div class="card" style="margin-top:14px"><div class="sync" style="margin:0"><span class="led wait"></span>Auf dem Gerät gespeichert · wird gesendet …</div></div>`;
+  if(!online){pendingLogs=1;box.innerHTML=`<div class="card" style="margin-top:14px"><div class="sync" style="margin:0"><span class="led wait"></span>Offline – 1 Einheit wartet. Wird automatisch gesendet, sobald WLAN oder VPN da ist.</div></div>`;return}
+  setTimeout(()=>{box.innerHTML=`<div class="card" style="margin-top:14px">
+    <div class="ok-badge">✓ Synchronisiert</div>
+    <div class="label" style="margin-top:10px">plan-man hat angepasst</div>
+    <div class="small" style="margin-top:6px;line-height:1.6">Goblet Squat: 3 × 12 mit Reserve → nächstes Mal <b>18 kg × 10</b><br>Face Pull: nächstes Mal <b>17 Wdh.</b><br>Floor Press: Ziel bleibt 2 × 10 kg × 11</div>
+    <div class="next" style="background:var(--s2)"><img class="thumb" src="img/Stiff-Legged_Dumbbell_Deadlift/0.jpg" alt=""><div><div class="t" style="font-weight:800">Als Nächstes: ${NEXT.title}</div><div class="muted small">${NEXT.date} · ≈ 30 min</div></div></div></div>`},1200);
+}
+
+/* ---------- Einstufung ---------- */
+const ASSESS=[
+  {id:"goblet-squat",n:"Goblet Squat",img:IMG("Goblet_Squat"),mode:"RAMP",ladder:[8,10,11.5,13.5,16,18,20.5].map(k=>({t:"db",i:DB_STEPS.indexOf(k),n:1})),start:0,cues:["Hantel senkrecht vor der Brust","Knie folgen den Zehen"]},
+  {id:"floor-press",n:"Floor Press",img:IMG("Dumbbell_Floor_Press"),mode:"RAMP",ladder:[5.5,6.5,8,9,10,11.5,13.5].map(k=>({t:"db",i:DB_STEPS.indexOf(k),n:2})),start:1,cues:["Oberarme ca. 45° zum Körper","Ellbogen kurz am Boden ablegen"]},
+  {id:"lat-pulldown",n:"Kniender Latzug (Band)",img:IMG("Kneeling_High_Pulley_Row"),mode:"RAMP",ladder:[1,2,3,4,5].map(lv=>({t:"band",lv,d:2,anchor:"Anker oben"})),start:0,cues:["Ellbogen Richtung Hüfte","Oberkörper bleibt aufrecht"]},
+  {id:"push-up",n:"Liegestütze – Maximaltest",img:IMG("Pushups"),mode:"MAX_REPS",cues:["Körper bleibt gerade","Brust bis knapp über den Boden"]},
+  {id:"plank",n:"Unterarmstütz – Maximaltest",img:IMG("Plank"),mode:"MAX_HOLD",cues:["Ellbogen unter den Schultern","Aufhören, wenn die Hüfte durchhängt"]}
+];
+const JUMP=[{min:6,steps:2},{min:4,steps:1},{min:0,steps:0}];
+function startAssessment(){
+  clearTimers();closeSheet();unlockAudio();
+  assess={i:0,step:0,sets:[],results:[]};
+  app().innerHTML=`<div class="screen"><div class="top"><button class="icon-btn" onclick="today()">✕</button><div class="eyebrow">Einstufung</div><span style="width:48px"></span></div>
+    <h1>Startwerte bestimmen</h1>
+    <p class="muted">Pro Übung steigerst du dich in wenigen Sätzen, bis 10–12 saubere Wiederholungen gerade noch mit 2–3 in Reserve gehen. plan-man gibt die Stufen vor und erstellt danach deinen ersten Plan.</p>
+    <div class="list">${ASSESS.map((a,i)=>`<div class="row"><img class="thumb" src="${a.img[0]}" alt=""><div><div class="t">${a.n}</div><div class="s">${a.mode==="RAMP"?"Stufen ab "+loadText(a.ladder[a.start]):a.mode==="MAX_REPS"?"so viele saubere wie möglich":"so lange wie möglich halten"}</div></div></div>`).join("")}</div>
+    <div class="muted small" style="margin-top:10px">Im echten Ablauf: 8 Übungen + 2 Tests, ca. 35 min. Hier gekürzt.</div>
+    <div class="spacer"></div><div class="sticky-bottom"><button class="big-btn" onclick="keepAwake();assessEx()">Los geht's</button></div></div>`;
+}
+function aCur(){return ASSESS[assess.i]}
+function aLoad(){const a=aCur();return a.ladder[Math.min(a.ladder.length-1,a.start+assess.step)]}
+function assessEx(){
+  clearTimers();
+  const a=aCur();
+  if(a.mode==="MAX_REPS"){assessMaxReps();return}
+  if(a.mode==="MAX_HOLD"){assessHold();return}
+  const l=aLoad(),setNo=assess.sets.filter(s=>s.id===a.id).length+1;
+  app().innerHTML=`<div class="screen"><div class="top"><button class="icon-btn" onclick="today()">✕</button><div class="eyebrow">Einstufung · ${assess.i+1} von ${ASSESS.length}</div><span style="width:48px"></span></div>
+    <div class="imgbox"><img id="im0" src="${a.img[0]}" alt=""><img id="im1" src="${a.img[1]}" alt="" style="opacity:0"><span class="lbl">Stufe ${setNo}</span>${l.anchor?`<span class="anchor">⚓ ${l.anchor}</span>`:""}</div>
+    <h1 style="margin-top:14px">${a.n}</h1>
+    <div class="target"><span class="n">10–12</span><span class="u">Wdh.</span></div>
+    <div class="loadline">${bandDots(l)} ${loadText(l)}</div>
+    <div class="notice">Saubere Wiederholungen. Aufhören, wenn noch 2–3 gehen würden – nicht bis zum Versagen.</div>
+    <ul class="cues">${a.cues.map(c=>`<li>${c}</li>`).join("")}</ul>
+    <div class="spacer"></div><div class="sticky-bottom"><button class="big-btn" onclick="assessLog()">Satz erledigt</button></div></div>`;
+  let f=0;imgTimer=setInterval(()=>{f=1-f;const e=$("#im1");if(e)e.style.opacity=f},1000);
+}
+function assessLog(){
+  sheetVals={reps:12,rir:4};renderAssessLog();
+}
+function renderAssessLog(){
+  const a=aCur(),l=aLoad(),v=sheetVals;
+  openSheet(`<div class="grab"></div><b style="font-size:18px">${a.n} · ${loadText(l)}</b>
+    <div class="label">Wiederholungen</div>
+    <div class="stepper"><button onclick="sheetVals.reps=Math.max(0,sheetVals.reps-1);renderAssessLog()">−</button><div class="v"><b>${v.reps}</b><span>Ziel 10–12</span></div><button onclick="sheetVals.reps++;renderAssessLog()">+</button></div>
+    <div class="label">Wie viele wären noch gegangen?</div>
+    <div class="rir seven">${[0,1,2,3,4,5,6].map(r=>`<button class="${v.rir===r?"sel":""}" onclick="sheetVals.rir=${r};renderAssessLog()">${r===6?"6+":r}</button>`).join("")}</div>
+    <button class="big-btn" style="margin-top:18px" onclick="assessSave()">Speichern</button>`);
+}
+function assessSave(){
+  const a=aCur(),l=aLoad(),v=sheetVals;
+  assess.sets.push({id:a.id,load:l,reps:v.reps,rir:v.rir});
+  closeSheet();
+  const tries=assess.sets.filter(s=>s.id===a.id).length;
+  const rule=JUMP.find(j=>v.rir>=j.min);
+  const atTop=a.start+assess.step>=a.ladder.length-1;
+  if(rule.steps>0&&tries<4&&!atTop){
+    assess.step+=rule.steps;
+    const nl=aLoad();
+    app().innerHTML=`<div class="screen"><div class="top"><span></span><div class="eyebrow">Pause</div><span></span></div>
+      <div class="notice">Noch ${v.rir===6?"6+":v.rir} in Reserve → plan-man sagt: <b>${rule.steps} Stufe${rule.steps>1?"n":""} höher</b></div>
+      <div class="ring">${ringSvg(260)}<div class="num" id="num">90</div><div class="cap">Sekunden</div></div>
+      <div class="two"><button class="btn2" onclick="clearInterval(timer);assessEx()">Überspringen</button><button class="btn2" onclick="toast('+30 s')">+30 s</button></div>
+      <div class="next"><img class="thumb" src="${a.img[0]}" alt=""><div><b>Nächste Stufe</b><div class="muted small">${bandDots(nl)} ${loadText(nl)} · 10–12 Wdh.</div></div></div></div>`;
+    tick(Date.now()+90000,90,assessEx);
+    return;
+  }
+  const start=v.rir<=1&&a.start+assess.step>0?a.ladder[a.start+assess.step-1]:l;
+  assess.results.push({n:a.n,txt:"Start: "+loadText(start)+" · 3 × "+(a.id==="lat-pulldown"?"12":"10")});
+  nextAssess(`${a.n}: Startwert <b>${loadText(start)}</b>`);
+}
+function nextAssess(msg){
+  clearTimers();
+  assess.i++;assess.step=0;
+  if(assess.i>=ASSESS.length){assessDone();return}
+  const a=aCur();
+  app().innerHTML=`<div class="screen"><div class="top"><span></span><div class="eyebrow">Einstufung</div><span></span></div>
+    <div class="card" style="margin-top:20px"><div class="ok-badge">✓ ${msg}</div></div>
+    <h2>Als Nächstes</h2><div class="next"><img class="thumb" src="${a.img[0]}" alt=""><div><b>${a.n}</b><div class="muted small">${a.mode==="RAMP"?"ab "+loadText(a.ladder[a.start]):"Maximaltest"}</div></div></div>
+    <div class="spacer"></div><div class="sticky-bottom"><button class="big-btn" onclick="assessEx()">Weiter</button></div></div>`;
+}
+function assessMaxReps(){
+  const a=aCur();let n=0;
+  const render=()=>{app().innerHTML=`<div class="screen"><div class="top"><button class="icon-btn" onclick="today()">✕</button><div class="eyebrow">Einstufung · ${assess.i+1} von ${ASSESS.length}</div><span style="width:48px"></span></div>
+    <div class="imgbox"><img id="im0" src="${a.img[0]}" alt=""><img id="im1" src="${a.img[1]}" alt="" style="opacity:0"></div>
+    <h1 style="margin-top:14px">${a.n}</h1><div class="muted">So viele saubere Wiederholungen wie möglich. Zählt auch als Liegestütz-Test.</div>
+    <div class="counter" id="cnt">${n}</div>
+    <div class="two"><button class="big-btn ghost" id="minus">−</button><button class="big-btn ghost" id="plus">+</button></div>
+    <div class="spacer"></div><div class="sticky-bottom"><button class="big-btn" id="done">Fertig</button></div></div>`;
+    $("#minus").onclick=()=>{n=Math.max(0,n-1);$("#cnt").textContent=n};$("#plus").onclick=()=>{n++;$("#cnt").textContent=n};
+    $("#done").onclick=()=>{assess.results.push({n:"Liegestütze",txt:n+" saubere · als Liegestütz-Test gespeichert"});nextAssess(`Liegestütze: <b>${n}</b>`)};
+    let f=0;clearInterval(imgTimer);imgTimer=setInterval(()=>{f=1-f;const e=$("#im1");if(e)e.style.opacity=f},1000);};
+  render();
+}
+function assessHold(){
+  const a=aCur();let started=null;
+  app().innerHTML=`<div class="screen"><div class="top"><button class="icon-btn" onclick="today()">✕</button><div class="eyebrow">Einstufung · ${assess.i+1} von ${ASSESS.length}</div><span style="width:48px"></span></div>
+    <div class="imgbox"><img src="${a.img[0]}" alt=""></div>
+    <h1 style="margin-top:14px">${a.n}</h1><div class="muted">${a.cues.join(" · ")}</div>
+    <div class="counter" id="sw">0</div><div class="muted" style="text-align:center">Sekunden</div>
+    <div class="spacer"></div><div class="sticky-bottom"><button class="big-btn" id="sbtn">Start</button></div></div>`;
+  $("#sbtn").onclick=()=>{
+    if(!started){started=Date.now();$("#sbtn").textContent="Stopp";timer=setInterval(()=>{const e=$("#sw");if(e)e.textContent=Math.floor((Date.now()-started)/1000)},200)}
+    else{clearInterval(timer);const s=Math.floor((Date.now()-started)/1000);const st=Math.max(20,Math.min(60,Math.round(s*0.6/5)*5));assess.results.push({n:"Unterarmstütz",txt:"Max "+s+" s → Start 3 × "+st+" s"});nextAssess(`Unterarmstütz: <b>${s} s</b>`)}};
+}
+function assessDone(){
+  try{wakeLock&&wakeLock.release()}catch(e){}
+  app().innerHTML=`<div class="screen"><div class="eyebrow" style="margin-top:8px">Einstufung abgeschlossen</div><h1>Deine Startwerte</h1>
+    <div class="card">${assess.results.map(r=>`<div class="result"><b>${r.n}</b><span class="muted small" style="text-align:right">${r.txt}</span></div>`).join("")}</div>
+    <div class="card" style="margin-top:14px"><div class="ok-badge">✓ ${online?"Synchronisiert":"Gespeichert – wird gesendet"}</div>
+      <div class="small muted" style="margin-top:6px">plan-man hat daraus Block 1 erstellt: Plan A und Plan B, je ≈ 30 min, die ersten 2 Wochen mit 2 Runden und 3 Wiederholungen Reserve.</div></div>
+    <div class="spacer"></div><div class="sticky-bottom"><button class="big-btn" onclick="today()">Zum ersten Training</button></div></div>`;
+}
+
+/* ---------- Sheet helpers ---------- */
+function openSheet(html){$("#sheet").innerHTML=html;$("#overlay").classList.add("show");$("#sheet").classList.add("show")}
+function closeSheet(){$("#overlay").classList.remove("show");$("#sheet").classList.remove("show")}
+
+/* ---------- Start ---------- */
+const startAt=location.hash.slice(1);
+if(startAt==="assessment")startAssessment();else if(startAt==="pair")pair();else if(startAt==="run"){startRun();exercise()}else today();
+</script>
+</body>
+</html>
