@@ -119,7 +119,7 @@ export function render(scene, pose) {
 }
 
 // ---- Band colours (placeholders until delivery, § D8) ----
-const BAND = { gelb: "#e8b923", rot: "#d9452f", gruen: "#2f9a4f", blau: "#3567d6", schwarz: "#222" };
+const BAND = { gruen: "#2f9a4f", blau: "#3567d6", schwarz: "#222" };   // TheraBand 3 m (D8)
 
 // ---- Figures: every exercise without an exact free-exercise-db match ----
 export const FIGURES = {
@@ -138,6 +138,15 @@ export const FIGURES = {
         armN: { to: [["pelvis"], -2, -12], bend: -1 }, armF: { to: [["pelvis"], 0, -12], bend: -1 } },
       { pelvis: [145, 143], torso: 180, head: 170, legN: { to: [188, ANK], bend: 1 }, legF: { to: [194, ANK], bend: 1 },
         armN: { to: [["pelvis"], -2, -12], bend: 1 }, armF: { to: [["pelvis"], 0, -12], bend: 1 } }]
+  },
+  // rear foot on the sofa edge, one dumbbell held upright at the chest (goblet)
+  "bulgarian-goblet": {
+    props: [{ t: "sofa", x: 8, w: 84, top: 147 }, { t: "db", at: [["handN"], 3, 6], deg: 90, mode: "side" }],
+    poses: [
+      { pelvis: [136, 106], torso: 90, legN: { to: [162, ANK], bend: 1 }, legF: { to: [90, 141], bend: 1, foot: 175 },
+        armN: { to: [["shoulder"], 17, 14] }, armF: { to: [["shoulder"], 19, 14] } },
+      { pelvis: [128, 132], torso: 84, head: 88, legN: { to: [164, ANK], bend: 1 }, legF: { to: [90, 141], bend: 1, foot: 175 },
+        armN: { to: [["shoulder"], 18, 13] }, armF: { to: [["shoulder"], 20, 13] } }]
   },
   "single-leg-hip-thrust": {
     props: [{ t: "sofa", x: 8, w: 88, top: 147 }],
@@ -165,7 +174,7 @@ export const FIGURES = {
         armN: { to: [["pelvis"], 16, -30], bend: -1 }, armF: { to: [["pelvis"], 14, -28], bend: -1 } }]
   },
   "face-pull-seated": {
-    props: [{ t: "band", from: "handN", from2: "handF", to: [["ankleN"], 6, -4], c: BAND.gelb }],
+    props: [{ t: "band", from: "handN", from2: "handF", to: [["ankleN"], 6, -4], c: BAND.gruen }],
     poses: [
       { pelvis: [96, 176], torso: 86, legN: { thigh: -1, shin: -1, foot: 82 }, legF: { thigh: 1, shin: 1, foot: 84 },
         armN: { to: [150, 112] }, armF: { to: [148, 114] } },
@@ -181,14 +190,14 @@ export const FIGURES = {
   },
   // front view: one hand holds the band above the head, the other pulls down
   "single-arm-band-pulldown": {
-    props: [{ t: "band", from: "handN", to: "handF", c: BAND.rot }],
+    props: [{ t: "band", from: "handN", to: "handF", c: BAND.blau }],
     poses: [
       { view: "front", pelvis: [150, 98], legN: { thigh: -94, shin: -92 }, legF: { thigh: -86, shin: -88 }, armN: { to: [140, 14], bend: 1 }, armF: { to: [160, 14], bend: -1 } },
       { view: "front", pelvis: [150, 98], legN: { thigh: -94, shin: -92 }, legF: { thigh: -86, shin: -88 }, armN: { to: [140, 14], bend: 1 }, armF: { to: [190, 66], bend: -1 } }]
   },
   // front view: elbows at the sides, band between the hands, forearms rotate out
   "band-external-rotation": {
-    props: [{ t: "band", from: "handN", to: "handF", c: BAND.gelb, front: true }],
+    props: [{ t: "band", from: "handN", to: "handF", c: BAND.gruen, front: true }],
     poses: [
       { view: "front", pelvis: [150, 98], legN: { thigh: -94, shin: -92 }, legF: { thigh: -86, shin: -88 }, armN: { upper: -90, fore: -15, fs: 0.5 }, armF: { upper: -90, fore: 195, fs: 0.5 } },
       { view: "front", pelvis: [150, 98], legN: { thigh: -94, shin: -92 }, legF: { thigh: -86, shin: -88 }, armN: { upper: -90, fore: 195, fs: 0.8 }, armF: { upper: -90, fore: -15, fs: 0.8 } }]
@@ -196,7 +205,7 @@ export const FIGURES = {
   // needs a door anchor (locked without one)
   "pallof-press": {
     // side view: the anchor is beside the person (far side), so the door appears behind the body
-    props: [{ t: "door", x: 112, w: 40, anchor: 86, side: "mid" }, { t: "band", from: "handN", to: [132, 86], c: BAND.rot }],
+    props: [{ t: "door", x: 112, w: 40, anchor: 86, side: "mid" }, { t: "band", from: "handN", to: [132, 86], c: BAND.blau }],
     poses: [
       { pelvis: [132, 104], torso: 90, legN: { to: [142, ANK], bend: 1 }, legF: { to: [124, ANK], bend: 1 },
         armN: { to: [["shoulder"], 20, 20], bend: -1 }, armF: { to: [["shoulder"], 18, 20], bend: -1 } },

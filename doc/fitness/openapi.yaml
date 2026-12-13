@@ -562,7 +562,7 @@ components:
       type: object
       required: [textDe, actions]
       properties:
-        textDe: { type: string, examples: ['Hantel 1 auf 10 kg stellen · Band wechseln: Grün → Gelb'] }
+        textDe: { type: string, examples: ['Beide Hanteln auf 10 kg stellen'] }
         actions:
           type: array
           items:
@@ -647,18 +647,19 @@ components:
           type: array
           items:
             type: object
-            required: [id, labelDe, colourHex, nominalKg]
+            required: [id, labelDe, colourHex, nominalKg, strands]
             properties:
               id: { type: integer, format: int64 }
-              labelDe: { type: string, examples: [Rot] }
-              colourHex: { type: string, examples: ['#d63c3c'] }
-              nominalKg: { type: number, examples: [9.1] }
-        totalKg: { type: number, examples: [27.2] }
+              labelDe: { type: string, examples: [Blau] }
+              colourHex: { type: string, examples: ['#3567d6'] }
+              nominalKg: { type: number, examples: [3.2] }
+              strands: { type: integer, enum: [1, 2], description: 2 = band folded in half }
+        totalKg: { type: number, examples: [6.4] }
         hold: { $ref: '#/components/schemas/BandHold' }
         holdLabelDe: { type: string, examples: ['Band um die Füße'] }
         grip: { type: integer, minimum: 1, maximum: 3 }
         gripLabelDe: { type: string, examples: ['Griff kurz'] }
-        textDe: { type: string, examples: ['Schwarz + Gelb · Griff kurz'] }
+        textDe: { type: string, examples: ['2× Blau · Griff kurz'] }
 
     BodyweightLoad:
       type: object
@@ -683,7 +684,7 @@ components:
             type: object
             properties:
               levelId: { type: integer, format: int64 }
-              textDe: { type: string, examples: ['Schwarz + Gelb'] }
+              textDe: { type: string, examples: ['Blau + Schwarz'] }
               totalKg: { type: number }
         grips:
           type: array

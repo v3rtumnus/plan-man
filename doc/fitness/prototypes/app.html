@@ -166,8 +166,9 @@ input.code{width:100%;font-size:28px;letter-spacing:.25em;text-align:center;padd
 "use strict";
 /* ---------- Sample data (what GET /api/fitness/sessions/next would return) ---------- */
 const DB_STEPS=[2.5,3.5,4.5,5.5,6.5,8,9,10,11.5,13.5,16,18,20.5,22.5,24];
-const BANDS={gelb:{l:"Gelb",c:"#f2c94c",kg:4.5},rot:{l:"Rot",c:"#e5533d",kg:9.1},gruen:{l:"Grün",c:"#3aa357",kg:13.6},blau:{l:"Blau",c:"#3b6fd8",kg:18.1},schwarz:{l:"Schwarz",c:"#111",kg:22.7}};
-const BAND_LEVELS=[["gelb"],["rot"],["gruen"],["blau"],["schwarz"],["schwarz","gelb"],["schwarz","rot"],["schwarz","gruen"],["schwarz","blau"]];
+const BANDS={gruen:{l:"Grün",c:"#3aa357",kg:2.3},blau:{l:"Blau",c:"#3b6fd8",kg:3.2},schwarz:{l:"Schwarz",c:"#111",kg:4.4}};
+// TheraBand 3 m: a band appears twice when it is doubled
+const BAND_LEVELS=[["gruen"],["blau"],["schwarz"],["gruen","blau"],["blau","blau"],["blau","schwarz"],["schwarz","schwarz"],["blau","blau","schwarz"],["gruen","gruen","schwarz","schwarz"]];
 const GRIP=["Griff normal","Griff kurz","Griff sehr kurz"];
 // own figures (lower-case slug) are SVG, free-exercise-db photos JPG
 const IMG=id=>[0,1].map(n=>"img/"+id+"/"+n+"."+(/^[a-z]/.test(id)?"svg":"jpg"));
@@ -175,20 +176,21 @@ const IMG=id=>[0,1].map(n=>"img/"+id+"/"+n+"."+(/^[a-z]/.test(id)?"svg":"jpg"));
 const SESSION={
   id:2201,seq:22,title:"Plan A · Ganzkörper",date:"Mittwoch, 24. Februar",minutes:29,block:"Block 2 · Woche 3 von 4",
   setup:[
-    {k:"db",t:"Hantel 1: 16 kg"},{k:"db",t:"Hantel 2: 10 kg"},
+    {k:"db",t:"Hantel 1: 16 kg"},{k:"db",t:"Hantel 2: 13,5 kg"},
     {k:"band",t:"Band Grün",c:BANDS.gruen.c},
-    {k:"place",t:"Matte, Sofa"}
+    {k:"place",t:"Matte, Stuhl, Sofa"}
   ],
   warmup:{sec:180,items:[
-    {n:"Band Pull-Apart (Gelb)",d:"15 Wdh.",img:IMG("Band_Pull_Apart")},
+    {n:"Band Pull-Apart (Grün)",d:"15 Wdh.",img:IMG("Band_Pull_Apart")},
+    {n:"Latzug über Kopf (Blau)",d:"12 Wdh.",img:IMG("band-overhead-pulldown")},
     {n:"Kniebeugen ohne Gewicht",d:"10 Wdh.",img:IMG("Bodyweight_Squat")},
     {n:"Armkreisen",d:"30 s",img:IMG("Arm_Circles")},
     {n:"Hüftbeuger-Dehnung",d:"30 s je Seite",img:IMG("Kneeling_Hip_Flexor")}]},
   blocks:[
     {id:"S1",label:"Supersatz 1",rounds:3,rest:75,trans:15,change:null,ex:[
       {id:"goblet-squat",lbl:"A1",n:"Goblet Squat",img:IMG("goblet-squat"),cues:["Hantel senkrecht vor der Brust halten","Knie folgen den Zehen","Brust bleibt oben"],load:{t:"db",i:DB_STEPS.indexOf(16),n:1},reps:12,range:"10–12",rir:2},
-      {id:"lat-pulldown",lbl:"A2",n:"Latzug über Kopf (Band)",img:IMG("band-overhead-pulldown"),cues:["Band über dem Kopf, Hände weit","Ellbogen nach unten zur Seite ziehen","Band bis vor die Brust"],load:{t:"band",lv:2,d:2,anchor:"Band über dem Kopf"},reps:13,range:"12–15",rir:2}]},
-    {id:"S2",label:"Supersatz 2",rounds:3,rest:60,trans:15,change:["Hantel 1 auf 10 kg stellen (Hantel 2 ist schon auf 10 kg)","Band wechseln: Grün → Gelb","Beide Übungen auf der Matte"],ex:[
+      {id:"row",lbl:"A2",n:"Rudern einarmig (Stuhl)",img:IMG("One-Arm_Dumbbell_Row"),cues:["Hand und Knie auf dem Stuhl","Ellbogen nah am Körper zur Hüfte ziehen","Rücken bleibt gerade"],load:{t:"db",i:DB_STEPS.indexOf(13.5),n:1},reps:10,range:"8–12 je Seite",rir:2}]},
+    {id:"S2",label:"Supersatz 2",rounds:3,rest:60,trans:15,change:["Beide Hanteln auf 10 kg stellen","Beide Übungen auf der Matte"],ex:[
       {id:"floor-press",lbl:"B1",n:"Floor Press",img:IMG("Dumbbell_Floor_Press"),cues:["Oberarme ca. 45° zum Körper","Ellbogen kurz am Boden ablegen","Schulterblätter zusammen"],load:{t:"db",i:DB_STEPS.indexOf(10),n:2},reps:10,range:"8–12",rir:2},
       {id:"face-pull",lbl:"B2",n:"Face Pull sitzend (Band)",img:IMG("face-pull-seated"),cues:["Sitzen, Band um beide Füße","Zum Gesicht ziehen, Ellbogen hoch","Langsam zurück"],load:{t:"band",lv:0,d:2,anchor:"Band um die Füße"},reps:16,range:"15–20",rir:2}]},
     {id:"S3",label:"Supersatz 3",rounds:2,rest:45,trans:15,change:["Hantel 1 zurück auf 16 kg","Matte vor das Sofa legen"],ex:[
@@ -198,12 +200,12 @@ const SESSION={
 };
 const NEXT={title:"Plan B · Ganzkörper",date:"Freitag, 26. Februar",ex:[
   ["Rumänisches Kreuzheben","3 × 10 · 2 × 13,5 kg","Stiff-Legged_Dumbbell_Deadlift"],
-  ["Rudern sitzend (Band)","3 × 12 · Schwarz · Griff normal","band-row-seated"],
+  ["Dead Bug","3 × 10 je Seite","Dead_Bug"],
   ["Schulterdrücken","3 × 9 · 2 × 8 kg","Dumbbell_Shoulder_Press"],
-  ["Außenrotation (Band)","3 × 15 · Gelb · Griff kurz","band-external-rotation"],
-  ["Bulgarian Split Squat","2 × 10 je Seite · 2 × 6,5 kg","Split_Squat_with_Dumbbells"],
-  ["Dead Bug","2 × 10 je Seite","Dead_Bug"]]};
-const PREV_BEST={"goblet-squat":{kg:16,reps:11},"floor-press":{kg:10,reps:11},"face-pull":{lv:0,d:2,reps:15},"lat-pulldown":{lv:2,d:2,reps:13},"hip-thrust":{kg:16,reps:13},"plank":{sec:45}};
+  ["Außenrotation (Band)","3 × 15 · Grün · Griff kurz","band-external-rotation"],
+  ["Bulgarian Split Squat","2 × 10 je Seite · 11,5 kg","bulgarian-goblet"],
+  ["Rudern einarmig","2 × 10 je Seite · 13,5 kg","One-Arm_Dumbbell_Row"]]};
+const PREV_BEST={"goblet-squat":{kg:16,reps:11},"floor-press":{kg:10,reps:11},"face-pull":{lv:0,d:2,reps:15},"row":{kg:13.5,reps:9},"hip-thrust":{kg:16,reps:13},"plank":{sec:45}};
 const OPEN_FLAGS=[{id:31,t:"Schulter rechts",since:"26.2."}];
 
 /* ---------- App state ---------- */
@@ -214,7 +216,7 @@ const app=()=>$("#app");
 const fmtKg=k=>String(k).replace(".",",")+" kg";
 function loadText(l){
   if(l.t==="db") return (l.n===2?"2 × ":"")+fmtKg(DB_STEPS[l.i]);
-  if(l.t==="band") return BAND_LEVELS[l.lv].map(b=>BANDS[b].l).join(" + ")+" · "+GRIP[l.d-1];
+  if(l.t==="band"){const lv=BAND_LEVELS[l.lv];return [...new Set(lv)].map(b=>(lv.filter(x=>x===b).length===2?"2× ":"")+BANDS[b].l).join(" + ")+" · "+GRIP[l.d-1]}
   return "Körpergewicht";
 }
 function bandDots(l){return l.t==="band"?BAND_LEVELS[l.lv].map(b=>`<span class="dot" style="background:${BANDS[b].c}"></span>`).join(""):""}
@@ -501,7 +503,7 @@ function saveLog(){
 const ASSESS=[
   {id:"goblet-squat",n:"Goblet Squat",img:IMG("goblet-squat"),mode:"RAMP",ladder:[8,10,11.5,13.5,16,18,20.5].map(k=>({t:"db",i:DB_STEPS.indexOf(k),n:1})),start:0,cues:["Hantel senkrecht vor der Brust","Knie folgen den Zehen"]},
   {id:"floor-press",n:"Floor Press",img:IMG("Dumbbell_Floor_Press"),mode:"RAMP",ladder:[5.5,6.5,8,9,10,11.5,13.5].map(k=>({t:"db",i:DB_STEPS.indexOf(k),n:2})),start:1,cues:["Oberarme ca. 45° zum Körper","Ellbogen kurz am Boden ablegen"]},
-  {id:"lat-pulldown",n:"Latzug über Kopf (Band)",img:IMG("band-overhead-pulldown"),mode:"RAMP",ladder:[1,2,3,4,5].map(lv=>({t:"band",lv,d:2,anchor:"Band über dem Kopf"})),start:0,cues:["Ellbogen Richtung Hüfte","Oberkörper bleibt aufrecht"]},
+  {id:"row",n:"Rudern einarmig (Stuhl)",img:IMG("One-Arm_Dumbbell_Row"),mode:"RAMP",ladder:[8,10,11.5,13.5,16,18,20.5].map(k=>({t:"db",i:DB_STEPS.indexOf(k),n:1})),start:1,cues:["Hand und Knie auf dem Stuhl","Ellbogen zur Hüfte ziehen"]},
   {id:"push-up",n:"Liegestütze – Maximaltest",img:IMG("Pushups"),mode:"MAX_REPS",cues:["Körper bleibt gerade","Brust bis knapp über den Boden"]},
   {id:"plank",n:"Unterarmstütz – Maximaltest",img:IMG("Plank"),mode:"MAX_HOLD",cues:["Ellbogen unter den Schultern","Aufhören, wenn die Hüfte durchhängt"]}
 ];
@@ -565,7 +567,7 @@ function assessSave(){
     return;
   }
   const start=v.rir<=1&&a.start+assess.step>0?a.ladder[a.start+assess.step-1]:l;
-  assess.results.push({n:a.n,txt:"Start: "+loadText(start)+" · 3 × "+(a.id==="lat-pulldown"?"12":"10")});
+  assess.results.push({n:a.n,txt:"Start: "+loadText(start)+" · 3 × "+"10"});
   nextAssess(`${a.n}: Startwert <b>${loadText(start)}</b>`);
 }
 function nextAssess(msg){

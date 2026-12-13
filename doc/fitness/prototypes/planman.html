@@ -141,7 +141,7 @@ td .form-select-sm{min-width:150px}
           <div class="ev"><i class="bi bi-arrow-up-circle text-success"></i><div><b>Goblet Squat</b> · Ziel 12 Wdh.<div class="small text-muted">So 28.2.</div></div></div>
           <div class="ev"><i class="bi bi-bandaid text-warning"></i><div><b>Schulterdrücken</b> · 6,5 kg statt 8 kg (Schulter rechts)<div class="small text-muted">Fr 26.2.</div></div></div>
           <div class="ev"><i class="bi bi-pause-circle text-secondary"></i><div><b>Floor Press</b> · 3× ohne Fortschritt<div class="small text-muted">Fr 26.2.</div></div></div>
-          <div class="ev"><i class="bi bi-arrow-up-circle text-success"></i><div><b>Latzug über Kopf</b> · Grün, Griff kurz<div class="small text-muted">Mi 24.2.</div></div></div>
+          <div class="ev"><i class="bi bi-arrow-up-circle text-success"></i><div><b>Rudern einarmig</b> · 13,5 kg<div class="small text-muted">Mi 24.2.</div></div></div>
         </div></div>
       </div>
     </div>
@@ -201,7 +201,7 @@ td .form-select-sm{min-width:150px}
           <tr><td>Rumänisches Kreuzheben</td><td>2 × 13,5 kg · 3 × 10</td><td>2 × 13,5 kg × 12</td><td class="text-success">+14 %</td></tr>
           <tr><td>Floor Press</td><td>2 × 10 kg · 3 × 11</td><td>2 × 10 kg × 11</td><td class="text-muted">+2 % <span class="badge bg-warning text-dark">Stillstand</span></td></tr>
           <tr><td>Schulterdrücken</td><td>2 × 6,5 kg · 3 × 9</td><td>2 × 8 kg × 10</td><td class="text-muted">−6 % <span class="badge bg-warning text-dark">Schmerz</span></td></tr>
-          <tr><td>Latzug über Kopf</td><td>Grün · Griff kurz · 3 × 13</td><td>Grün · 2 × 13</td><td class="text-success">+18 %</td></tr>
+          <tr><td>Rudern einarmig</td><td>13,5 kg · 3 × 11</td><td>13,5 kg × 11</td><td class="text-success">+9 %</td></tr>
           <tr><td>Unterarmstütz</td><td>2 × 45 s</td><td>55 s</td><td class="text-success">+15 s</td></tr>
         </tbody></table></div>
     </div></div>
@@ -276,7 +276,7 @@ td .form-select-sm{min-width:150px}
 
       <div class="col-lg-6">
         <div class="card"><div class="card-body pt-3">
-          <h5 class="card-title pt-0 pb-2">Bänder · NEOLYMP <span class="badge bg-warning text-dark">Platzhalter</span></h5>
+          <h5 class="card-title pt-0 pb-2">Bänder · TheraBand 3 m <span class="badge bg-warning text-dark">Platzhalter</span></h5>
           <table class="table table-sm align-middle mb-2"><thead><tr><th>Farbe</th><th>Name</th><th style="width:110px">kg</th></tr></thead><tbody id="bandRows"></tbody></table>
           <details><summary class="small">Stufen (<span id="ladderCount"></span>)</summary>
             <table class="table table-sm align-middle mb-0 mt-2"><thead><tr><th>#</th><th>Bänder</th><th>kg</th><th>aktiv</th></tr></thead><tbody id="ladder"></tbody></table>
@@ -351,7 +351,7 @@ const src=(id,n=0)=>`img/${id}/${n}.${/^[a-z]/.test(id)?"svg":"jpg"}`;
 const LADDERS=[
   ["Knie",[
     ["beidbeinig","A1",[["Kniebeuge","Bodyweight_Squat","done"],["Goblet Squat","goblet-squat","cur","16 kg",[56,"noch 4 Stufen bis 24 kg (Höchstgewicht)"]]]],
-    ["einbeinig","B3",[["Split Squat","Split_Squats","done"],["Ausfallschritt rückwärts","Dumbbell_Rear_Lunge","done"],["Bulgarian Split Squat","Split_Squat_with_Dumbbells","cur","2 × 6,5 kg",[33,"noch 4 Stufen bis 2 × 11,5 kg × 12"]],["Einbeinige Kniebeuge zum Sofa","Single-Leg_High_Box_Squat","next","ab 2 × 11,5 kg × 12"]]],
+    ["einbeinig","B3",[["Split Squat","Split_Squats","done"],["Ausfallschritt rückwärts","Dumbbell_Rear_Lunge","done"],["Bulgarian Split Squat","bulgarian-goblet","cur","11,5 kg",[40,"noch 3 Stufen bis 18 kg × 12"]],["Einbeinige Kniebeuge zum Sofa","Single-Leg_High_Box_Squat","next","ab 18 kg × 12"]]],
     ["Alternativen","",[["Step-up (Treppe)","Dumbbell_Step_Ups","alt"]]]]],
   ["Hüfte",[
     ["Brücke","A3",[["Glute Bridge","Butt_Lift_Bridge","done"],["Hip Thrust an der Sofakante","hip-thrust-sofa","cur","16 kg",[100,"Ziel erreicht: 16 kg × 15"]],["Einbeiniger Hip Thrust","single-leg-hip-thrust","ready"]]],
@@ -364,15 +364,16 @@ const LADDERS=[
     ["Kurzhantel","B2",[["Schulterdrücken sitzend","Dumbbell_Shoulder_Press","cur","2 × 6,5 kg",[100,"Schulter rechts: schonendere Stufe bereit"]],["Schulterdrücken einarmig","Standing_Palm-In_One-Arm_Dumbbell_Press","ready"]]],
     ["Körpergewicht","",[["Pike Push-up","pike-push-up","next","ab 25 Liegestützen im Test"],["Pike Push-up Füße erhöht","pike-push-up-elevated","later"]]]]],
   ["Ziehen",[
-    ["Rudern","B1",[["Rudern sitzend (Band)","band-row-seated","cur","Schwarz · Griff normal",[80,"noch 2 Stufen bis Schwarz · Griff sehr kurz"]],["Rudern einarmig (Stuhl)","One-Arm_Dumbbell_Row","next","ab Schwarz · Griff sehr kurz"],["Rudern vorgebeugt","Bent_Over_Two-Dumbbell_Row","later"]]],
-    ["Latzug","A1",[["Latzug über Kopf (Band)","band-overhead-pulldown","cur","Grün · Griff kurz",[50,"noch 4 Stufen bis Blau · Griff sehr kurz"]],["Einarmiger Latzug (Band)","single-arm-band-pulldown","next","ab Blau · Griff sehr kurz"],["Klimmzug Untergriff","Chin-Up","locked","Klimmzugstange"],["Klimmzug","Pullups","locked","Klimmzugstange"]]]]],
+    ["Rudern","A1 · B3",[["Rudern sitzend (Band)","band-row-seated","done"],["Rudern einarmig (Stuhl)","One-Arm_Dumbbell_Row","cur","13,5 kg",[45,"noch 5 Stufen bis 24 kg (Höchstgewicht)"]]]],
+    ["Latzug","Aufwärmen",[["Latzug über Kopf (Band)","band-overhead-pulldown","cur","Blau · im Aufwärmen"],["Einarmiger Latzug (Band)","single-arm-band-pulldown","later"],["Klimmzug Untergriff","Chin-Up","locked","Klimmzugstange"],["Klimmzug","Pullups","locked","Klimmzugstange"]]],
+    ["Alternativen","",[["Rudern vorgebeugt","Bent_Over_Two-Dumbbell_Row","alt"]]]]],
   ["Schulter",[
-    ["hinten","A2",[["Face Pull sitzend (Band)","face-pull-seated","cur","Gelb · Griff kurz",[20,"noch 4 Stufen bis Rot · Griff sehr kurz"]],["Reverse Flys","Reverse_Flyes","next","ab Rot · Griff sehr kurz"]]],
-    ["Rotation","B2",[["Außenrotation (Band)","band-external-rotation","cur","Gelb · Griff kurz",[10,"letzte Stufe · Höchststufe Schwarz · Griff sehr kurz"]]]],
+    ["hinten","A2",[["Face Pull sitzend (Band)","face-pull-seated","cur","Grün · Griff kurz",[20,"noch 4 Stufen bis Blau · Griff sehr kurz"]],["Reverse Flys","Reverse_Flyes","next","ab Blau · Griff sehr kurz"]]],
+    ["Rotation","B2",[["Außenrotation (Band)","band-external-rotation","cur","Grün · Griff kurz",[10,"letzte Stufe · Höchststufe Schwarz · Griff sehr kurz"]]]],
     ["Alternativen","",[["Band Pull-Apart","Band_Pull_Apart","alt","Aufwärmen"]]]]],
   ["Rumpf",[
     ["Stütz","A3",[["Unterarmstütz","Plank","cur","45 s",[100,"Ziel erreicht: 55 s gehalten"]],["Seitstütz","Side_Bridge","ready"]]],
-    ["Stabilität","B3",[["Bird Dog","bird-dog","done"],["Dead Bug","Dead_Bug","cur","10 je Seite",[83,"10 von 12 je Seite"]],["Pallof Press (Band)","pallof-press","locked","Türanker"]]]]]
+    ["Stabilität","B1",[["Bird Dog","bird-dog","done"],["Dead Bug","Dead_Bug","cur","10 je Seite",[83,"10 von 12 je Seite"]],["Pallof Press (Band)","pallof-press","locked","Türanker"]]]]]
 ];
 const RUNG={};LADDERS.forEach(([,tracks])=>tracks.forEach(([,,rungs])=>rungs.forEach(r=>RUNG[r[0]]=r)));
 function stLine(r){
@@ -421,12 +422,12 @@ function renderWeek(){
     return `<div class="${cls}"><div class="d">${w[0]}</div><div class="n">${w[1]}</div><div class="s">${s}</div></div>`}).join("");
 }
 const PLAN={
-  A:[["1","Goblet Squat","goblet-squat","3 × 10–12","16 kg"],["1","Latzug über Kopf (Band)","band-overhead-pulldown","3 × 12–15","Grün · Griff kurz"],
-     ["2","Floor Press","Dumbbell_Floor_Press","3 × 8–12","2 × 10 kg","Stillstand"],["2","Face Pull sitzend (Band)","face-pull-seated","3 × 15–20","Gelb · Griff kurz"],
+  A:[["1","Goblet Squat","goblet-squat","3 × 10–12","16 kg"],["1","Rudern einarmig (Stuhl)","One-Arm_Dumbbell_Row","3 × 8–12 je Seite","13,5 kg"],
+     ["2","Floor Press","Dumbbell_Floor_Press","3 × 8–12","2 × 10 kg","Stillstand"],["2","Face Pull sitzend (Band)","face-pull-seated","3 × 15–20","Grün · Griff kurz"],
      ["3","Hip Thrust an der Sofakante","hip-thrust-sofa","2 × 10–15","16 kg"],["3","Unterarmstütz","Plank","2 × 30–60 s","45 s"]],
-  B:[["1","Rumänisches Kreuzheben","Stiff-Legged_Dumbbell_Deadlift","3 × 10–12","2 × 13,5 kg"],["1","Rudern sitzend (Band)","band-row-seated","3 × 12–15","Schwarz · Griff normal"],
-     ["2","Schulterdrücken sitzend","Dumbbell_Shoulder_Press","3 × 8–12","2 × 6,5 kg","Schmerz"],["2","Außenrotation (Band)","band-external-rotation","3 × 15–20","Gelb · Griff kurz"],
-     ["3","Bulgarian Split Squat","Split_Squat_with_Dumbbells","2 × 8–12 je Seite","2 × 6,5 kg"],["3","Dead Bug","Dead_Bug","2 × 8–12 je Seite","10 je Seite"]]};
+  B:[["1","Rumänisches Kreuzheben","Stiff-Legged_Dumbbell_Deadlift","3 × 10–12","2 × 13,5 kg"],["1","Dead Bug","Dead_Bug","3 × 8–12 je Seite","10 je Seite"],
+     ["2","Schulterdrücken sitzend","Dumbbell_Shoulder_Press","3 × 8–12","2 × 6,5 kg","Schmerz"],["2","Außenrotation (Band)","band-external-rotation","3 × 15–20","Grün · Griff kurz"],
+     ["3","Bulgarian Split Squat","bulgarian-goblet","2 × 8–12 je Seite","11,5 kg"],["3","Rudern einarmig (Stuhl)","One-Arm_Dumbbell_Row","2 × 8–12 je Seite","13,5 kg"]]};
 const exRows=(rows,withRange,code)=>rows.map(r=>`<div class="ex-row"><span class="ss">${code}${r[0]}</span><img class="thumb" src="${src(r[2])}" alt=""><div class="grow"><b>${esc(r[1])}</b>${r[5]?` <span class="badge bg-warning text-dark">${r[5]}</span>`:""}<div class="small text-muted">${withRange?r[3]+" · ":""}${esc(r[4])}</div></div></div>`).join("");
 
 /* ---------- Pairing QR (placeholder pattern) ---------- */
@@ -446,6 +447,7 @@ const E1RM={
   "Goblet Squat":[["8 kg × 12",12],["10 kg × 12",15],["11,5 kg × 11",16.5],["13,5 kg × 10",18.9],["Deload",null],["13,5 kg × 12",20.7],["16 kg × 10",22.4],["16 kg × 12",24.5],["Deload",null]],
   "Floor Press":[["2 × 6,5 kg × 12",9.8],["2 × 8 kg × 10",10.9],["2 × 8 kg × 12",11.7],["2 × 9 kg × 11",12.9],["Deload",null],["2 × 10 kg × 10",14],["2 × 10 kg × 11",14],["2 × 10 kg × 11",14],["Deload",null]],
   "Rumänisches Kreuzheben":[["2 × 8 kg × 12",12],["2 × 9 kg × 12",13.5],["2 × 10 kg × 12",14.7],["2 × 11,5 kg × 11",16.1],["Deload",null],["2 × 11,5 kg × 12",16.9],["2 × 13,5 kg × 10",18.9],["2 × 13,5 kg × 12",20.7],["Deload",null]],
+  "Rudern einarmig":[["10 kg × 12",14.7],["11,5 kg × 10",16.1],["11,5 kg × 12",16.9],["13,5 kg × 9",18.5],["Deload",null],["13,5 kg × 10",18.9],["13,5 kg × 11",19.4],["13,5 kg × 11",19.4],["Deload",null]],
   "Schulterdrücken":[["2 × 5,5 kg × 10",7.8],["2 × 6,5 kg × 9",9.1],["2 × 6,5 kg × 11",9.5],["2 × 8 kg × 8",10.7],["Deload",null],["2 × 8 kg × 9",11.0],["2 × 8 kg × 10",11.2],["2 × 6,5 kg × 9 · Schmerz",9.1],["Deload",null]]
 };
 let e1rmChart=null;
@@ -490,19 +492,22 @@ function drawStatic(){
 const STEPS=[2.5,3.5,4.5,5.5,6.5,8,9,10,11.5,13.5,16,18,20.5,22.5,24].map(k=>({k,on:true}));
 function renderSteps(){$("#dbSteps").innerHTML=STEPS.map((s,i)=>`<span class="step-chip ${s.on?"":"off"}" role="button" onclick="STEPS[${i}].on=!STEPS[${i}].on;renderSteps()">${nf(s.k%1?1:0).format(s.k)}</span>`).join("")}
 function addStep(){const v=parseFloat($("#newStep").value);if(!v||STEPS.some(s=>s.k===v))return;STEPS.push({k:v,on:true});STEPS.sort((a,b)=>a.k-b.k);$("#newStep").value="";renderSteps()}
-const BANDS=[{n:"Gelb",c:"#e8b923",kg:4.5},{n:"Rot",c:"#d9452f",kg:9.1},{n:"Grün",c:"#2f9a4f",kg:13.6},{n:"Blau",c:"#3567d6",kg:18.1},{n:"Schwarz",c:"#222222",kg:22.7}];
+const BANDS=[{n:"Grün",c:"#2f9a4f",kg:2.3},{n:"Blau",c:"#3567d6",kg:3.2},{n:"Schwarz",c:"#222222",kg:4.4}];
 function renderBands(){
   $("#bandRows").innerHTML=BANDS.map((b,i)=>`<tr><td><input type="color" class="form-control form-control-color form-control-sm" value="${b.c}" aria-label="Farbe" oninput="BANDS[${i}].c=this.value;renderLadder()"></td><td><input class="form-control form-control-sm" value="${b.n}" aria-label="Name" oninput="BANDS[${i}].n=this.value;renderLadder()"></td><td><input class="form-control form-control-sm" type="number" step="0.1" value="${b.kg}" aria-label="kg" oninput="BANDS[${i}].kg=parseFloat(this.value)||0;renderLadder()"></td></tr>`).join("");
   renderLadder();
 }
 function renderLadder(){
-  // all combinations; a level counts only ≥ 2 kg above the previous; of two closer ones the one with fewer tubes wins
-  const combos=[];
-  for(let m=1;m<32;m++){const idx=[0,1,2,3,4].filter(i=>m&(1<<i));combos.push({idx,kg:idx.reduce((a,i)=>a+BANDS[i].kg,0)})}
-  combos.sort((a,b)=>a.kg-b.kg||a.idx.length-b.idx.length);
-  const keep=[];combos.forEach(c=>{const prev=keep[keep.length-1];if(!prev||c.kg>=prev.kg+2)keep.push(c);else if(c.idx.length<prev.idx.length)keep[keep.length-1]=c});
+  // each band single, doubled or not used; at most two bands at once; a level counts only ≥ 15 % above the previous;
+  // of two closer ones the one with fewer strands wins
+  const combos=[],n=BANDS.length;
+  for(let m=1;m<3**n;m++){const use=[];let x=m;for(let i=0;i<n;i++){use.push(x%3);x=Math.floor(x/3)}
+    if(use.filter(u=>u).length>2)continue;
+    combos.push({use,strands:use.reduce((a,u)=>a+u,0),kg:use.reduce((a,u,i)=>a+u*BANDS[i].kg,0)})}
+  combos.sort((a,b)=>a.kg-b.kg||a.strands-b.strands);
+  const keep=[];combos.forEach(c=>{const prev=keep[keep.length-1];if(!prev||c.kg>=prev.kg*1.15)keep.push(c);else if(c.strands<prev.strands)keep[keep.length-1]=c});
   $("#ladderCount").textContent=keep.length;
-  $("#ladder").innerHTML=keep.map((c,i)=>`<tr><td>${i+1}</td><td>${c.idx.map(j=>`<span class="swatch" style="background:${BANDS[j].c}"></span> ${esc(BANDS[j].n)}`).join(" + ")}</td><td>${nf(1).format(c.kg)}</td><td><input class="form-check-input" type="checkbox" aria-label="aktiv" ${c.idx.length<=3?"checked":""}></td></tr>`).join("");
+  $("#ladder").innerHTML=keep.map((c,i)=>`<tr><td>${i+1}</td><td>${c.use.map((u,j)=>u?`<span class="swatch" style="background:${BANDS[j].c}"></span> ${u===2?"2× ":""}${esc(BANDS[j].n)}`:"").filter(Boolean).join(" + ")}</td><td>${nf(1).format(c.kg)}</td><td><input class="form-check-input" type="checkbox" aria-label="aktiv" ${c.strands<=3?"checked":""}></td></tr>`).join("");
 }
 
 /* ---------- Exercise modal ---------- */
@@ -528,15 +533,15 @@ function openEx(pos){
 
 /* ---------- Review: list of changes on top of the current plan ---------- */
 // current plan (slots), the model's changes, and own edits (made in "Ganzen Plan bearbeiten") as extra changes
-const BASE=[["A1","Goblet Squat",3,"10–12"],["A1","Latzug über Kopf (Band)",3,"12–15"],["A2","Floor Press",3,"8–12"],["A2","Face Pull sitzend (Band)",3,"15–20"],["A3","Hip Thrust an der Sofakante",2,"10–15"],["A3","Unterarmstütz",2,"30–60 s"],
-  ["B1","Rumänisches Kreuzheben",3,"10–12"],["B1","Rudern sitzend (Band)",3,"12–15"],["B2","Schulterdrücken sitzend",3,"8–12"],["B2","Außenrotation (Band)",3,"15–20"],["B3","Bulgarian Split Squat",2,"8–12"],["B3","Dead Bug",2,"8–12"]];
+const BASE=[["A1","Goblet Squat",3,"10–12"],["A1","Rudern einarmig (Stuhl)",3,"8–12"],["A2","Floor Press",3,"8–12"],["A2","Face Pull sitzend (Band)",3,"15–20"],["A3","Hip Thrust an der Sofakante",2,"10–15"],["A3","Unterarmstütz",2,"30–60 s"],
+  ["B1","Rumänisches Kreuzheben",3,"10–12"],["B1","Dead Bug",3,"8–12"],["B2","Schulterdrücken sitzend",3,"8–12"],["B2","Außenrotation (Band)",3,"15–20"],["B3","Bulgarian Split Squat",2,"8–12"],["B3","Rudern einarmig (Stuhl)",2,"8–12"]];
 const CHANGES=[
   {id:"c1",slot:2,f:{ex:"Floor Press mit Pause",reps:"6–10"},why:"Stillstand seit 3 Einheiten",on:true},
   {id:"c2",slot:8,f:{ex:"Schulterdrücken einarmig"},why:"schont die rechte Schulter",on:true},
   {id:"c3",slot:4,f:{ex:"Einbeiniger Hip Thrust",reps:"10–12"},why:"16 kg × 15 ist zu leicht geworden",on:true},
   {id:"c4",slot:5,f:{ex:"Seitstütz",reps:"30–45 s"},why:"55 s gehalten",on:true}];
 const MODEL_CHANGES=CHANGES.length;
-const CATALOG_FOR=["Goblet Squat","Latzug über Kopf (Band)","Floor Press","Floor Press mit Pause","Face Pull sitzend (Band)","Hip Thrust an der Sofakante","Einbeiniger Hip Thrust","Unterarmstütz","Seitstütz","Rumänisches Kreuzheben","Rudern sitzend (Band)","Schulterdrücken sitzend","Schulterdrücken einarmig","Außenrotation (Band)","Bulgarian Split Squat","Dead Bug","Pallof Press (Band)","Pike Push-up","Klimmzug"];
+const CATALOG_FOR=["Goblet Squat","Latzug über Kopf (Band)","Floor Press","Floor Press mit Pause","Face Pull sitzend (Band)","Hip Thrust an der Sofakante","Einbeiniger Hip Thrust","Unterarmstütz","Seitstütz","Rumänisches Kreuzheben","Rudern einarmig (Stuhl)","Rudern vorgebeugt","Schulterdrücken sitzend","Schulterdrücken einarmig","Außenrotation (Band)","Bulgarian Split Squat","Dead Bug","Pallof Press (Band)","Pike Push-up","Klimmzug"];
 const FIELD={ex:1,rounds:2,reps:3};
 function derive(skip){const p=BASE.map(r=>r.slice());CHANGES.forEach(c=>{if(c.on&&c!==skip)for(const k in c.f)p[c.slot][FIELD[k]]=c.f[k]});return p}
 function chgText(c){const b=BASE[c.slot],t=[];
