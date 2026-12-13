@@ -1,6 +1,7 @@
 // Exercise figure renderer (prototype of plan-man's OWN_FIGURE media source, § 7.3 of the plan).
 // A pose is a few joint angles plus targets for hands and feet (2-joint IK); props (dumbbells,
-// band in its real colour, door with anchor, sofa, stair, chair) are drawn from the same data.
+// band in its real colour, held by the body: under or around the feet, around the back, in the other
+// hand; door with anchor only for exercises that need one; sofa, stair) are drawn from the same data.
 // Usage: node tools/figures.mjs  → writes img/<slug>/0.svg (start) and 1.svg (end) for every figure.
 // Angles in degrees, 0 = facing direction (right), 90 = up. Canvas 300 × 200 (3:2 like the photos).
 
@@ -48,7 +49,7 @@ function solve(p) {
     const f = ar.short ?? 1;                          // foreshortening (arm pointing at the viewer)
     let elbow, hand;
     if (ar.to) [elbow, hand] = ik(shoulder, ref(ar.to), L.upper * f, L.fore * f, ar.bend ?? -1);
-    else { elbow = pt(shoulder, L.upper * f, ar.upper); hand = pt(elbow, L.fore * f, ar.fore); }
+    else { elbow = pt(shoulder, L.upper * f, ar.upper); hand = pt(elbow, L.fore * f * (ar.fs ?? 1), ar.fore); }  // fs: forearm towards the viewer
     J["sh" + side] = shoulder; J["elbow" + side] = elbow; J["hand" + side] = hand;
   }
   if (front) { J.hipN = hp("N"); J.hipF = hp("F"); }
@@ -67,7 +68,8 @@ function dumbbell(at, deg, mode) {
 }
 
 function prop(pr, J) {
-  const ref = t => typeof t === "string" ? J[t] : t;
+  // a point is a joint name, [["joint"], dx, dy] relative to a joint, or [x, y]
+  const ref = t => typeof t === "string" ? J[t] : (Array.isArray(t[0]) ? [J[t[0][0]][0] + t[1], J[t[0][0]][1] + t[2]] : t);
   switch (pr.t) {
     case "door": {
       const x = pr.x, w = pr.w || 34;
@@ -75,9 +77,9 @@ function prop(pr, J) {
         `<circle cx="${pr.side === "left" ? x + w - 3 : pr.side === "mid" ? x + w / 2 : x + 3}" cy="${pr.anchor}" r="3.5" fill="#596277"/>`;
     }
     case "band": {
-      const a = ref(pr.from), b = pr.to;
-      const a2 = pr.from2 ? ref(pr.from2) : null;
-      return line([a, b], pr.c, 3.2) + (a2 ? line([a2, b], pr.c, 3.2) : "");
+      // from → via … → to; from2 is the second hand on the same band
+      const path = start => [start, ...(pr.via || []), pr.to].map(ref);
+      return line(path(pr.from), pr.c, 3.2) + (pr.from2 ? line(path(pr.from2), pr.c, 3.2) : "");
     }
     case "sofa": {
       const { x, w, top } = pr;
@@ -85,7 +87,7 @@ function prop(pr, J) {
         `<rect x="${x}" y="${top}" width="${w}" height="${FLOOR - top}" rx="6" fill="${C.sofa}"/>`;
     }
     case "step": return `<rect x="${pr.x}" y="${pr.top}" width="${pr.w}" height="${FLOOR - pr.top}" fill="${C.wood}"/>`;
-    case "db": return dumbbell(Array.isArray(pr.at[0]) ? [J[pr.at[0][0]][0] + pr.at[1], J[pr.at[0][0]][1] + pr.at[2]] : ref(pr.at), pr.deg ?? 0, pr.mode || "end");
+    case "db": return dumbbell(ref(pr.at), pr.deg ?? 0, pr.mode || "end");
     default: return "";
   }
 }
@@ -93,7 +95,8 @@ function prop(pr, J) {
 export function render(scene, pose) {
   const J = solve(pose);
   const back = (scene.props || []).filter(p => ["door", "sofa", "step"].includes(p.t)).map(p => prop(p, J)).join("");
-  const bands = (scene.props || []).filter(p => p.t === "band" && !p.behind).map(p => prop(p, J)).join("");
+  const bands = (scene.props || []).filter(p => p.t === "band" && !p.behind && !p.front).map(p => prop(p, J)).join("");
+  const bandsFront = (scene.props || []).filter(p => p.t === "band" && p.front).map(p => prop(p, J)).join("");  // in front of the arms
   const bandsBehind = (scene.props || []).filter(p => p.t === "band" && p.behind).map(p => prop(p, J)).join("");
   const dbsBack = (scene.props || []).filter(p => p.t === "db" && p.behind).map(p => prop(p, J)).join("");
   const dbs = (scene.props || []).filter(p => p.t === "db" && !p.behind).map(p => prop(p, J)).join("");
@@ -112,7 +115,7 @@ export function render(scene, pose) {
     (front ? arm("F", C.near, 9) : "") + arm("N", C.near, 9);
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 200" width="600" height="400">` +
     `<rect width="300" height="200" fill="${C.bg}"/><rect y="${FLOOR}" width="300" height="${200 - FLOOR}" fill="${C.floor}"/>` +
-    back + bandsBehind + body + dbs + `</svg>`;
+    back + bandsBehind + body + bandsFront + dbs + `</svg>`;
 }
 
 // ---- Band colours (placeholders until delivery, § D8) ----
@@ -152,38 +155,45 @@ export const FIGURES = {
       { pelvis: [140, 106], torso: -2, head: 6, legF: { to: [154, ANK], bend: 1 }, legN: { thigh: 176, shin: 176, foot: -86 },
         armN: { upper: -90, fore: -90 }, armF: { upper: -95, fore: -95 } }]
   },
-  "band-row": {
-    props: [{ t: "door", x: 258, anchor: 112, side: "right" }, { t: "band", from: "handN", from2: "handF", to: [261, 112], c: BAND.gruen }],
+  // seated on the floor, legs straight, band looped around both feet
+  "band-row-seated": {
+    props: [{ t: "band", from: "handN", from2: "handF", to: [["ankleN"], 6, -4], c: BAND.blau }],
     poses: [
-      { pelvis: [128, 104], torso: 86, legN: { to: [140, ANK], bend: 1 }, legF: { to: [118, ANK], bend: 1 },
-        armN: { to: [180, 84] }, armF: { to: [178, 86] } },
-      { pelvis: [124, 104], torso: 92, legN: { to: [140, ANK], bend: 1 }, legF: { to: [118, ANK], bend: 1 },
-        armN: { to: [["pelvis"], 18, -30], bend: -1 }, armF: { to: [["pelvis"], 16, -28], bend: -1 } }]
+      { pelvis: [96, 176], torso: 80, head: 84, legN: { thigh: -1, shin: -1, foot: 82 }, legF: { thigh: 1, shin: 1, foot: 84 },
+        armN: { to: [150, 140] }, armF: { to: [148, 142] } },
+      { pelvis: [96, 176], torso: 95, legN: { thigh: -1, shin: -1, foot: 82 }, legF: { thigh: 1, shin: 1, foot: 84 },
+        armN: { to: [["pelvis"], 16, -30], bend: -1 }, armF: { to: [["pelvis"], 14, -28], bend: -1 } }]
   },
-  "kneeling-band-pulldown": {
-    props: [{ t: "door", x: 258, anchor: 24, side: "right" }, { t: "band", from: "handN", from2: "handF", to: [261, 24], c: BAND.gruen }],
+  "face-pull-seated": {
+    props: [{ t: "band", from: "handN", from2: "handF", to: [["ankleN"], 6, -4], c: BAND.gelb }],
     poses: [
-      { pelvis: [150, 141], torso: 86, legN: { thigh: -90, shin: 180, foot: -100 }, legF: { thigh: -92, shin: 178, foot: -100 },
-        armN: { to: [182, 47] }, armF: { to: [180, 49] } },
-      { pelvis: [148, 141], torso: 96, legN: { thigh: -90, shin: 180, foot: -100 }, legF: { thigh: -92, shin: 178, foot: -100 },
-        armN: { to: [["shoulder"], 12, -10], bend: -1 }, armF: { to: [["shoulder"], 10, -10], bend: -1 } }]
-  },
-  "single-arm-band-pulldown": {
-    props: [{ t: "door", x: 258, anchor: 24, side: "right" }, { t: "band", from: "handN", to: [261, 24], c: BAND.rot }],
-    poses: [
-      { pelvis: [150, 141], torso: 86, legN: { thigh: -90, shin: 180, foot: -100 }, legF: { thigh: -92, shin: 178, foot: -100 },
-        armN: { to: [182, 47] }, armF: { to: [["pelvis"], 14, 6], bend: -1 } },
-      { pelvis: [148, 141], torso: 96, legN: { thigh: -90, shin: 180, foot: -100 }, legF: { thigh: -92, shin: 178, foot: -100 },
-        armN: { to: [["shoulder"], 12, -10], bend: -1 }, armF: { to: [["pelvis"], 14, 6], bend: -1 } }]
-  },
-  "face-pull": {
-    props: [{ t: "door", x: 258, anchor: 46, side: "right" }, { t: "band", from: "handN", from2: "handF", to: [261, 46], c: BAND.gelb }],
-    poses: [
-      { pelvis: [122, 103], torso: 88, legN: { to: [134, ANK], bend: 1 }, legF: { to: [112, ANK], bend: 1 },
-        armN: { to: [175, 47] }, armF: { to: [173, 49] } },
-      { pelvis: [118, 103], torso: 93, head: 84, legN: { to: [134, ANK], bend: 1 }, legF: { to: [112, ANK], bend: 1 },
+      { pelvis: [96, 176], torso: 86, legN: { thigh: -1, shin: -1, foot: 82 }, legF: { thigh: 1, shin: 1, foot: 84 },
+        armN: { to: [150, 112] }, armF: { to: [148, 114] } },
+      { pelvis: [96, 176], torso: 93, head: 86, legN: { thigh: -1, shin: -1, foot: 82 }, legF: { thigh: 1, shin: 1, foot: 84 },
         armN: { upper: 152, fore: 18 }, armF: { upper: 148, fore: 22 } }]
   },
+  // front view: band held overhead with both hands, pulled apart down to the chest
+  "band-overhead-pulldown": {
+    props: [{ t: "band", from: "handN", to: "handF", c: BAND.gruen }],
+    poses: [
+      { view: "front", pelvis: [150, 98], legN: { thigh: -94, shin: -92 }, legF: { thigh: -86, shin: -88 }, armN: { to: [122, 14], bend: 1 }, armF: { to: [178, 14], bend: -1 } },
+      { view: "front", pelvis: [150, 98], legN: { thigh: -94, shin: -92 }, legF: { thigh: -86, shin: -88 }, armN: { to: [108, 66], bend: 1 }, armF: { to: [192, 66], bend: -1 } }]
+  },
+  // front view: one hand holds the band above the head, the other pulls down
+  "single-arm-band-pulldown": {
+    props: [{ t: "band", from: "handN", to: "handF", c: BAND.rot }],
+    poses: [
+      { view: "front", pelvis: [150, 98], legN: { thigh: -94, shin: -92 }, legF: { thigh: -86, shin: -88 }, armN: { to: [140, 14], bend: 1 }, armF: { to: [160, 14], bend: -1 } },
+      { view: "front", pelvis: [150, 98], legN: { thigh: -94, shin: -92 }, legF: { thigh: -86, shin: -88 }, armN: { to: [140, 14], bend: 1 }, armF: { to: [190, 66], bend: -1 } }]
+  },
+  // front view: elbows at the sides, band between the hands, forearms rotate out
+  "band-external-rotation": {
+    props: [{ t: "band", from: "handN", to: "handF", c: BAND.gelb, front: true }],
+    poses: [
+      { view: "front", pelvis: [150, 98], legN: { thigh: -94, shin: -92 }, legF: { thigh: -86, shin: -88 }, armN: { upper: -90, fore: -15, fs: 0.5 }, armF: { upper: -90, fore: 195, fs: 0.5 } },
+      { view: "front", pelvis: [150, 98], legN: { thigh: -94, shin: -92 }, legF: { thigh: -86, shin: -88 }, armN: { upper: -90, fore: 195, fs: 0.8 }, armF: { upper: -90, fore: -15, fs: 0.8 } }]
+  },
+  // needs a door anchor (locked without one)
   "pallof-press": {
     // side view: the anchor is beside the person (far side), so the door appears behind the body
     props: [{ t: "door", x: 112, w: 40, anchor: 86, side: "mid" }, { t: "band", from: "handN", to: [132, 86], c: BAND.rot }],
@@ -193,8 +203,9 @@ export const FIGURES = {
       { pelvis: [132, 104], torso: 90, legN: { to: [142, ANK], bend: 1 }, legF: { to: [124, ANK], bend: 1 },
         armN: { upper: -10, fore: -10 }, armF: { upper: -12, fore: -12 } }]
   },
+  // band around the upper back, pressed forward
   "band-chest-press": {
-    props: [{ t: "door", x: 4, anchor: 84, side: "left" }, { t: "band", from: "handN", from2: "handF", to: [35, 84], c: BAND.gruen }],
+    props: [{ t: "band", from: "handN", from2: "handF", to: [["shoulder"], -11, 10], behind: true, c: BAND.gruen }],
     poses: [
       { pelvis: [132, 104], torso: 80, legN: { to: [150, ANK], bend: 1 }, legF: { to: [116, ANK], bend: 1 },
         armN: { to: [["shoulder"], 14, 16], bend: -1 }, armF: { to: [["shoulder"], 12, 16], bend: -1 } },

@@ -141,7 +141,7 @@ td .form-select-sm{min-width:150px}
           <div class="ev"><i class="bi bi-arrow-up-circle text-success"></i><div><b>Goblet Squat</b> · Ziel 12 Wdh.<div class="small text-muted">So 28.2.</div></div></div>
           <div class="ev"><i class="bi bi-bandaid text-warning"></i><div><b>Schulterdrücken</b> · 6,5 kg statt 8 kg (Schulter rechts)<div class="small text-muted">Fr 26.2.</div></div></div>
           <div class="ev"><i class="bi bi-pause-circle text-secondary"></i><div><b>Floor Press</b> · 3× ohne Fortschritt<div class="small text-muted">Fr 26.2.</div></div></div>
-          <div class="ev"><i class="bi bi-arrow-up-circle text-success"></i><div><b>Kniender Latzug</b> · Grün, 2 Schritte<div class="small text-muted">Mi 24.2.</div></div></div>
+          <div class="ev"><i class="bi bi-arrow-up-circle text-success"></i><div><b>Latzug über Kopf</b> · Grün, Griff kurz<div class="small text-muted">Mi 24.2.</div></div></div>
         </div></div>
       </div>
     </div>
@@ -201,7 +201,7 @@ td .form-select-sm{min-width:150px}
           <tr><td>Rumänisches Kreuzheben</td><td>2 × 13,5 kg · 3 × 10</td><td>2 × 13,5 kg × 12</td><td class="text-success">+14 %</td></tr>
           <tr><td>Floor Press</td><td>2 × 10 kg · 3 × 11</td><td>2 × 10 kg × 11</td><td class="text-muted">+2 % <span class="badge bg-warning text-dark">Stillstand</span></td></tr>
           <tr><td>Schulterdrücken</td><td>2 × 6,5 kg · 3 × 9</td><td>2 × 8 kg × 10</td><td class="text-muted">−6 % <span class="badge bg-warning text-dark">Schmerz</span></td></tr>
-          <tr><td>Kniender Latzug</td><td>Grün · 2 Schritte · 3 × 13</td><td>Grün · 2 × 13</td><td class="text-success">+18 %</td></tr>
+          <tr><td>Latzug über Kopf</td><td>Grün · Griff kurz · 3 × 13</td><td>Grün · 2 × 13</td><td class="text-success">+18 %</td></tr>
           <tr><td>Unterarmstütz</td><td>2 × 45 s</td><td>55 s</td><td class="text-success">+15 s</td></tr>
         </tbody></table></div>
     </div></div>
@@ -268,7 +268,7 @@ td .form-select-sm{min-width:150px}
           <div class="form-check"><input class="form-check-input" type="checkbox" checked id="h1"><label class="form-check-label" for="h1">Stuhl</label></div>
           <div class="form-check"><input class="form-check-input" type="checkbox" checked id="h2"><label class="form-check-label" for="h2">Sofakante</label></div>
           <div class="form-check"><input class="form-check-input" type="checkbox" checked id="h3"><label class="form-check-label" for="h3">Treppenstufe</label></div>
-          <div class="form-check"><input class="form-check-input" type="checkbox" checked id="h4"><label class="form-check-label" for="h4">Türanker</label></div>
+          <div class="form-check"><input class="form-check-input" type="checkbox" id="h4" onchange="document.getElementById('doorNote').classList.toggle('d-none',!this.checked)"><label class="form-check-label" for="h4">Türanker</label> <span class="small text-success d-none" id="doorNote">+ 1 Übung</span></div>
           <div class="form-check"><input class="form-check-input" type="checkbox" id="h5" onchange="document.getElementById('pullNote').classList.toggle('d-none',!this.checked)"><label class="form-check-label" for="h5">Klimmzugstange</label> <span class="small text-success d-none" id="pullNote">+ 2 Übungen</span></div>
           <div class="form-check"><input class="form-check-input" type="checkbox" id="h6"><label class="form-check-label" for="h6">Schlingentrainer</label></div>
         </div></div>
@@ -282,10 +282,10 @@ td .form-select-sm{min-width:150px}
             <table class="table table-sm align-middle mb-0 mt-2"><thead><tr><th>#</th><th>Bänder</th><th>kg</th><th>aktiv</th></tr></thead><tbody id="ladder"></tbody></table>
           </details>
           <div class="row g-2 mt-2">
-            <div class="col-12 small text-muted">Abstand zur Tür</div>
-            <div class="col-4"><input class="form-control form-control-sm" value="1 Schritt" aria-label="Abstand 1"></div>
-            <div class="col-4"><input class="form-control form-control-sm" value="2 Schritte" aria-label="Abstand 2"></div>
-            <div class="col-4"><input class="form-control form-control-sm" value="3 Schritte" aria-label="Abstand 3"></div>
+            <div class="col-12 small text-muted">Griffstufen</div>
+            <div class="col-4"><input class="form-control form-control-sm" value="Griff normal" aria-label="Griffstufe 1"></div>
+            <div class="col-4"><input class="form-control form-control-sm" value="Griff kurz" aria-label="Griffstufe 2"></div>
+            <div class="col-4"><input class="form-control form-control-sm" value="Griff sehr kurz" aria-label="Griffstufe 3"></div>
           </div>
         </div></div>
 
@@ -364,16 +364,15 @@ const LADDERS=[
     ["Kurzhantel","B2",[["Schulterdrücken sitzend","Dumbbell_Shoulder_Press","cur","2 × 6,5 kg",[100,"Schulter rechts: schonendere Stufe bereit"]],["Schulterdrücken einarmig","Standing_Palm-In_One-Arm_Dumbbell_Press","ready"]]],
     ["Körpergewicht","",[["Pike Push-up","pike-push-up","next","ab 25 Liegestützen im Test"],["Pike Push-up Füße erhöht","pike-push-up-elevated","later"]]]]],
   ["Ziehen",[
-    ["Rudern","B1",[["Rudern (Band)","band-row","cur","Schwarz · 1 Schritt",[80,"noch 2 Stufen bis Schwarz · 3 Schritte"]],["Rudern einarmig (Stuhl)","One-Arm_Dumbbell_Row","next","ab Schwarz · 3 Schritte"],["Rudern vorgebeugt","Bent_Over_Two-Dumbbell_Row","later"]]],
-    ["Latzug","A1",[["Kniender Latzug (Band)","kneeling-band-pulldown","cur","Grün · 2 Schritte",[50,"noch 4 Stufen bis Blau · 3 Schritte"]],["Einarmiger Latzug (Band)","single-arm-band-pulldown","next","ab Blau · 3 Schritte"],["Klimmzug Untergriff","Chin-Up","locked","Klimmzugstange"],["Klimmzug","Pullups","locked","Klimmzugstange"]]]]],
+    ["Rudern","B1",[["Rudern sitzend (Band)","band-row-seated","cur","Schwarz · Griff normal",[80,"noch 2 Stufen bis Schwarz · Griff sehr kurz"]],["Rudern einarmig (Stuhl)","One-Arm_Dumbbell_Row","next","ab Schwarz · Griff sehr kurz"],["Rudern vorgebeugt","Bent_Over_Two-Dumbbell_Row","later"]]],
+    ["Latzug","A1",[["Latzug über Kopf (Band)","band-overhead-pulldown","cur","Grün · Griff kurz",[50,"noch 4 Stufen bis Blau · Griff sehr kurz"]],["Einarmiger Latzug (Band)","single-arm-band-pulldown","next","ab Blau · Griff sehr kurz"],["Klimmzug Untergriff","Chin-Up","locked","Klimmzugstange"],["Klimmzug","Pullups","locked","Klimmzugstange"]]]]],
   ["Schulter",[
-    ["hinten","A2",[["Face Pull (Band)","face-pull","cur","Gelb · 2 Schritte",[20,"noch 4 Stufen bis Rot · 3 Schritte"]],["Reverse Flys","Reverse_Flyes","next","ab Rot · 3 Schritte"]]],
-    ["Rotation","B2",[["Außenrotation (Band)","External_Rotation_with_Band","cur","Gelb · 2 Schritte",[10,"letzte Stufe · Höchststufe Schwarz · 3 Schritte"]]]],
+    ["hinten","A2",[["Face Pull sitzend (Band)","face-pull-seated","cur","Gelb · Griff kurz",[20,"noch 4 Stufen bis Rot · Griff sehr kurz"]],["Reverse Flys","Reverse_Flyes","next","ab Rot · Griff sehr kurz"]]],
+    ["Rotation","B2",[["Außenrotation (Band)","band-external-rotation","cur","Gelb · Griff kurz",[10,"letzte Stufe · Höchststufe Schwarz · Griff sehr kurz"]]]],
     ["Alternativen","",[["Band Pull-Apart","Band_Pull_Apart","alt","Aufwärmen"]]]]],
   ["Rumpf",[
     ["Stütz","A3",[["Unterarmstütz","Plank","cur","45 s",[100,"Ziel erreicht: 55 s gehalten"]],["Seitstütz","Side_Bridge","ready"]]],
-    ["Anti-Rotation","B3",[["Pallof Press (Band)","pallof-press","cur","Rot · 2 Schritte",[15,"letzte Stufe · Höchststufe Schwarz · 3 Schritte"]]]],
-    ["Alternativen","",[["Dead Bug","Dead_Bug","alt"],["Bird Dog","bird-dog","alt"]]]]]
+    ["Stabilität","B3",[["Bird Dog","bird-dog","done"],["Dead Bug","Dead_Bug","cur","10 je Seite",[83,"10 von 12 je Seite"]],["Pallof Press (Band)","pallof-press","locked","Türanker"]]]]]
 ];
 const RUNG={};LADDERS.forEach(([,tracks])=>tracks.forEach(([,,rungs])=>rungs.forEach(r=>RUNG[r[0]]=r)));
 function stLine(r){
@@ -422,12 +421,12 @@ function renderWeek(){
     return `<div class="${cls}"><div class="d">${w[0]}</div><div class="n">${w[1]}</div><div class="s">${s}</div></div>`}).join("");
 }
 const PLAN={
-  A:[["1","Goblet Squat","goblet-squat","3 × 10–12","16 kg"],["1","Kniender Latzug (Band)","kneeling-band-pulldown","3 × 12–15","Grün · 2 Schritte"],
-     ["2","Floor Press","Dumbbell_Floor_Press","3 × 8–12","2 × 10 kg","Stillstand"],["2","Face Pull (Band)","face-pull","3 × 15–20","Gelb · 2 Schritte"],
+  A:[["1","Goblet Squat","goblet-squat","3 × 10–12","16 kg"],["1","Latzug über Kopf (Band)","band-overhead-pulldown","3 × 12–15","Grün · Griff kurz"],
+     ["2","Floor Press","Dumbbell_Floor_Press","3 × 8–12","2 × 10 kg","Stillstand"],["2","Face Pull sitzend (Band)","face-pull-seated","3 × 15–20","Gelb · Griff kurz"],
      ["3","Hip Thrust an der Sofakante","hip-thrust-sofa","2 × 10–15","16 kg"],["3","Unterarmstütz","Plank","2 × 30–60 s","45 s"]],
-  B:[["1","Rumänisches Kreuzheben","Stiff-Legged_Dumbbell_Deadlift","3 × 10–12","2 × 13,5 kg"],["1","Rudern (Band)","band-row","3 × 12–15","Schwarz · 1 Schritt"],
-     ["2","Schulterdrücken sitzend","Dumbbell_Shoulder_Press","3 × 8–12","2 × 6,5 kg","Schmerz"],["2","Außenrotation (Band)","External_Rotation_with_Band","3 × 15–20","Gelb · 2 Schritte"],
-     ["3","Bulgarian Split Squat","Split_Squat_with_Dumbbells","2 × 8–12 je Seite","2 × 6,5 kg"],["3","Pallof Press (Band)","pallof-press","2 × 10–15 je Seite","Rot · 2 Schritte"]]};
+  B:[["1","Rumänisches Kreuzheben","Stiff-Legged_Dumbbell_Deadlift","3 × 10–12","2 × 13,5 kg"],["1","Rudern sitzend (Band)","band-row-seated","3 × 12–15","Schwarz · Griff normal"],
+     ["2","Schulterdrücken sitzend","Dumbbell_Shoulder_Press","3 × 8–12","2 × 6,5 kg","Schmerz"],["2","Außenrotation (Band)","band-external-rotation","3 × 15–20","Gelb · Griff kurz"],
+     ["3","Bulgarian Split Squat","Split_Squat_with_Dumbbells","2 × 8–12 je Seite","2 × 6,5 kg"],["3","Dead Bug","Dead_Bug","2 × 8–12 je Seite","10 je Seite"]]};
 const exRows=(rows,withRange,code)=>rows.map(r=>`<div class="ex-row"><span class="ss">${code}${r[0]}</span><img class="thumb" src="${src(r[2])}" alt=""><div class="grow"><b>${esc(r[1])}</b>${r[5]?` <span class="badge bg-warning text-dark">${r[5]}</span>`:""}<div class="small text-muted">${withRange?r[3]+" · ":""}${esc(r[4])}</div></div></div>`).join("");
 
 /* ---------- Pairing QR (placeholder pattern) ---------- */
@@ -521,7 +520,7 @@ function openEx(pos){
     <div class="col-md-6"><label class="form-label small" for="exLoad">Belastung</label><select class="form-select" id="exLoad"><option>Kurzhanteln</option><option>Band</option><option>Körpergewicht</option><option>Halten (Sekunden)</option></select></div>
     <div class="col-4"><label class="form-label small" for="exMin">Wdh. von</label><input class="form-control" id="exMin" type="number" value="8"></div>
     <div class="col-4"><label class="form-label small" for="exMax">bis</label><input class="form-control" id="exMax" type="number" value="12"></div>
-    <div class="col-4"><label class="form-label small" for="exAnc">Anker</label><select class="form-select" id="exAnc"><option>–</option><option>oben</option><option>Mitte</option><option>unten</option></select></div>
+    <div class="col-4"><label class="form-label small" for="exAnc">Band hält</label><select class="form-select" id="exAnc"><option>–</option><option>unter den Füßen</option><option>um die Füße</option><option>um den Rücken</option><option>andere Hand</option><option>Türanker</option></select></div>
     <div class="col-12"><label class="form-label small">Technik-Hinweise</label>${[0,1,2].map(k=>`<input class="form-control form-control-sm mb-1" aria-label="Hinweis ${k+1}">`).join("")}</div>
   </div>`;
   exModal=exModal||new bootstrap.Modal($("#exModal"));exModal.show();
@@ -529,15 +528,15 @@ function openEx(pos){
 
 /* ---------- Review: list of changes on top of the current plan ---------- */
 // current plan (slots), the model's changes, and own edits (made in "Ganzen Plan bearbeiten") as extra changes
-const BASE=[["A1","Goblet Squat",3,"10–12"],["A1","Kniender Latzug (Band)",3,"12–15"],["A2","Floor Press",3,"8–12"],["A2","Face Pull (Band)",3,"15–20"],["A3","Hip Thrust an der Sofakante",2,"10–15"],["A3","Unterarmstütz",2,"30–60 s"],
-  ["B1","Rumänisches Kreuzheben",3,"10–12"],["B1","Rudern (Band)",3,"12–15"],["B2","Schulterdrücken sitzend",3,"8–12"],["B2","Außenrotation (Band)",3,"15–20"],["B3","Bulgarian Split Squat",2,"8–12"],["B3","Pallof Press (Band)",2,"10–15"]];
+const BASE=[["A1","Goblet Squat",3,"10–12"],["A1","Latzug über Kopf (Band)",3,"12–15"],["A2","Floor Press",3,"8–12"],["A2","Face Pull sitzend (Band)",3,"15–20"],["A3","Hip Thrust an der Sofakante",2,"10–15"],["A3","Unterarmstütz",2,"30–60 s"],
+  ["B1","Rumänisches Kreuzheben",3,"10–12"],["B1","Rudern sitzend (Band)",3,"12–15"],["B2","Schulterdrücken sitzend",3,"8–12"],["B2","Außenrotation (Band)",3,"15–20"],["B3","Bulgarian Split Squat",2,"8–12"],["B3","Dead Bug",2,"8–12"]];
 const CHANGES=[
   {id:"c1",slot:2,f:{ex:"Floor Press mit Pause",reps:"6–10"},why:"Stillstand seit 3 Einheiten",on:true},
   {id:"c2",slot:8,f:{ex:"Schulterdrücken einarmig"},why:"schont die rechte Schulter",on:true},
   {id:"c3",slot:4,f:{ex:"Einbeiniger Hip Thrust",reps:"10–12"},why:"16 kg × 15 ist zu leicht geworden",on:true},
   {id:"c4",slot:5,f:{ex:"Seitstütz",reps:"30–45 s"},why:"55 s gehalten",on:true}];
 const MODEL_CHANGES=CHANGES.length;
-const CATALOG_FOR=["Goblet Squat","Kniender Latzug (Band)","Floor Press","Floor Press mit Pause","Face Pull (Band)","Hip Thrust an der Sofakante","Einbeiniger Hip Thrust","Unterarmstütz","Seitstütz","Rumänisches Kreuzheben","Rudern (Band)","Schulterdrücken sitzend","Schulterdrücken einarmig","Außenrotation (Band)","Bulgarian Split Squat","Pallof Press (Band)","Pike Push-up","Klimmzug"];
+const CATALOG_FOR=["Goblet Squat","Latzug über Kopf (Band)","Floor Press","Floor Press mit Pause","Face Pull sitzend (Band)","Hip Thrust an der Sofakante","Einbeiniger Hip Thrust","Unterarmstütz","Seitstütz","Rumänisches Kreuzheben","Rudern sitzend (Band)","Schulterdrücken sitzend","Schulterdrücken einarmig","Außenrotation (Band)","Bulgarian Split Squat","Dead Bug","Pallof Press (Band)","Pike Push-up","Klimmzug"];
 const FIELD={ex:1,rounds:2,reps:3};
 function derive(skip){const p=BASE.map(r=>r.slice());CHANGES.forEach(c=>{if(c.on&&c!==skip)for(const k in c.f)p[c.slot][FIELD[k]]=c.f[k]});return p}
 function chgText(c){const b=BASE[c.slot],t=[];

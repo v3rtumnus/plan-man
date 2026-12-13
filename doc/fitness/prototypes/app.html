@@ -168,7 +168,7 @@ input.code{width:100%;font-size:28px;letter-spacing:.25em;text-align:center;padd
 const DB_STEPS=[2.5,3.5,4.5,5.5,6.5,8,9,10,11.5,13.5,16,18,20.5,22.5,24];
 const BANDS={gelb:{l:"Gelb",c:"#f2c94c",kg:4.5},rot:{l:"Rot",c:"#e5533d",kg:9.1},gruen:{l:"Grün",c:"#3aa357",kg:13.6},blau:{l:"Blau",c:"#3b6fd8",kg:18.1},schwarz:{l:"Schwarz",c:"#111",kg:22.7}};
 const BAND_LEVELS=[["gelb"],["rot"],["gruen"],["blau"],["schwarz"],["schwarz","gelb"],["schwarz","rot"],["schwarz","gruen"],["schwarz","blau"]];
-const DIST=["1 Schritt","2 Schritte","3 Schritte"];
+const GRIP=["Griff normal","Griff kurz","Griff sehr kurz"];
 // own figures (lower-case slug) are SVG, free-exercise-db photos JPG
 const IMG=id=>[0,1].map(n=>"img/"+id+"/"+n+"."+(/^[a-z]/.test(id)?"svg":"jpg"));
 
@@ -176,8 +176,7 @@ const SESSION={
   id:2201,seq:22,title:"Plan A · Ganzkörper",date:"Mittwoch, 24. Februar",minutes:29,block:"Block 2 · Woche 3 von 4",
   setup:[
     {k:"db",t:"Hantel 1: 16 kg"},{k:"db",t:"Hantel 2: 10 kg"},
-    {k:"anchor",t:"Türanker oben – bleibt die ganze Einheit"},
-    {k:"band",t:"Band Grün am Griff",c:BANDS.gruen.c},
+    {k:"band",t:"Band Grün",c:BANDS.gruen.c},
     {k:"place",t:"Matte, Sofa"}
   ],
   warmup:{sec:180,items:[
@@ -188,10 +187,10 @@ const SESSION={
   blocks:[
     {id:"S1",label:"Supersatz 1",rounds:3,rest:75,trans:15,change:null,ex:[
       {id:"goblet-squat",lbl:"A1",n:"Goblet Squat",img:IMG("goblet-squat"),cues:["Hantel senkrecht vor der Brust halten","Knie folgen den Zehen","Brust bleibt oben"],load:{t:"db",i:DB_STEPS.indexOf(16),n:1},reps:12,range:"10–12",rir:2},
-      {id:"lat-pulldown",lbl:"A2",n:"Kniender Latzug (Band)",img:IMG("kneeling-band-pulldown"),cues:["Kniend, Blick zur Tür","Ellbogen Richtung Hüfte ziehen","Schultern weg von den Ohren"],load:{t:"band",lv:2,d:1,anchor:"Anker oben"},reps:13,range:"12–15",rir:2}]},
-    {id:"S2",label:"Supersatz 2",rounds:3,rest:60,trans:15,change:["Hantel 1 auf 10 kg stellen (Hantel 2 ist schon auf 10 kg)","Band wechseln: Grün → Gelb","Anker bleibt oben"],ex:[
+      {id:"lat-pulldown",lbl:"A2",n:"Latzug über Kopf (Band)",img:IMG("band-overhead-pulldown"),cues:["Band über dem Kopf, Hände weit","Ellbogen nach unten zur Seite ziehen","Band bis vor die Brust"],load:{t:"band",lv:2,d:2,anchor:"Band über dem Kopf"},reps:13,range:"12–15",rir:2}]},
+    {id:"S2",label:"Supersatz 2",rounds:3,rest:60,trans:15,change:["Hantel 1 auf 10 kg stellen (Hantel 2 ist schon auf 10 kg)","Band wechseln: Grün → Gelb","Beide Übungen auf der Matte"],ex:[
       {id:"floor-press",lbl:"B1",n:"Floor Press",img:IMG("Dumbbell_Floor_Press"),cues:["Oberarme ca. 45° zum Körper","Ellbogen kurz am Boden ablegen","Schulterblätter zusammen"],load:{t:"db",i:DB_STEPS.indexOf(10),n:2},reps:10,range:"8–12",rir:2},
-      {id:"face-pull",lbl:"B2",n:"Face Pull (Band)",img:IMG("face-pull"),cues:["Zum Gesicht ziehen, Hände auseinander","Daumen zeigen nach hinten","Langsam zurück"],load:{t:"band",lv:0,d:1,anchor:"Anker oben"},reps:16,range:"15–20",rir:2}]},
+      {id:"face-pull",lbl:"B2",n:"Face Pull sitzend (Band)",img:IMG("face-pull-seated"),cues:["Sitzen, Band um beide Füße","Zum Gesicht ziehen, Ellbogen hoch","Langsam zurück"],load:{t:"band",lv:0,d:2,anchor:"Band um die Füße"},reps:16,range:"15–20",rir:2}]},
     {id:"S3",label:"Supersatz 3",rounds:2,rest:45,trans:15,change:["Hantel 1 zurück auf 16 kg","Matte vor das Sofa legen"],ex:[
       {id:"hip-thrust",lbl:"C1",n:"Hip Thrust an der Sofakante",img:IMG("hip-thrust-sofa"),cues:["Schulterblätter auf der Sofakante","Hantel quer auf der Hüfte","Oben 1 s Po anspannen"],load:{t:"db",i:DB_STEPS.indexOf(16),n:1},reps:12,range:"10–15",rir:2},
       {id:"plank",lbl:"C2",n:"Unterarmstütz",img:IMG("Plank"),cues:["Ellbogen unter den Schultern","Bauch und Po fest","Nicht durchhängen"],load:{t:"bw"},sec:45,range:"30–60 s",res:10}]}
@@ -199,12 +198,12 @@ const SESSION={
 };
 const NEXT={title:"Plan B · Ganzkörper",date:"Freitag, 26. Februar",ex:[
   ["Rumänisches Kreuzheben","3 × 10 · 2 × 13,5 kg","Stiff-Legged_Dumbbell_Deadlift"],
-  ["Rudern (Band)","3 × 12 · Schwarz · Anker Mitte","Seated_Cable_Rows"],
+  ["Rudern sitzend (Band)","3 × 12 · Schwarz · Griff normal","band-row-seated"],
   ["Schulterdrücken","3 × 9 · 2 × 8 kg","Dumbbell_Shoulder_Press"],
-  ["Außenrotation (Band)","3 × 15 · Gelb · Anker Mitte","External_Rotation_with_Band"],
+  ["Außenrotation (Band)","3 × 15 · Gelb · Griff kurz","band-external-rotation"],
   ["Bulgarian Split Squat","2 × 10 je Seite · 2 × 6,5 kg","Split_Squat_with_Dumbbells"],
-  ["Pallof Press","2 × 12 je Seite · Rot · Anker Mitte","Pallof_Press"]]};
-const PREV_BEST={"goblet-squat":{kg:16,reps:11},"floor-press":{kg:10,reps:11},"face-pull":{lv:0,d:1,reps:15},"lat-pulldown":{lv:2,d:1,reps:13},"hip-thrust":{kg:16,reps:13},"plank":{sec:45}};
+  ["Dead Bug","2 × 10 je Seite","Dead_Bug"]]};
+const PREV_BEST={"goblet-squat":{kg:16,reps:11},"floor-press":{kg:10,reps:11},"face-pull":{lv:0,d:2,reps:15},"lat-pulldown":{lv:2,d:2,reps:13},"hip-thrust":{kg:16,reps:13},"plank":{sec:45}};
 const OPEN_FLAGS=[{id:31,t:"Schulter rechts",since:"26.2."}];
 
 /* ---------- App state ---------- */
@@ -215,7 +214,7 @@ const app=()=>$("#app");
 const fmtKg=k=>String(k).replace(".",",")+" kg";
 function loadText(l){
   if(l.t==="db") return (l.n===2?"2 × ":"")+fmtKg(DB_STEPS[l.i]);
-  if(l.t==="band") return BAND_LEVELS[l.lv].map(b=>BANDS[b].l).join(" + ")+" · "+DIST[l.d-1];
+  if(l.t==="band") return BAND_LEVELS[l.lv].map(b=>BANDS[b].l).join(" + ")+" · "+GRIP[l.d-1];
   return "Körpergewicht";
 }
 function bandDots(l){return l.t==="band"?BAND_LEVELS[l.lv].map(b=>`<span class="dot" style="background:${BANDS[b].c}"></span>`).join(""):""}
@@ -234,7 +233,7 @@ setInterval(()=>{const d=new Date();$("#clock").textContent=d.toLocaleTimeString
 function today(){
   clearTimers();
   const ex=SESSION.blocks.flatMap(b=>b.ex.map(e=>({...e,rounds:b.rounds,blk:b.label})));
-  const days=[["Mo","1",""],["Di","2",footballThisWeek?"⚽":""],["Mi","3","A"],["Do","4",""],["Fr","5","B"],["Sa","6",""],["So","7","A"]];
+  const days=[["Mo","22",""],["Di","23",footballThisWeek?"⚽":""],["Mi","24","A"],["Do","25",""],["Fr","26","B"],["Sa","27",""],["So","28","A"]];
   app().innerHTML=`<div class="screen">
     <div class="top"><div><div class="eyebrow">${SESSION.date}</div></div><button class="icon-btn" onclick="menu()" aria-label="Menü">☰</button></div>
     <h1>${SESSION.title}</h1>
@@ -243,7 +242,7 @@ function today(){
     <div class="week">${days.map(d=>`<div class="wd ${d[1]==="3"?"today":""}">${d[0]}<b>${d[1]}</b><div class="m">${d[2]==="⚽"?"⚽":d[2]?`<span class="tag">${d[2]}</span>`:""}</div></div>`).join("")}</div>
     <div class="chips" style="margin-top:10px"><span class="chip">Woche: 0 von 3</span><span class="chip ${footballThisWeek?"ok":""}">⚽ ${footballThisWeek?"Di gespielt":"keine Woche"}</span></div>
     <h2>Vorbereiten</h2>
-    <div class="card setup"><ul>${SESSION.setup.map(s=>`<li>${s.k==="band"?`<span class="dot" style="background:${s.c}"></span>`:`<span style="width:14px;text-align:center">${{db:"🏋",anchor:"⚓",place:"▭"}[s.k]||"•"}</span>`}<span>${s.t}</span></li>`).join("")}</ul></div>
+    <div class="card setup"><ul>${SESSION.setup.map(s=>`<li>${s.k==="band"?`<span class="dot" style="background:${s.c}"></span>`:`<span style="width:14px;text-align:center">${{db:"🏋",place:"▭"}[s.k]||"•"}</span>`}<span>${s.t}</span></li>`).join("")}</ul></div>
     <h2>Übungen</h2>
     <div class="list">${ex.map(e=>`<div class="row"><img class="thumb" src="${e.img[0]}" alt=""><div style="flex:1"><div class="t">${e.n} <span class="tag">${e.lbl}</span></div><div class="s">${e.rounds} × ${e.sec?e.sec+" s":e.reps+" Wdh."} · ${loadText(e.load)}${e.load.anchor?" · "+e.load.anchor:""}</div></div></div>`).join("")}</div>
     ${syncHtml()}
@@ -324,7 +323,7 @@ function exercise(){
   app().innerHTML=`<div class="screen">
     <div class="top"><button class="icon-btn" onclick="abortRun()">✕</button><div class="eyebrow">${b.label} · Runde ${run.r} von ${b.rounds}</div><button class="icon-btn" onclick="toast('Info: Beschreibung, Varianten, Quellen')">i</button></div>
     <div class="progress">${Array.from({length:n},(_,i)=>`<i class="${i<d?"done":""}"></i>`).join("")}</div>
-    <div class="imgbox"><img id="im0" src="${ex.img[0]}" alt="Startposition"><img id="im1" src="${ex.img[1]}" alt="Endposition" style="opacity:0"><span class="lbl">${ex.lbl}</span>${ex.load.anchor?`<span class="anchor">⚓ ${ex.load.anchor}</span>`:""}</div>
+    <div class="imgbox"><img id="im0" src="${ex.img[0]}" alt="Startposition"><img id="im1" src="${ex.img[1]}" alt="Endposition" style="opacity:0"><span class="lbl">${ex.lbl}</span>${ex.load.anchor?`<span class="anchor">${ex.load.anchor}</span>`:""}</div>
     <h1 style="margin-top:14px">${ex.n}</h1>
     <div class="muted">Satz ${run.r} von ${b.rounds} · Ziel ${ex.range}</div>
     <div class="target"><span class="n">${ex.sec?ex.sec:ex.reps}</span><span class="u">${ex.sec?"Sekunden":"Wiederholungen"}</span></div>
@@ -502,7 +501,7 @@ function saveLog(){
 const ASSESS=[
   {id:"goblet-squat",n:"Goblet Squat",img:IMG("goblet-squat"),mode:"RAMP",ladder:[8,10,11.5,13.5,16,18,20.5].map(k=>({t:"db",i:DB_STEPS.indexOf(k),n:1})),start:0,cues:["Hantel senkrecht vor der Brust","Knie folgen den Zehen"]},
   {id:"floor-press",n:"Floor Press",img:IMG("Dumbbell_Floor_Press"),mode:"RAMP",ladder:[5.5,6.5,8,9,10,11.5,13.5].map(k=>({t:"db",i:DB_STEPS.indexOf(k),n:2})),start:1,cues:["Oberarme ca. 45° zum Körper","Ellbogen kurz am Boden ablegen"]},
-  {id:"lat-pulldown",n:"Kniender Latzug (Band)",img:IMG("kneeling-band-pulldown"),mode:"RAMP",ladder:[1,2,3,4,5].map(lv=>({t:"band",lv,d:2,anchor:"Anker oben"})),start:0,cues:["Ellbogen Richtung Hüfte","Oberkörper bleibt aufrecht"]},
+  {id:"lat-pulldown",n:"Latzug über Kopf (Band)",img:IMG("band-overhead-pulldown"),mode:"RAMP",ladder:[1,2,3,4,5].map(lv=>({t:"band",lv,d:2,anchor:"Band über dem Kopf"})),start:0,cues:["Ellbogen Richtung Hüfte","Oberkörper bleibt aufrecht"]},
   {id:"push-up",n:"Liegestütze – Maximaltest",img:IMG("Pushups"),mode:"MAX_REPS",cues:["Körper bleibt gerade","Brust bis knapp über den Boden"]},
   {id:"plank",n:"Unterarmstütz – Maximaltest",img:IMG("Plank"),mode:"MAX_HOLD",cues:["Ellbogen unter den Schultern","Aufhören, wenn die Hüfte durchhängt"]}
 ];
@@ -526,7 +525,7 @@ function assessEx(){
   if(a.mode==="MAX_HOLD"){assessHold();return}
   const l=aLoad(),setNo=assess.sets.filter(s=>s.id===a.id).length+1;
   app().innerHTML=`<div class="screen"><div class="top"><button class="icon-btn" onclick="today()">✕</button><div class="eyebrow">Einstufung · ${assess.i+1} von ${ASSESS.length}</div><span style="width:48px"></span></div>
-    <div class="imgbox"><img id="im0" src="${a.img[0]}" alt=""><img id="im1" src="${a.img[1]}" alt="" style="opacity:0"><span class="lbl">Stufe ${setNo}</span>${l.anchor?`<span class="anchor">⚓ ${l.anchor}</span>`:""}</div>
+    <div class="imgbox"><img id="im0" src="${a.img[0]}" alt=""><img id="im1" src="${a.img[1]}" alt="" style="opacity:0"><span class="lbl">Stufe ${setNo}</span>${l.anchor?`<span class="anchor">${l.anchor}</span>`:""}</div>
     <h1 style="margin-top:14px">${a.n}</h1>
     <div class="target"><span class="n">10–12</span><span class="u">Wdh.</span></div>
     <div class="loadline">${bandDots(l)} ${loadText(l)}</div>

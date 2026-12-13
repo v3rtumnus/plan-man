@@ -76,7 +76,7 @@ paths:
       tags: [sessions]
       summary: The next session, fully resolved
       description: |
-        Exercises, sets, target reps, target load (real dumbbell step, or band combination + anchor + distance),
+        Exercises, sets, target reps, target load (real dumbbell step, or band combination + grip step + hold),
         rest times, technique cues, image URLs, setup list and changeover hints. 204 only if nothing can be
         planned (e.g. no equipment).
       operationId: getNextSession
@@ -475,9 +475,10 @@ components:
       type: string
       enum: [KNEE, HIP, H_PUSH, H_PULL, V_PUSH, V_PULL, PREHAB, CORE, WARMUP]
 
-    AnchorPosition:
+    BandHold:
       type: string
-      enum: [TOP, MIDDLE, BOTTOM]
+      description: Where the body holds the band (no door anchor, D15). DOOR_ANCHOR only if that capability is owned.
+      enum: [UNDER_FEET, AROUND_FEET, AROUND_BACK, HANDS, DOOR_ANCHOR]
 
     Session:
       type: object
@@ -517,8 +518,8 @@ components:
       type: object
       required: [kind, textDe]
       properties:
-        kind: { type: string, enum: [DUMBBELL, BAND, ANCHOR, PLACE] }
-        textDe: { type: string, examples: ['Hantel 1: 16 kg', 'Band: Grün', 'Türanker oben', 'Matte vor dem Sofa'] }
+        kind: { type: string, enum: [DUMBBELL, BAND, PLACE] }
+        textDe: { type: string, examples: ['Hantel 1: 16 kg', 'Band: Grün', 'Matte vor dem Sofa'] }
 
     Warmup:
       type: object
@@ -568,7 +569,7 @@ components:
             type: object
             required: [kind, textDe]
             properties:
-              kind: { type: string, enum: [DUMBBELL_CHANGE, BAND_CHANGE, ANCHOR_MOVE, PLACE] }
+              kind: { type: string, enum: [DUMBBELL_CHANGE, BAND_CHANGE, PLACE] }
               textDe: { type: string }
               from: { type: string }
               to: { type: string }
@@ -638,7 +639,7 @@ components:
 
     BandLoad:
       type: object
-      required: [type, levelId, bands, totalKg, anchor, distance, textDe]
+      required: [type, levelId, bands, totalKg, hold, grip, textDe]
       properties:
         type: { const: BAND }
         levelId: { type: integer, format: int64 }
@@ -653,11 +654,11 @@ components:
               colourHex: { type: string, examples: ['#d63c3c'] }
               nominalKg: { type: number, examples: [9.1] }
         totalKg: { type: number, examples: [27.2] }
-        anchor: { $ref: '#/components/schemas/AnchorPosition' }
-        facing: { type: string, enum: [TOWARDS, AWAY, SIDEWAYS] }
-        distance: { type: integer, minimum: 1, maximum: 3 }
-        distanceLabelDe: { type: string, examples: ['2 Schritte'] }
-        textDe: { type: string, examples: ['Schwarz + Gelb · 2 Schritte'] }
+        hold: { $ref: '#/components/schemas/BandHold' }
+        holdLabelDe: { type: string, examples: ['Band um die Füße'] }
+        grip: { type: integer, minimum: 1, maximum: 3 }
+        gripLabelDe: { type: string, examples: ['Griff kurz'] }
+        textDe: { type: string, examples: ['Schwarz + Gelb · Griff kurz'] }
 
     BodyweightLoad:
       type: object
@@ -684,12 +685,12 @@ components:
               levelId: { type: integer, format: int64 }
               textDe: { type: string, examples: ['Schwarz + Gelb'] }
               totalKg: { type: number }
-        distances:
+        grips:
           type: array
           items:
             type: object
             properties:
-              distance: { type: integer }
+              grip: { type: integer }
               labelDe: { type: string }
 
     PlannedSet:

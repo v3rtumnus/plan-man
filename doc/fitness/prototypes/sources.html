@@ -26,7 +26,7 @@ code{background:#eef1f7;padding:1px 5px;border-radius:4px;overflow-wrap:anywhere
   <table>
     <tr><th>Quelle</th><th>Lizenz</th><th>Wofür</th></tr>
     <tr><td><a href="https://github.com/yuhonas/free-exercise-db">free-exercise-db</a> <code>c190977</code></td><td>Unlicense (Public Domain)</td><td>Fotos, wenn Bewegung <b>und</b> Gerät passen</td></tr>
-    <tr><td>Eigene Zeichnung (plan-man)</td><td>eigenes Werk</td><td>alle übrigen Übungen, mit deinen Hanteln, Bändern, Sofa und Türanker</td></tr>
+    <tr><td>Eigene Zeichnung (plan-man)</td><td>eigenes Werk</td><td>alle übrigen Übungen, mit deinen Hanteln, Bändern, Sofa und Treppe</td></tr>
     <tr><td>Eigenes Foto</td><td>eigenes Werk</td><td>optional, ersetzt jedes Bild</td></tr>
   </table>
 
@@ -39,9 +39,9 @@ const EX=[["Kniebeuge","Bodyweight_Squat"],["Goblet Squat","goblet-squat"],["Spl
 ["Glute Bridge","Butt_Lift_Bridge"],["Hip Thrust an der Sofakante","hip-thrust-sofa"],["Einbeiniger Hip Thrust","single-leg-hip-thrust"],["Rumänisches Kreuzheben","Stiff-Legged_Dumbbell_Deadlift"],["Einbeiniges Kreuzheben","single-leg-rdl"],
 ["Liegestütze erhöht","Incline_Push-Up"],["Liegestütze","Pushups"],["Liegestütze Füße erhöht","Push-Ups_With_Feet_Elevated"],["Floor Press","Dumbbell_Floor_Press"],["Brustdrücken (Band)","band-chest-press"],
 ["Schulterdrücken sitzend","Dumbbell_Shoulder_Press"],["Schulterdrücken einarmig","Standing_Palm-In_One-Arm_Dumbbell_Press"],["Pike Push-up","pike-push-up"],["Pike Push-up Füße erhöht","pike-push-up-elevated"],
-["Rudern (Band)","band-row"],["Rudern einarmig (Stuhl)","One-Arm_Dumbbell_Row"],["Rudern vorgebeugt","Bent_Over_Two-Dumbbell_Row"],["Kniender Latzug (Band)","kneeling-band-pulldown"],["Einarmiger Latzug (Band)","single-arm-band-pulldown"],["Klimmzug Untergriff","Chin-Up"],["Klimmzug","Pullups"],
-["Face Pull (Band)","face-pull"],["Außenrotation (Band)","External_Rotation_with_Band"],["Band Pull-Apart","Band_Pull_Apart"],["Reverse Flys","Reverse_Flyes"],
-["Unterarmstütz","Plank"],["Seitstütz","Side_Bridge"],["Dead Bug","Dead_Bug"],["Bird Dog","bird-dog"],["Pallof Press (Band)","pallof-press"],
+["Rudern sitzend (Band)","band-row-seated"],["Rudern einarmig (Stuhl)","One-Arm_Dumbbell_Row"],["Rudern vorgebeugt","Bent_Over_Two-Dumbbell_Row"],["Latzug über Kopf (Band)","band-overhead-pulldown"],["Einarmiger Latzug (Band)","single-arm-band-pulldown"],["Klimmzug Untergriff","Chin-Up"],["Klimmzug","Pullups"],
+["Face Pull sitzend (Band)","face-pull-seated"],["Außenrotation (Band)","band-external-rotation"],["Band Pull-Apart","Band_Pull_Apart"],["Reverse Flys","Reverse_Flyes"],
+["Unterarmstütz","Plank"],["Seitstütz","Side_Bridge"],["Dead Bug","Dead_Bug"],["Bird Dog","bird-dog"],["Pallof Press (Band, Türanker)","pallof-press"],
 ["Armkreisen (Aufwärmen)","Arm_Circles"],["Hüftbeuger-Dehnung (Aufwärmen)","Kneeling_Hip_Flexor"]];
 const own=id=>/^[a-z]/.test(id), src=(id,n)=>`img/${id}/${n}.${own(id)?"svg":"jpg"}`;
 document.getElementById("n").textContent=EX.length;
