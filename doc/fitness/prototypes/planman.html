@@ -363,7 +363,7 @@ function renderLadders(){
     const rs=rungs.map((r,ri)=>({r,ri})).filter(({r})=>!q||r[0].toLowerCase().includes(q));
     if(!rs.length)return"";
     return `<h6 class="mt-3 mb-2" style="color:#012970;font-weight:700">${pat}</h6><div class="ladder">${rs.map(({r,ri})=>
-      `<div class="rung ${r[2]}" onclick="openEx([${pi},${ri}])" role="button" tabindex="0"><img src="${src(r[1])}" alt="" loading="lazy"><div class="nm">${esc(r[0])}</div><div class="st">${stLine(r)}</div></div>`).join("")}</div>`}).join("");
+      `<div class="rung ${r[2]}" onclick="openEx([${pi},${ri}])" role="button" tabindex="0"><img src="${src(r[1])}" alt=""><div class="nm">${esc(r[0])}</div><div class="st">${stLine(r)}</div></div>`).join("")}</div>`}).join("");
 }
 
 /* ---------- Week ---------- */
@@ -380,7 +380,7 @@ function renderWeek(){
   const codes=["A","B","A"];
   $("#week").innerHTML=WEEK.map((w,i)=>{
     let cls="fit-day",s="";
-    if(fb&&i===fd)s="⚽"+(i<2?"<br><span class='text-success'>gespielt</span>":"");
+    if(fb&&i===fd)s="⚽"+(i<2?"<br><i class='bi bi-check2 text-success' title='gespielt'></i>":"");
     else if(fb&&i===fd-1)cls+=" blocked";
     const k=sugg.indexOf(i);if(k>=0)s=`<span class="pat">${codes[k]}</span>`;
     if(i===2)cls+=" today";

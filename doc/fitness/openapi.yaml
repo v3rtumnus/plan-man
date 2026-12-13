@@ -343,20 +343,21 @@ paths:
       summary: Exercise image
       description: |
         Content-addressed (mediaId = sha256 of the file), so responses are `Cache-Control: public, max-age=31536000,
-        immutable`. Not authenticated (public-domain images and own exercise photos; LAN/VPN only via `internal-only`).
+        immutable`. Not authenticated (public-domain photos, own figures and own photos; LAN/VPN only via `internal-only`).
       security: []
       operationId: getMedia
       parameters:
         - name: mediaId
           in: path
           required: true
-          schema: { type: string, pattern: '^[a-f0-9]{64}\.(jpg|webp|png)$' }
+          schema: { type: string, pattern: '^[a-f0-9]{64}\.(jpg|webp|png|svg)$' }
       responses:
         '200':
           description: The image
           content:
             image/jpeg: { schema: { type: string, format: binary } }
             image/webp: { schema: { type: string, format: binary } }
+            image/svg+xml: { schema: { type: string }, description: Own figures (rendered by plan-man, no scripts) }
         '404':
           description: Unknown media id
 
@@ -755,13 +756,18 @@ components:
 
     SetLog:
       type: object
-      required: [slotId, exerciseId, setNo, rir, completedAt]
+      required: [slotId, exerciseId, setNo, completedAt]
+      description: Rep sets carry reps + rir; holds (TIMED) carry seconds + reserveSeconds.
       properties:
         slotId: { type: integer, format: int64 }
         exerciseId: { type: string }
         setNo: { type: integer }
         reps: { type: integer, minimum: 0, maximum: 100 }
-        seconds: { type: integer, minimum: 0, maximum: 600 }
+        seconds: { type: integer, minimum: 0, maximum: 600, description: Seconds actually held (holds only) }
+        reserveSeconds:
+          type: integer
+          enum: [0, 10, 20]
+          description: 'Holds only: how much longer the hold would have lasted ("0 s", "~10 s", "20 s+")'
         load:
           description: The load actually used (may differ from the plan via ±)
           $ref: '#/components/schemas/Load'
@@ -890,8 +896,8 @@ components:
       properties:
         mediaUrl: { type: string }
         exerciseNameDe: { type: string }
-        source: { type: string, enum: [FREE_EXERCISE_DB, WGER, OWN] }
-        sourceRef: { type: string, examples: [Goblet_Squat/0.jpg] }
-        license: { type: string, examples: [Unlicense, CC BY-SA 4.0, eigene Aufnahme] }
+        source: { type: string, enum: [FREE_EXERCISE_DB, OWN_FIGURE, OWN_PHOTO] }
+        sourceRef: { type: string, examples: [Dumbbell_Floor_Press/0.jpg, hip-thrust-sofa/0.svg] }
+        license: { type: string, examples: [Unlicense, eigenes Werk] }
         author: { type: string }
         sourceUrl: { type: string, format: uri }
