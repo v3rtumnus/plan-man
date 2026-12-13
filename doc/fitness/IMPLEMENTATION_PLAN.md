@@ -1,6 +1,6 @@
 # Fitness module (plan-man) + training app — implementation plan
 
-Status: final (2026-12-13); phase 0 built on branch `fitness-plan` (not yet on `master`).
+Status: final (2026-12-13); phase 0 done and deployed (2026-12-13). Branch `fitness-plan` in plan-man.
 
 | File | Content |
 |---|---|
@@ -116,10 +116,9 @@ hard-coded `git` step, and `./gradlew check bootJar` so a red test blocks the de
 for the homelab deploy lock, runs `.healthcheck` after the deploy (a crash loop turns the build red) and builds no pull
 requests (the build runs on the homelab host).
 
-A branch scan only becomes safe once **every** discovered branch carries the new `Jenkinsfile`: a branch job runs its
-own branch's file, and all 15 other branches on GitHub (13 merged into `master`, plus `mui`, `reactification`) still
-have the old one. Before the first scan: delete the merged branches, or restrict branch discovery in the job to
-`master` and `fitness-*`.
+Done 2026-12-13 (build #70: `check` green, deployed, healthcheck OK). A branch job runs its own branch's
+`Jenkinsfile`, so the 14 old branches with the old file were deleted on GitHub the same day; only `master` and
+`fitness-plan` remain. A branch scan is now safe (`fitness-plan` would build and test, not deploy).
 
 ---
 
@@ -1050,8 +1049,6 @@ job-health alert covers `fitness_review`; plans: `plans/fitness.md` row in `mast
 | **Big relative jumps at light dumbbell steps** (2.5 → 3.5 kg = +40 %) | Reps after a step-up computed from e1RM, not reset blindly; band/bodyweight alternatives for very light movements (prehab) |
 | **Band slips off the feet or snaps** | Setup cue: shoes on, band centred under or around both soles; check the band for nicks at each block start; replace a band with visible nicks |
 | **Own figures look too simple to learn technique** | Start/end pose + 2–3 cues; photos where an exact match exists; own photo can replace any image; pose definitions are data, so a figure is fixed without a release |
-| **A Jenkins branch scan would deploy `master` once per branch** (§ 1.3) | Phase 0 fixes `master`; old branches still carry the old `Jenkinsfile`: delete them or restrict discovery before the first scan |
-| **Jenkins skips tests for plan-man** | Phase 0: `check` in the pipeline (effective once on `master`); until then run `./gradlew check` locally before pushing |
 | **No full-context test in plan-man** (bean wiring) | `@Autowired` on two-constructor beans; watch `docker logs plan-man` after deploy; consider one `@SpringBootTest` smoke test with Testcontainers MariaDB (like kids-dashboard) |
 | **Health data sent to Anthropic** (pain flags, effort) | Same category as the existing weekly review; only aggregates, no names |
 | **Timer while the app is in the background** | Wake lock; timestamp-based timers; beep on return; documented limitation |
