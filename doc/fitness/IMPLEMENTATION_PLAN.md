@@ -1,7 +1,6 @@
 # Fitness module (plan-man) + training app — implementation plan
 
-Status: **final plan, nothing implemented** (written 2026-12-12, finalised 2026-12-13 after two prototype rounds).
-Implementation starts on the user's go, with phase 0 (§ 10). Branch `fitness-plan`, not pushed (§ 1.3).
+Status: final (2026-12-13), nothing implemented yet. Branch `fitness-plan` in plan-man.
 
 | File | Content |
 |---|---|
@@ -9,16 +8,41 @@ Implementation starts on the user's go, with phase 0 (§ 10). Branch `fitness-pl
 | `doc/fitness/openapi.yaml` | API draft app ↔ plan-man (OpenAPI 3.1) |
 | `doc/fitness/prototypes/index.html` | entry point of the clickable prototypes (training app, plan-man pages, sources) |
 
-The brief asked for `docs/fitness/`; plan-man's existing plans live in `doc/` (`doc/health-review.md`,
-`doc/notification-system-implementation-plan.md`), so the files follow that convention.
+---
+
+## Implementation plan
+
+Effort in person-days (pd), rough. One phase per session, each ends with a review before the next starts.
+
+| Phase | Content | Effort | Milestone |
+|---|---|---|---|
+| **0 — Prep** | Jenkinsfile fix (deploy only `master`, run `check`); ArchUnit dependency; order the equipment (user) | 0.5 pd | Branch pushes no longer deploy |
+| **1a — Catalog & equipment** | Changelog 1_43, entities, seed CSVs (37 exercises, tracks, unlock rules), media seeder + endpoint, **figure renderer** (Java port of `prototypes/tools/figures.mjs`, SVG into `fitness_media`, golden-file test per figure), plan-man *Programm* (A/B + tracks with progress bars) and *Einstellungen* (equipment, bands) pages, sources page | 4 pd | Catalog editable, every exercise has both images |
+| **1b — Engine core** | Load models (incl. hold timer progression), scheduler (rolling queue, football, pause), generator + ordering + time cap, double progression, unlock rules + track progress, basic pain rule (severity → regress/drop), assessment evaluation; golden tests T1–T4, T7–T14, T17–T23, T26, T27 | 3.5 pd | All engine tests green |
+| **1c — API + devices** | Changelog 1_44/1_46, controllers per `openapi.yaml`, contract test, device pairing + security chain, `SessionCompleted` → `workout`, football port, Traefik routers | 2 pd | `curl` with a device token plays the API |
+| **1d — Training app** | Svelte PWA: pairing, *Heute*, player (warm-up, exercise, log sheet, rest, changeover), finish + feedback, assessment, offline (IndexedDB, media cache, outbox, background sync), wake lock, vibration/sound | 4 pd | Full session offline on the phone, synced afterwards |
+| **1e — Deploy & plan-man *Woche* page** | Forgejo repo, Jenkins job, compose stack, DNS, probe, docs (ARCHITECTURE, README, plans), sidebar section *Training*, *Woche* (week, football toggle, next session, recent adjustments), devices + schedule on *Einstellungen*, reminder rule | 1.5 pd | **M1: assessment done, first block generated, sessions logged for 2 weeks** |
+| **2 — Analytics, stall, deload** | *Fortschritt* page (strength trend: e1RM labelled *Kraft* with an info popover and the best set, volume per muscle/week vs bounds, adherence, PRs), stall ladder + ceiling + technique, volume adjustment, planned + early deload, full pain-flag follow-up; tests T5, T6, T15, T16 | 4 pd | **M2: first deload played, stall handled automatically** |
+| **3 — LLM review** | Changelog 1_45 (review + review changes), block aggregation, gateway call, per-change + combined validator, *Review* page (tick change by change, own edits as changes, discard, history), apply → next block, deload-week trigger, notifications; tests T24, T25, T28–T30 + validator suite | 3 pd | **M3: first block review approved and applied** |
+| **Check** | 30-day usage check after M1: **pass** = ≥ 2 logged sessions/week in 3 of 4 weeks (paused weeks excluded). Fail → remove app stack, keep data, entry in DISMISSED.md. Then remove the Freeletics chip (D2b) | — | dated item in `master-plan.md` |
+
+Total ≈ 22.5 pd. Phases 1a–1e are the MVP; use it for 2 weeks before phase 2.
+
+### First use (end of phase 1e)
+
+1. Equipment delivered: enter band colours and values, check the dumbbell steps and *Zu Hause* (*Einstellungen*).
+2. Pair the phone (*Einstellungen → Gerät koppeln*, scan the QR code).
+3. **Einstufung A**, then **Einstufung B** on the next suggested day (§ 4.9), ≈ 30 min each.
+4. plan-man creates block 1 (2 easy weeks: 2 rounds, 3 reps in reserve); regular sessions start on the next suggested
+   day. The push-up test repeats every 4 weeks; a full re-assessment is offered after > 21 days off.
 
 ---
 
-## 0. Decisions (2026-12-12)
+## 0. Decisions
 
 | # | Topic | Decision |
 |---|---|---|
-| D1 | LLM for the block review | **Claude Opus 5.5 through plan-man's existing `AnthropicGateway`** (structured output, cost metrics, billing/outage handling). No AI gateway: it does not exist any more (Ollama removed 2026-10-28, Spring AI only carries the disabled MCP server). |
+| D1 | LLM for the block review | **Claude Opus 5.5 through plan-man's existing `AnthropicGateway`** (structured output, cost metrics, billing/outage handling); there is no separate AI gateway. |
 | D2a | Freeletics | The module **replaces Freeletics Coach**. |
 | D2b | Health section | A finished session writes a `workout` row (new type `STRENGTH`, *Krafttraining*): duration from the log, intensity from effort, so the calorie bonus and the weekly Opus review keep working. The Freeletics chip is removed after the 30-day check. |
 | D2c | Football | The existing *Fußball heute? Gespielt / Fällt aus* answer is the actual; a per-week toggle *Fußball diese Woche* (default: on, Tuesday) is the plan. |
@@ -27,22 +51,21 @@ The brief asked for `docs/fitness/`; plan-man's existing plans live in `doc/` (`
 | D4 | Session length | **≈ 30 min** including a 3-min warm-up (skippable). **Supersets** of non-competing exercises with the same setup. |
 | D5 | App URL + login | `training.altenburger.io`, LAN + Headscale only (`internal-only`), static container; Traefik routes `/api/fitness/*` and `/media/fitness/*` on that host to plan-man (same origin, no CORS). **Device pairing** (QR from plan-man) → long-lived, revocable, hashed device token; no Authelia in front of the app. |
 | D6 | App repo | Forgejo `michael/fitness-app` (like `kidslaptop`); Jenkins polls Forgejo. |
-| D7 | Plan files | `doc/fitness/` in plan-man, committed on the local branch `fitness-plan` (**not pushed**, see § 1.3: any pushed branch deploys); prototypes additionally published as a private claude.ai page for the phone. |
+| D7 | Plan files | `doc/fitness/` in plan-man (`doc/`, like the existing plans), branch `fitness-plan`; prototypes also as a private claude.ai page. |
 | D8 | Equipment | To be bought: BRAINGAIN 24 kg adjustable pair, NEOLYMP tube band set. Band colours, exact levels, handles/anchors are **placeholders until delivery** (§ 4.3). |
-| D9 | plan-man UI | **Own sidebar section *Training*** (not a sub-tab of *Gesundheit*), one tab row: **Woche · Programm · Fortschritt · Review · Einstellungen**. Short labels, no explanatory paragraphs; settings (schedule, equipment, bands, devices, assessment) live on *Einstellungen* (revised 2026-12-13 after prototype feedback). |
+| D9 | plan-man UI | **Own sidebar section *Training*** (not a sub-tab of *Gesundheit*), one tab row: **Woche · Programm · Fortschritt · Review · Einstellungen**. Short labels, no explanatory text; settings (schedule, equipment, bands, devices, assessment) on *Einstellungen*. |
 | D10 | Reminders | Push on suggested training days at a chosen time (*Heute: Plan B · 29 min*), off during *Pause*, counts towards the two-health-pushes-a-day cap. |
-| D11 | Exercise images | Every exercise has a start and an end image, guaranteed. free-exercise-db photo only if **movement and equipment** match; otherwise an **own figure** generated by plan-man from a pose definition (shows the real dumbbell, band colour, sofa, door anchor); own photo optional. wger dropped (2026-12-13). |
+| D11 | Exercise images | Every exercise has a start and an end image. free-exercise-db photo only if **movement and equipment** match; otherwise an **own figure** generated by plan-man from a pose definition (shows the real dumbbell, band colour, sofa, door anchor); own photo optional. wger dropped. |
 | D12 | Holds | Timed holds (plank, side plank) log **seconds held + reserve in seconds** (0 / ~10 / 20+ s), not reps in reserve. |
-| D13 | Catalog growth | Exercises are arranged in **tracks** (easy → hard) grouped by movement, e.g. *Knie · beidbeinig* and *Knie · einbeinig*; **at most one current exercise per track**, each plan slot belongs to one track; unlock rules per rung; the current rung shows a progress bar towards the next rung. Seed: 37 exercises, 2 locked until a pull-up bar exists (revised 2026-12-13). |
-| D14 | Review | **One review per training block**, created when the block's deload week starts (not monthly). The model returns a **list of individual changes**; plan-man applies only the ones ticked. Own edits become extra changes. Only rungs that are current, ready, mastered or alternatives may be proposed (2026-12-13). |
+| D13 | Catalog growth | Exercises are arranged in **tracks** (easy → hard) grouped by movement, e.g. *Knie · beidbeinig* and *Knie · einbeinig*; **at most one current exercise per track**, each plan slot belongs to one track; unlock rules per rung; the current rung shows a progress bar towards the next rung. Seed: 37 exercises, 2 locked until a pull-up bar exists. |
+| D14 | Review | **One review per training block**, created when the block's deload week starts (not monthly). The model returns a **list of individual changes**; plan-man applies only the ones ticked. Own edits become extra changes. Only rungs that are current, ready, mastered or alternatives may be proposed. |
 
 Relation to earlier decisions (`/opt/appl/plans/DISMISSED.md`, `plans/health.md`):
 
-- *Hantelgewichte* (dropped 2026-11-08) was dropped because "the weights live in Freeletics". With D2a the
-  weights live in plan-man; that premise no longer holds. DISMISSED.md gets a note when this is built.
-- *Opus by API for plan generation* (dropped 2026-11-07) was about free-form, conversational plan changes.
-  The block review here is schema-bound, validated by the rule engine and only ever a proposal — the
-  same pattern as the existing weekly review. Deep conversations stay in Claude Code (*health review*).
+- *Hantelgewichte* (dropped 2026-11-08) was dropped because "the weights live in Freeletics"; with D2a they live in
+  plan-man. DISMISSED.md gets a note when this is built.
+- *Opus by API for plan generation* (dropped 2026-11-07) was about free-form plan chats. The block review is
+  schema-bound, validated by the engine and only a proposal, like the weekly review.
 - `plans/health.md` § 6 (screw-collar dumbbells, Freeletics 2×/week) is superseded by this plan once live.
 
 ---
@@ -54,9 +77,9 @@ Relation to earlier decisions (`/opt/appl/plans/DISMISSED.md`, `plans/health.md`
 | Area | Current state | Consequence for the module |
 |---|---|---|
 | Stack | Spring Boot 4.0.1, Java 25 toolchain (runtime image `amazoncorretto:27-alpine-jdk`), Gradle, Lombok, JPA/Hibernate, MariaDB | Same stack; no new runtime |
-| Structure | Layered by type: `controller/ui`, `controller/api`, `service/<area>`, `entity/<area>`, flat `dao/`, `dto/<area>`; health lives in `*.health` sub-packages | Fitness gets **one feature package** with its own layers inside (§ 2.2) — a deliberate deviation so the module stays bounded |
+| Structure | Layered by type: `controller/ui`, `controller/api`, `service/<area>`, `entity/<area>`, flat `dao/`, `dto/<area>`; health lives in `*.health` sub-packages | Fitness gets **one feature package** with its own layers inside (§ 2.2) |
 | Persistence | Liquibase XML changelogs `db.changelog_1_N.xml`, latest **1_42** | Fitness starts at **1_43** |
-| Tests | JUnit 5, H2 with `create-drop` and Liquibase **off**, `@WebMvcTest` slices, WireMock; **no `@SpringBootTest`**; JaCoCo 90 % line gate in `check` | Schema-pin test per table (memory *plan-man column naming*: `modelB` → `modelb`); `@Autowired` on beans with two constructors (memory *bean constructors*); rule engine as pure Java with golden scenario tests |
+| Tests | JUnit 5, H2 with `create-drop` and Liquibase **off**, `@WebMvcTest` slices, WireMock; **no `@SpringBootTest`**; JaCoCo 90 % line gate in `check` | Schema-pin test per table (H2 hides column-name mismatches such as `modelB` → `modelb`); `@Autowired` on beans with two constructors (a missing one crash-looped a deploy on 2026-11-10); rule engine as pure Java with golden scenario tests |
 | UI | Thymeleaf, Bootstrap 5 **NiceAdmin**, jQuery, Chart.js, small plain JS files, German texts; phone bottom bar; health tab row (`fragments/health-tabs`) | Fitness pages reuse header/sidebar/bottom bar/tab row; charts with Chart.js like `health-charts.js` |
 | Auth | Authelia forward-auth → `Remote-User` trusted only with `X-Plan-Man-Proxy-Auth` secret (`SecurityConfig` chain 1); form login fallback (chain 2); `/api/digest` uses a bearer token checked in the controller; `conf/CurrentUser` reads the user | New **chain 0** for `/api/fitness/**` with device bearer tokens (§ 6.4) |
 | Users | `UserProfile` (username PK); health rows reference `USER_PROFILE_ID` | Every fitness row that belongs to a person has `USER_PROFILE_ID` → multi-profile stays possible |
@@ -78,15 +101,15 @@ Relation to earlier decisions (`/opt/appl/plans/DISMISSED.md`, `plans/health.md`
 | Monitoring | Prometheus/Grafana/Loki; Traefik router metrics (used for usage checks, e.g. `traefik_router_active_days`) | 30-day usage check on router `training` + logged sessions |
 | Local LLM | `llm` (llama.cpp, gpt-oss-20b, OpenAI-compatible) | Not used (D1) |
 
-### 1.3 Build and deploy finding (important)
+### 1.3 Build and deploy
 
 The Jenkins job `plan-man` is a **multibranch** project (GitHub branch source, branch + PR discovery).
 Its `Jenkinsfile` clones `master` explicitly and then runs `compose down` / `up`. So **every pushed branch
 builds and deploys `master`** (≈ 30 s outage), and Jenkins runs `bootJar` only — never `check`.
 
-Phase 0 fixes this before any fitness branch is pushed: `when { branch 'master' }` on the deploy stage,
-`checkout scm` instead of the hard-coded `git` step, and `./gradlew check bootJar` (tests + JaCoCo gate)
-so a red test blocks the deploy like in `kidslaptop`. Until then this plan stays an unpushed local commit.
+Phase 0 fixes this: `when { branch 'master' }` on the deploy stage, `checkout scm` instead of the hard-coded `git`
+step, and `./gradlew check bootJar` so a red test blocks the deploy (like `kidslaptop`). Until then every push to a
+plan-man branch restarts plan-man.
 
 ---
 
@@ -168,10 +191,8 @@ Rules, enforced by an **ArchUnit** test (`testImplementation 'com.tngtech.archun
 - Allowed outbound dependencies of `fitness`: `conf.CurrentUser`, `entity.UserProfile`, `service.health.AnthropicGateway`,
   `service.notification.NotificationService`, `JobStatusService`.
 
-Spring Modulith was considered: its `ApplicationModules.verify()` treats every top-level package
-(`controller`, `service`, `dao`, …) as a module and would fail on the existing layered code. ArchUnit gives the
-same guarantee for the new package without touching the rest. If plan-man is later restructured by feature,
-Modulith can replace the ArchUnit test.
+Not Spring Modulith: it treats every top-level package (`controller`, `service`, …) as a module and fails on the
+existing layered code.
 
 Entities and repositories of the module live **inside** `fitness.*` (not in the global `entity/`, `dao/`), Liquibase
 changelogs stay in the shared `db/changelog/` (one master changelog), tables are prefixed `fitness_`.
@@ -293,11 +314,10 @@ Every new entity gets a column-pin test (`FitnessSchemaTest`, H2 `INFORMATION_SC
 - **Every decision is an event** with a German one-line message (`fitness_engine_event`).
 - **Engine version** is stored with each generated session so behaviour changes can be traced.
 
-### 4.2 Weekly structure (evaluation of the proposal)
+### 4.2 Weekly structure
 
-The proposal (3 full-body sessions, A/B alternating, ≥ 1 rest day, no heavy legs before football, default
-Wed/Fri/Sun) is sound for a beginner: each pattern is trained ~1.5×/week, full-body frequency suits beginners, and
-Wed/Fri/Sun keeps Monday (day before football) free. Two changes:
+3 full-body sessions, A/B alternating, ≥ 1 rest day, no heavy legs before football, default Wed/Fri/Sun (each
+pattern ~1.5×/week; Monday, the day before football, stays free). Two changes to the brief:
 
 1. **30 minutes instead of 40–45 (D4):** 8 slots × 2–3 straight sets do not fit. Each session gets **6 exercises in
    3 supersets** covering all 8 patterns across A + B; prehab and core are in both.
@@ -519,8 +539,7 @@ Exercises not tested (hip thrust, Bulgarian split squat, Pallof press) start `ca
 - **Ramp, decided in plan-man, played by the app:** the session payload carries per exercise a **ladder** of loads
   and a **jump table** (`rir → steps`): e.g. Goblet Squat ladder 8 · 10 · 11.5 · 13.5 · 16 · 18 · 20.5 kg,
   jump table `RIR ≥ 6 → +2 steps`, `RIR 4–5 → +1 step`, `RIR ≤ 3 → done`, max 4 ramp sets, 90 s rest. The app only
-  looks the next load up in the table — no logic beyond a lookup (the brief's "no training logic in the app" holds:
-  the table is data produced by the engine).
+  looks the next load up in the table; the table comes from the engine, so the app holds no training logic.
 - **Evaluation (plan-man, on log):** for each exercise the e1RM of the best ramp set → starting load = largest step
   giving `rep_min..rep_min+2` reps at RIR 3; push-ups max < 8 → incline push-up, 8–20 → push-up 6–12…, > 20 →
   feet-elevated; plank hold → starting seconds. Writes `PushUpTestRecorded`.
@@ -672,9 +691,8 @@ Network protection on top: the router is `internal-only` (LAN + Headscale), `str
 or own exercise photos, URLs are unguessable hashes, LAN/VPN only) so `<img>` works without headers.
 CSP for the app: `default-src 'self'; img-src 'self' blob:; connect-src 'self'; style-src 'self'; script-src 'self'`.
 
-Why not Authelia for the app: its forward-auth session (2 h idle / 12 h) expires while the phone is offline; the
-302 to the login page breaks `fetch` and service-worker sync silently; and the app would need a browser login flow
-inside a standalone PWA. The token is scoped to the fitness API only, so a lost phone exposes training data only.
+Not Authelia: its session (2 h idle / 12 h) expires while the phone is offline, and the 302 to the login page breaks
+`fetch` and background sync silently. The token only opens the fitness API.
 
 ### 6.5 UX (German UI, Freeletics-like)
 
@@ -756,8 +774,8 @@ images of their exercise.
 
 1. **Job** `FitnessReviewJob`: cron `0 45 5 * * *` (daily, after the weekly review at 05:30). When the active block
    enters its deload week (planned or early, § 4.8) it creates the review for that block; a `FAILED` one is retried
-   daily until the block ends. `JobStatus` `fitness_review`. The deload week is the natural slot: the build weeks
-   are complete, and there is a week to decide before the next block starts.
+   daily until the block ends. `JobStatus` `fitness_review`. By then the build weeks are complete, and there is a week
+   left to decide.
 2. **Aggregation** (`fitness.analytics`): the block's build weeks, per-exercise trend, volume per muscle per week vs
    bounds, adherence, effort/soreness, pain flags, football weeks, equipment, tracks with rung status (§ 4.6.2),
    engine bounds, current templates (JSON, ≈ 8–15 k tokens).
@@ -968,8 +986,7 @@ pipeline {
 }
 ```
 
-The node image is pinned by digest in the Jenkinsfile (Renovate). Static files are swapped atomically enough for
-nginx (`rsync --delete`, then the service worker update flow handles clients).
+The node image is pinned by digest in the Jenkinsfile (Renovate).
 
 ### 9.4 Homelab chores (part of phase 1e)
 
@@ -989,35 +1006,7 @@ job-health alert covers `fitness_review`; plans: `plans/fitness.md` row in `mast
 
 ---
 
-## 10. Phases, milestones, effort
-
-Effort in person-days (pd) of focused build sessions; rough.
-
-| Phase | Content | Effort | Milestone |
-|---|---|---|---|
-| **0 — Prep** | Jenkinsfile fix (deploy only `master`, run `check`); buy equipment; enter band values; ArchUnit dependency | 0.5 pd | Branch pushes no longer deploy |
-| **1a — Catalog & equipment** | Changelog 1_43, entities, seed CSVs (37 exercises, ladders, unlock rules), media seeder + endpoint, **figure renderer** (Java port of `prototypes/tools/figures.mjs`, SVG into `fitness_media`, golden-file test per figure), plan-man *Programm* (A/B + tracks with progress bars) and *Einstellungen* (equipment, bands) pages, sources page | 4 pd | Catalog editable, every exercise has both images |
-| **1b — Engine core** | Load models (incl. hold timer progression), scheduler (rolling queue, football, pause), generator + ordering + time cap, double progression, unlock rules + track progress, basic pain rule (severity → regress/drop), assessment evaluation; golden tests T1–T4, T7–T14, T17–T23, T26, T27 | 3.5 pd | All engine tests green |
-| **1c — API + devices** | Changelog 1_44/1_46, controllers per `openapi.yaml`, contract test, device pairing + security chain, `SessionCompleted` → `workout`, football port, Traefik routers | 2 pd | `curl` with a device token plays the API |
-| **1d — Training app** | Svelte PWA: pairing, *Heute*, player (warm-up, exercise, log sheet, rest, changeover), finish + feedback, assessment, offline (IndexedDB, media cache, outbox, background sync), wake lock, vibration/sound | 4 pd | Full session offline on the phone, synced afterwards |
-| **1e — Deploy & plan-man *Woche* page** | Forgejo repo, Jenkins job, compose stack, DNS, probe, docs (ARCHITECTURE, README, plans), sidebar section *Training*, *Woche* (week, football toggle, next session, recent adjustments), devices + schedule on *Einstellungen*, reminder rule | 1.5 pd | **M1: assessment done, first block generated, sessions logged for 2 weeks** |
-| **2 — Analytics, stall, deload** | *Fortschritt* page (strength trend: e1RM labelled *Kraft* with an info popover and the best set, volume per muscle/week vs bounds, adherence, PRs), stall ladder + ceiling + technique, volume adjustment, planned + early deload, full pain-flag follow-up; tests T5, T6, T15, T16 | 4 pd | **M2: first deload played, stall handled automatically** |
-| **3 — LLM review** | Changelog 1_45 (review + review changes), block aggregation, gateway call, per-change + combined validator, *Review* page (tick change by change, own edits as changes, discard, history), apply → next block, deload-week trigger, notifications; tests T24, T25, T28–T30 + validator suite | 3 pd | **M3: first block review approved and applied** |
-| **Check** | 30-day usage check after M1: **pass** = ≥ 2 logged sessions/week in 3 of 4 weeks (paused weeks excluded). Fail → remove app stack, keep data, entry in DISMISSED.md. Then remove the Freeletics chip (D2b) | — | dated item in `master-plan.md` |
-
-Total ≈ 22.5 pd. Phases 1a–1e are the MVP; use it for 2 weeks before phase 2.
-
-### 10.1 First use (end of phase 1e)
-
-1. Equipment delivered: enter band colours and values, check the dumbbell steps and *Zu Hause* (*Einstellungen*).
-2. Pair the phone (*Einstellungen → Gerät koppeln*, scan the QR code).
-3. **Einstufung A**, then **Einstufung B** on the next suggested day (§ 4.9), ≈ 30 min each.
-4. plan-man creates block 1 (2 easy weeks: 2 rounds, 3 reps in reserve); regular sessions start on the next suggested
-   day. The push-up test repeats every 4 weeks; a full re-assessment is offered after > 21 days off.
-
----
-
-## 11. Risks and open points
+## 10. Risks and open points
 
 | Risk / open point | Mitigation |
 |---|---|
