@@ -16,7 +16,7 @@ Effort in person-days (pd), rough. One phase per session, each ends with a revie
 
 | Phase | Content | Effort | Milestone |
 |---|---|---|---|
-| **0 — Prep** | Jenkinsfile fix (deploy only `master`, run `check`); ArchUnit dependency; order the equipment (user) | 0.5 pd | Branch pushes no longer deploy |
+| **0 — Prep** | Jenkinsfile fix (deploy only `master`, run `check`); ArchUnit dependency; order the equipment (user) | 0.5 pd | Only `master` deploys; tests gate the deploy |
 | **1a — Catalog & equipment** | Changelog 1_43, entities, seed CSVs (37 exercises, tracks, unlock rules), media seeder + endpoint, **figure renderer** (Java port of `prototypes/tools/figures.mjs`, SVG into `fitness_media`, golden-file test per figure), plan-man *Programm* (A/B + tracks with progress bars) and *Einstellungen* (equipment, bands) pages, sources page | 4 pd | Catalog editable, every exercise has both images |
 | **1b — Engine core** | Load models (incl. hold timer progression), scheduler (rolling queue, football, pause), generator + ordering + time cap, double progression, unlock rules + track progress, basic pain rule (severity → regress/drop), assessment evaluation; golden tests T1–T4, T7–T14, T17–T23, T26, T27 | 3.5 pd | All engine tests green |
 | **1c — API + devices** | Changelog 1_44/1_46, controllers per `openapi.yaml`, contract test, device pairing + security chain, `SessionCompleted` → `workout`, football port, Traefik routers | 2 pd | `curl` with a device token plays the API |
@@ -103,13 +103,14 @@ Relation to earlier decisions (`/opt/appl/plans/DISMISSED.md`, `plans/health.md`
 
 ### 1.3 Build and deploy
 
-The Jenkins job `plan-man` is a **multibranch** project (GitHub branch source, branch + PR discovery).
-Its `Jenkinsfile` clones `master` explicitly and then runs `compose down` / `up`. So **every pushed branch
-builds and deploys `master`** (≈ 30 s outage), and Jenkins runs `bootJar` only — never `check`.
+The Jenkins job `plan-man` is a **multibranch** project without a scan trigger: it last indexed branches on
+2026-01-25, so only `master` has a job (it polls every 5 min). Pushing other branches does nothing. But the
+`Jenkinsfile` clones `master` explicitly and runs `compose down` / `up`, so a manual *Scan Repository* would create a
+job per branch and each would **build and deploy `master`** (≈ 30 s outage). Jenkins runs `bootJar` only, never
+`check`.
 
 Phase 0 fixes this: `when { branch 'master' }` on the deploy stage, `checkout scm` instead of the hard-coded `git`
-step, and `./gradlew check bootJar` so a red test blocks the deploy (like `kidslaptop`). Until then every push to a
-plan-man branch restarts plan-man.
+step, and `./gradlew check bootJar` so a red test blocks the deploy (like `kidslaptop`).
 
 ---
 
@@ -1016,7 +1017,7 @@ job-health alert covers `fitness_review`; plans: `plans/fitness.md` row in `mast
 | **Big relative jumps at light dumbbell steps** (2.5 → 3.5 kg = +40 %) | Reps after a step-up computed from e1RM, not reset blindly; band/bodyweight alternatives for very light movements (prehab) |
 | **Door anchor safety** | Setup cue: anchor on the hinge side, door closes away from you, door locked; check carabiners |
 | **Own figures look too simple to learn technique** | Start/end pose + 2–3 cues; photos where an exact match exists; own photo can replace any image; pose definitions are data, so a figure is fixed without a release |
-| **Jenkins deploys on any branch push** (§ 1.3) | Phase 0 before anything is pushed |
+| **A Jenkins branch scan would deploy `master` once per branch** (§ 1.3) | Don't scan until phase 0 is done |
 | **Jenkins skips tests for plan-man** | Phase 0: `check` in the pipeline; until then run `./gradlew check` locally before pushing |
 | **No full-context test in plan-man** (bean wiring) | `@Autowired` on two-constructor beans; watch `docker logs plan-man` after deploy; consider one `@SpringBootTest` smoke test with Testcontainers MariaDB (like kids-dashboard) |
 | **Health data sent to Anthropic** (pain flags, effort) | Same category as the existing weekly review; only aggregates, no names |
