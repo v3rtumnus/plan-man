@@ -421,15 +421,17 @@ function generate(template, states, catalog, modifiers, settings):
     estimate = warmup + Σ rounds × (work(a) + transition + work(b) + rest) + changeovers
     while estimate > settings.session_minutes + 2:
         drop one round from the lowest-priority superset still above 2 rounds (prehab never below 2)
-    setupList = initial state of every equipment item (see below)
+    setupList = dumbbells for the first superset + every band the session uses (see below)
     changeovers = diff(stateAfter(block i), stateNeeded(block i+1)) as hint lines
 ```
 
-Changeover cost: dumbbell re-dial 1 per dumbbell · band change 0.5 · position change (floor ↔ standing ↔ sofa) 0.5.
-The **setup list** sets the dumbbells for the first superset; the time estimate counts 15 s per re-dial (checked on
-delivery). Thanks to the pairing rule (§ 4.2) re-dials happen only between supersets, never within a round.
+Changeover cost: dumbbell re-dial 1 per dumbbell · position change (floor ↔ standing ↔ sofa) 0.5.
+The **setup list** sets the dumbbells for the first superset and names **every band the session uses, warm-up
+included** (*Bänder: Grün, Blau*; a doubled band as *Blau (doppelt)*), so all bands come out of the bag at the start and
+there are no band-change hints; the exercise screen shows band and grip. The time estimate counts 15 s per re-dial
+(checked on delivery). Thanks to the pairing rule (§ 4.2) re-dials happen only between supersets, never within a round.
 
-Example (Plan A, session 22): setup *Hantel 1 16 kg · Hantel 2 13,5 kg · Band Grün · Matte, Stuhl, Sofa*.
+Example (Plan A, session 22): setup *Hantel 1 16 kg · Hantel 2 13,5 kg · Bänder: Grün, Blau · Matte, Stuhl, Sofa*.
 Hints: before superset 2 *„Beide Hanteln auf 10 kg stellen"*; before superset 3 *„Hantel 1 zurück auf 16 kg · Matte
 vor das Sofa"*.
 

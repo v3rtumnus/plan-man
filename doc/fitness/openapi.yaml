@@ -519,7 +519,11 @@ components:
       required: [kind, textDe]
       properties:
         kind: { type: string, enum: [DUMBBELL, BAND, PLACE] }
-        textDe: { type: string, examples: ['Hantel 1: 16 kg', 'Band: Grün', 'Matte vor dem Sofa'] }
+        textDe: { type: string, examples: ['Hantel 1: 16 kg', 'Bänder: Grün, Blau (doppelt)', 'Matte vor dem Sofa'] }
+        colours:
+          type: array
+          description: BAND only, one hex colour per band the session uses (warm-up included)
+          items: { type: string, examples: ['#2f9a4f'] }
 
     Warmup:
       type: object
@@ -569,7 +573,7 @@ components:
             type: object
             required: [kind, textDe]
             properties:
-              kind: { type: string, enum: [DUMBBELL_CHANGE, BAND_CHANGE, PLACE] }
+              kind: { type: string, enum: [DUMBBELL_CHANGE, PLACE] }
               textDe: { type: string }
               from: { type: string }
               to: { type: string }
