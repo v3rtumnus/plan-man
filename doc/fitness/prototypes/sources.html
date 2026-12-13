@@ -41,7 +41,8 @@ const EX=[["Kniebeuge","Bodyweight_Squat"],["Goblet Squat","goblet-squat"],["Spl
 ["Schulterdrücken sitzend","Dumbbell_Shoulder_Press"],["Schulterdrücken einarmig","Standing_Palm-In_One-Arm_Dumbbell_Press"],["Pike Push-up","pike-push-up"],["Pike Push-up Füße erhöht","pike-push-up-elevated"],
 ["Rudern (Band)","band-row"],["Rudern einarmig (Stuhl)","One-Arm_Dumbbell_Row"],["Rudern vorgebeugt","Bent_Over_Two-Dumbbell_Row"],["Kniender Latzug (Band)","kneeling-band-pulldown"],["Einarmiger Latzug (Band)","single-arm-band-pulldown"],["Klimmzug Untergriff","Chin-Up"],["Klimmzug","Pullups"],
 ["Face Pull (Band)","face-pull"],["Außenrotation (Band)","External_Rotation_with_Band"],["Band Pull-Apart","Band_Pull_Apart"],["Reverse Flys","Reverse_Flyes"],
-["Unterarmstütz","Plank"],["Seitstütz","Side_Bridge"],["Dead Bug","Dead_Bug"],["Bird Dog","bird-dog"],["Pallof Press (Band)","pallof-press"]];
+["Unterarmstütz","Plank"],["Seitstütz","Side_Bridge"],["Dead Bug","Dead_Bug"],["Bird Dog","bird-dog"],["Pallof Press (Band)","pallof-press"],
+["Armkreisen (Aufwärmen)","Arm_Circles"],["Hüftbeuger-Dehnung (Aufwärmen)","Kneeling_Hip_Flexor"]];
 const own=id=>/^[a-z]/.test(id), src=(id,n)=>`img/${id}/${n}.${own(id)?"svg":"jpg"}`;
 document.getElementById("n").textContent=EX.length;
 document.getElementById("rows").innerHTML=EX.map(([n,id])=>`<tr><td><img src="${src(id,0)}" alt=""></td><td><img src="${src(id,1)}" alt=""></td><td>${n}</td><td>${own(id)?"Eigene Zeichnung":`free-exercise-db <code>${id}</code>`}</td></tr>`).join("");

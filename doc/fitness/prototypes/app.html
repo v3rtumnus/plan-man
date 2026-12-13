@@ -183,8 +183,8 @@ const SESSION={
   warmup:{sec:180,items:[
     {n:"Band Pull-Apart (Gelb)",d:"15 Wdh.",img:IMG("Band_Pull_Apart")},
     {n:"Kniebeugen ohne Gewicht",d:"10 Wdh.",img:IMG("Bodyweight_Squat")},
-    {n:"Armkreisen",d:"30 s",img:null},
-    {n:"Hüftbeuger-Dehnung",d:"30 s je Seite",img:null}]},
+    {n:"Armkreisen",d:"30 s",img:IMG("Arm_Circles")},
+    {n:"Hüftbeuger-Dehnung",d:"30 s je Seite",img:IMG("Kneeling_Hip_Flexor")}]},
   blocks:[
     {id:"S1",label:"Supersatz 1",rounds:3,rest:75,trans:15,change:null,ex:[
       {id:"goblet-squat",lbl:"A1",n:"Goblet Squat",img:IMG("goblet-squat"),cues:["Hantel senkrecht vor der Brust halten","Knie folgen den Zehen","Brust bleibt oben"],load:{t:"db",i:DB_STEPS.indexOf(16),n:1},reps:12,range:"10–12",rir:2},
@@ -301,7 +301,7 @@ function warmup(){
   const end=Date.now()+SESSION.warmup.sec*1000;
   app().innerHTML=`<div class="screen"><div class="top"><button class="icon-btn" onclick="abortRun()">✕</button><div class="eyebrow">Aufwärmen</div><span style="width:48px"></span></div>
     <div class="ring" style="width:200px;height:200px">${ringSvg(200)}<div class="num" id="num" style="font-size:56px">3:00</div></div>
-    <div class="list">${SESSION.warmup.items.map(i=>`<div class="row">${i.img?`<img class="thumb" src="${i.img[0]}" alt="">`:`<div class="thumb" style="background:var(--s3)"></div>`}<div><div class="t">${i.n}</div><div class="s">${i.d}</div></div></div>`).join("")}</div>
+    <div class="list">${SESSION.warmup.items.map(i=>`<div class="row"><img class="thumb" src="${i.img[0]}" alt=""><div><div class="t">${i.n}</div><div class="s">${i.d}</div></div></div>`).join("")}</div>
     <div class="spacer"></div><div class="sticky-bottom"><button class="big-btn white" onclick="run.warmupSkipped=true;exercise()">Aufwärmen überspringen</button></div></div>`;
   tick(end,SESSION.warmup.sec,()=>exercise(),true);
 }

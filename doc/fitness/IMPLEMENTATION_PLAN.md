@@ -235,7 +235,7 @@ Global catalog rows have `USER_PROFILE_ID` null (shared); per-person data always
 | `fitness_band` | `id`, `equipment_id`, `colour_hex`, `label_de`, `nominal_kg`, `sort` | 5 tubes; values editable after delivery |
 | `fitness_band_level` | `id`, `user_profile_id`, `rank`, `label_de`, `total_kg`, `active` | Generated ladder of distinct combinations (§ 4.3) |
 | `fitness_band_level_member` | `level_id`, `band_id` | |
-| `fitness_exercise` | `id`, `slug` (stable, English), `name_de`, `pattern` (`KNEE` · `HIP` · `H_PUSH` · `H_PULL` · `V_PULL` · `V_PUSH` · `PREHAB` · `CORE` · `WARMUP`), `load_model` (`DUMBBELL` · `BAND` · `BODYWEIGHT` · `TIMED`), `dumbbells` (0/1/2), `laterality` (`BILATERAL` · `UNILATERAL` · `ALTERNATING`), `anchor_position` (`TOP` · `MIDDLE` · `BOTTOM` · null), `anchor_facing` (`TOWARDS` · `AWAY` · `SIDEWAYS`), `difficulty` 1–5, `rep_min`, `rep_max`, `seconds_min`, `seconds_max`, `tempo`, `cues_de` (JSON array, 2–3), `setup_de`, `image_start_id`, `image_end_id`, `figure_json` (pose definition for the own figure, § 7.3, null if a photo is used), `ladder` (movement ladder code, e.g. `KNEE`), `ladder_rank`, `unlock_rule_json` (§ 4.6.2), `active`, `user_profile_id` (null = shared) | Exercise names/cues German (shown to the user), identifiers English |
+| `fitness_exercise` | `id`, `slug` (stable, English), `name_de`, `pattern` (`KNEE` · `HIP` · `H_PUSH` · `H_PULL` · `V_PULL` · `V_PUSH` · `PREHAB` · `CORE` · `WARMUP`), `load_model` (`DUMBBELL` · `BAND` · `BODYWEIGHT` · `TIMED`), `dumbbells` (0/1/2), `laterality` (`BILATERAL` · `UNILATERAL` · `ALTERNATING`), `anchor_position` (`TOP` · `MIDDLE` · `BOTTOM` · null), `anchor_facing` (`TOWARDS` · `AWAY` · `SIDEWAYS`), `difficulty` 1–5, `rep_min`, `rep_max`, `seconds_min`, `seconds_max`, `tempo`, `cues_de` (JSON array, 2–3), `setup_de`, `image_start_id`, `image_end_id`, `figure_json` (pose definition for the own figure, § 7.1, null if a photo is used), `ladder` (movement ladder code, e.g. `KNEE`), `ladder_rank`, `unlock_rule_json` (§ 4.6.2), `active`, `user_profile_id` (null = shared) | Exercise names/cues German (shown to the user), identifiers English |
 | `fitness_exercise_requirement` | `exercise_id`, `capability_code` | Exercise eligible ⇔ all capabilities owned and active |
 | `fitness_exercise_muscle` | `exercise_id`, `muscle_group` (`CHEST`, `LATS`, `UPPER_BACK`, `FRONT_DELTS`, `SIDE_REAR_DELTS`, `ROTATOR_CUFF`, `TRICEPS`, `BICEPS`, `QUADS`, `GLUTES`, `HAMSTRINGS`, `CALVES`, `CORE`), `factor` (1.0 primary, 0.5 secondary) | Weekly volume = Σ hard sets × factor |
 | `fitness_variation` | `from_exercise_id`, `to_exercise_id`, `kind` (`HARDER` · `EASIER` · `ALTERNATIVE`), `load_factor` (start load of `to` ≈ factor × load of `from`), `relieves` (body locations it spares, JSON) | Drives stall, ceiling, pain regressions |
@@ -452,7 +452,7 @@ pulldown → single-arm band pulldown → chin-up → pull-up (the last two need
 - **Mastered:** a rung below the current one is shown as *gemeistert*; it stays available as a regression for
   pain flags and deloads.
 - **More exercises:** new rows (plan-man *Programm → + Übung* or a seed CSV), new equipment adds capabilities
-  (§ 3.2) and unlocks rungs without code. Seed: 37 exercises over 7 ladders; growth beyond that is expected through
+  (§ 3.2) and unlocks rungs without code. Seed: 37 exercises over 7 ladders plus 2 warm-up moves; growth beyond that is expected through
   equipment (pull-up bar, suspension trainer) and harder bodyweight rungs (archer push-up, Nordic curl) added later.
 
 `calibrating = true` marks the first session of a new variation: it is served as normal sets, but the engine does
@@ -627,7 +627,7 @@ Jenkinsfile, nginx.conf, scripts/sync-openapi.sh
 
 ### 6.4 Authentication on the home network
 
-1. In plan-man (*Training → Plan → Training-App*), already logged in via Authelia + fingerprint, *Gerät koppeln*
+1. In plan-man (*Training → Einstellungen → Gerät koppeln*), already logged in via Authelia + fingerprint, *Gerät koppeln*
    creates a one-time **pairing code** (8 characters, 10 min, stored hashed) and shows it as QR code with the URL
    `https://training.altenburger.io/#pair=K7F29QXM` plus the code in text.
 2. The app (scanned or typed) calls `POST /api/fitness/devices/pair {pairingCode, deviceName}` and gets a
@@ -671,7 +671,7 @@ are timestamp-based, so the countdown is still correct); with the wake lock this
 
 ## 7. Exercise images
 
-Rule: **every exercise has a start and an end image before it can be used in a plan** (catalog validation; the
+Rule: **every exercise, warm-up moves included, has a start and an end image before it can be used in a plan** (catalog validation; the
 engine never schedules an exercise without both). Images show the movement **with the equipment you actually use**.
 
 ### 7.1 Sources and storage
@@ -696,7 +696,7 @@ engine never schedules an exercise without both). Images show the movement **wit
   rendered on startup and on equipment changes. Nothing is downloaded at runtime; the app never loads third-party URLs.
 - **Sources page:** plan-man and the app (`GET /api/fitness/sources`).
 
-### 7.2 Mapping (37 exercises, all covered)
+### 7.2 Mapping (39 exercises incl. warm-up, all covered)
 
 | Ladder | Exercise (DE) | Image |
 |---|---|---|
@@ -714,8 +714,9 @@ engine never schedules an exercise without both). Images show the movement **wit
 | Schulter | Face Pull (Band) | own figure `face-pull` |
 | Rumpf | Unterarmstütz · Seitstütz · Dead Bug | fedb `Plank`, `Side_Bridge`, `Dead_Bug` |
 | Rumpf | Bird Dog · Pallof Press (Band) | own figures `bird-dog`, `pallof-press` |
+| Aufwärmen | Armkreisen · Hüftbeuger-Dehnung (plus Kniebeuge and Band Pull-Apart from above) | fedb `Arm_Circles`, `Kneeling_Hip_Flexor` |
 
-24 photos, 13 own figures, 0 gaps. Variants that differ only in technique (pause, 1½ reps, slow eccentric) reuse the
+39 exercises (incl. warm-up moves): 26 photos, 13 own figures, 0 gaps. Variants that differ only in technique (pause, 1½ reps, slow eccentric) reuse the
 images of their exercise.
 
 ---
@@ -732,8 +733,9 @@ images of their exercise.
 3. **Call:** `AnthropicGateway.structured("claude-opus-5-5", "fitness-review", SYSTEM, content, FitnessReviewDraft.class,
    Effort.MEDIUM, 16000, 3 min)`. Cost ≈ $0.10–0.20/month.
 4. **Validation** by the engine (`ReviewValidator`) → `validation_json` (errors per field, warnings).
-5. **Notification** *Trainings-Review Februar bereit* → plan-man *Training → Review*: read, edit (form, live
-   re-validation), **Freigeben** (only without errors) or **Verwerfen**. History of past reviews.
+5. **Notification** *Trainings-Review Februar bereit* → plan-man *Training → Review*: one checkbox per proposed
+   change, re-validated on every toggle; **n übernehmen** (only without errors) or **Verwerfen**; the full plan is
+   editable in a collapsed section. History of past reviews.
 6. **Apply** on approval: new `fitness_block` (`origin REVIEW`) starting after the current block's deload (or *ab
    nächster Einheit*), templates/slots from the proposal, volume deltas applied, new exercises start `calibrating`
    (start load via variation `load_factor` or e1RM of the related exercise).
