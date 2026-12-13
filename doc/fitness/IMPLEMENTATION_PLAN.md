@@ -1,7 +1,7 @@
 # Fitness module (plan-man) + training app — implementation plan
 
-Status: **plan only, nothing implemented.** Written 2026-12-12 on branch `fitness-plan`.
-Implementation starts after explicit approval.
+Status: **final plan, nothing implemented** (written 2026-12-12, finalised 2026-12-13 after two prototype rounds).
+Implementation starts on the user's go, with phase 0 (§ 10). Branch `fitness-plan`, not pushed (§ 1.3).
 
 | File | Content |
 |---|---|
@@ -505,10 +505,17 @@ on log with painFlag(location, side, severity, exercise?):
 
 ### 4.9 Assessment
 
-Session kind `ASSESSMENT` (first session ever; re-assessment on request or after > 21 days off).
+Session kind `ASSESSMENT`: the **first two sessions ever**, before block 1; re-assessment on request or after
+> 21 days off. All tests in one session would take about an hour, so the assessment is split like the plan, each
+part ≈ 30 min:
 
-- **Main exercises:** Goblet Squat, RDL, floor press, shoulder press, one-arm row (DB); lat pulldown, band row,
-  face pull (band); push-ups max; plank max hold.
+| Session | Ramp tests (paired like the supersets) | Max test |
+|---|---|---|
+| *Einstufung A* | Goblet Squat ↔ kneeling band lat pulldown; floor press ↔ band face pull | plank hold |
+| *Einstufung B* | Romanian deadlift ↔ band row; shoulder press ↔ band external rotation | push-ups |
+
+Exercises not tested (hip thrust, Bulgarian split squat, Pallof press) start `calibrating` from a related result
+(`load_factor`: hip thrust from the RDL, Bulgarian from the goblet squat) or at the lightest band.
 - **Ramp, decided in plan-man, played by the app:** the session payload carries per exercise a **ladder** of loads
   and a **jump table** (`rir → steps`): e.g. Goblet Squat ladder 8 · 10 · 11.5 · 13.5 · 16 · 18 · 20.5 kg,
   jump table `RIR ≥ 6 → +2 steps`, `RIR 4–5 → +1 step`, `RIR ≤ 3 → done`, max 4 ramp sets, 90 s rest. The app only
@@ -517,8 +524,9 @@ Session kind `ASSESSMENT` (first session ever; re-assessment on request or after
 - **Evaluation (plan-man, on log):** for each exercise the e1RM of the best ramp set → starting load = largest step
   giving `rep_min..rep_min+2` reps at RIR 3; push-ups max < 8 → incline push-up, 8–20 → push-up 6–12…, > 20 →
   feet-elevated; plank hold → starting seconds. Writes `PushUpTestRecorded`.
-- **First plan:** block 1 (`origin ASSESSMENT`), templates A/B from the default slot layout (§ 4.2) with the
-  eligible exercises, weeks 1–2 at RIR 3 and 2 rounds.
+- **First plan:** after *Einstufung B* is logged: block 1 (`origin ASSESSMENT`), templates A/B from the default slot
+  layout (§ 4.2) with the eligible exercises, weeks 1–2 at RIR 3 and 2 rounds. The app prototype plays a shortened
+  single assessment (5 tests) as an example.
 - **Re-test:** every 4 weeks the first session of the week starts with a push-up max set (D2d).
 
 ### 4.10 Test scenarios (golden tests, JSON fixtures: given state + logs → expected plan/events)
@@ -998,6 +1006,14 @@ Effort in person-days (pd) of focused build sessions; rough.
 | **Check** | 30-day usage check after M1: **pass** = ≥ 2 logged sessions/week in 3 of 4 weeks (paused weeks excluded). Fail → remove app stack, keep data, entry in DISMISSED.md. Then remove the Freeletics chip (D2b) | — | dated item in `master-plan.md` |
 
 Total ≈ 22.5 pd. Phases 1a–1e are the MVP; use it for 2 weeks before phase 2.
+
+### 10.1 First use (end of phase 1e)
+
+1. Equipment delivered: enter band colours and values, check the dumbbell steps and *Zu Hause* (*Einstellungen*).
+2. Pair the phone (*Einstellungen → Gerät koppeln*, scan the QR code).
+3. **Einstufung A**, then **Einstufung B** on the next suggested day (§ 4.9), ≈ 30 min each.
+4. plan-man creates block 1 (2 easy weeks: 2 rounds, 3 reps in reserve); regular sessions start on the next suggested
+   day. The push-up test repeats every 4 weeks; a full re-assessment is offered after > 21 days off.
 
 ---
 
