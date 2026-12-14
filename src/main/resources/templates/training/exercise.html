@@ -1,0 +1,123 @@
+<!DOCTYPE HTML>
+<html lang="de" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <title th:text="${exercise.nameDe} + ' · Plan-Man'">Übung · Plan-Man</title>
+    <th:block th:replace="~{fragments/header :: header-css}"/>
+</head>
+<body>
+
+<div th:replace="~{fragments/header :: header}"/>
+
+<div th:replace="~{fragments/sidebar :: sidebar}"/>
+
+<main id="main" class="main" th:with="timed=${exercise.loadModel.name() == 'TIMED'}, band=${exercise.loadModel.name() == 'BAND'}">
+
+    <div class="pagetitle">
+        <h1 th:text="${exercise.nameDe}">Goblet Squat</h1>
+        <nav><ol class="breadcrumb"><li class="breadcrumb-item">Training</li>
+            <li class="breadcrumb-item"><a th:href="@{/training/program}">Programm</a></li>
+            <li class="breadcrumb-item active" th:text="${exercise.nameDe}">Goblet Squat</li></ol></nav>
+    </div>
+
+    <div th:replace="~{fragments/training-tabs :: training-tabs}"></div>
+
+    <div class="alert alert-primary" role="alert" th:text="${successMessage}" th:if="${successMessage}"></div>
+    <div class="alert alert-danger" role="alert" th:text="${errorMessage}" th:if="${errorMessage}"></div>
+
+    <div class="row">
+        <div class="col-lg-6">
+            <div class="card">
+                <div class="card-body pt-3">
+                    <div class="row g-2">
+                        <div class="col-6">
+                            <img th:if="${exercise.imageStart}" th:src="${exercise.imageStart.url()}" class="img-fluid rounded border" alt="Start">
+                            <div th:unless="${exercise.imageStart}" class="fit-noimg rounded border"></div>
+                            <div class="small text-muted mt-1">Start</div>
+                        </div>
+                        <div class="col-6">
+                            <img th:if="${exercise.imageEnd}" th:src="${exercise.imageEnd.url()}" class="img-fluid rounded border" alt="Ende">
+                            <div th:unless="${exercise.imageEnd}" class="fit-noimg rounded border"></div>
+                            <div class="small text-muted mt-1">Ende</div>
+                        </div>
+                    </div>
+                    <div class="small text-muted mt-2" th:if="${exercise.imageStart}">
+                        <span th:switch="${exercise.imageStart.source.name()}">
+                            <span th:case="'FREE_EXERCISE_DB'" th:text="'free-exercise-db · ' + ${exercise.imageStart.license}">free-exercise-db · Unlicense</span>
+                            <span th:case="'OWN_FIGURE'">Eigene Zeichnung</span>
+                            <span th:case="*">Eigenes Foto</span>
+                        </span>
+                        · <a th:href="@{/training/sources}">Quellen</a>
+                    </div>
+                    <div class="health-row mt-2"><span>Belastung</span>
+                        <span th:switch="${exercise.loadModel.name()}">
+                            <span th:case="'DUMBBELL'" th:text="${exercise.dumbbells == 2} ? 'Zwei Kurzhanteln' : 'Eine Kurzhantel'">Eine Kurzhantel</span>
+                            <span th:case="'BAND'">Band</span>
+                            <span th:case="'BODYWEIGHT'">Körpergewicht</span>
+                            <span th:case="*">Halten</span>
+                        </span>
+                    </div>
+                    <div class="health-row" th:if="${exercise.track}"><span>Stufe</span>
+                        <span th:text="${exercise.track.movement} + ' · ' + ${exercise.track.labelDe} + ' · ' + ${exercise.trackRank}">Knie · beidbeinig · 2</span></div>
+                    <div class="health-row" th:if="${rule}"><span>Freischalten</span><span th:text="${rule}">ab 20 Wdh.</span></div>
+                    <div class="health-row" th:unless="${requirements.isEmpty()}"><span>Braucht</span>
+                        <span th:text="${#strings.listJoin(requirements, ', ')}">Kurzhanteln</span></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-6">
+            <div class="card">
+                <div class="card-body pt-3">
+                    <form method="post" th:action="@{/training/program/exercise/{id}(id=${exercise.id})}" class="row g-3">
+                        <div class="col-12">
+                            <label class="form-label small" for="nameDe">Name</label>
+                            <input class="form-control" id="nameDe" name="nameDe" maxlength="128" required th:value="${exercise.nameDe}">
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small" for="rangeMin" th:text="${timed} ? 'Sekunden von' : 'Wdh. von'">Wdh. von</label>
+                            <input class="form-control" id="rangeMin" name="rangeMin" type="number" min="1" required
+                                   th:value="${timed} ? ${exercise.secondsMin} : ${exercise.repMin}">
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small" for="rangeMax">bis</label>
+                            <input class="form-control" id="rangeMax" name="rangeMax" type="number" min="1" required
+                                   th:value="${timed} ? ${exercise.secondsMax} : ${exercise.repMax}">
+                        </div>
+                        <div class="col-12" th:if="${band}">
+                            <label class="form-label small" for="bandHold">Band</label>
+                            <select class="form-select" id="bandHold" name="bandHold">
+                                <option th:each="h : ${bandHolds}" th:value="${h.name()}" th:text="${h.labelDe()}"
+                                        th:selected="${h == exercise.bandHold}">Band um die Füße</option>
+                            </select>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label small" for="setupDe">Aufbau</label>
+                            <input class="form-control" id="setupDe" name="setupDe" maxlength="255" th:value="${exercise.setupDe}">
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label small" for="cue0">Technik-Hinweise</label>
+                            <input th:each="i : ${#numbers.sequence(0, 2)}" class="form-control form-control-sm mb-1"
+                                   th:id="'cue' + ${i}" name="cue" maxlength="120" th:attr="aria-label='Hinweis ' + ${i + 1}"
+                                   th:value="${i lt cues.size()} ? ${cues[i]} : ''">
+                        </div>
+                        <div class="col-12">
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" id="active" name="active" value="true"
+                                       th:checked="${exercise.active}">
+                                <label class="form-check-label" for="active">Aktiv</label>
+                            </div>
+                        </div>
+                        <div class="col-12">
+                            <button type="submit" class="btn btn-primary">Speichern</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+</main>
+
+<th:block th:replace="~{fragments/footer :: footer-js}"/>
+</body>
+</html>

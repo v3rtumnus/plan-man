@@ -116,6 +116,24 @@
           </ul>
         </li>
 
+        <li class="nav-item">
+          <a th:class="${#strings.startsWith(currentPath, '/training')} ? 'nav-link' : 'nav-link collapsed'" data-bs-target="#training-nav" data-bs-toggle="collapse" href="#">
+            <i class="bi bi-lightning-charge"></i><span>Training</span><i class="bi bi-chevron-down ms-auto"></i>
+          </a>
+          <ul id="training-nav" th:class="${#strings.startsWith(currentPath, '/training')} ? 'nav-content collapse show' : 'nav-content collapse'" data-bs-parent="#sidebar-nav">
+            <li>
+              <a th:href="@{/training/program}" th:class="${#strings.startsWith(currentPath, '/training/program')} ? 'active' : ''">
+                <i class="bi bi-circle"></i><span>Programm</span>
+              </a>
+            </li>
+            <li>
+              <a th:href="@{/training/settings}" th:class="${currentPath == '/training/settings'} ? 'active' : ''">
+                <i class="bi bi-circle"></i><span>Einstellungen</span>
+              </a>
+            </li>
+          </ul>
+        </li>
+
       </ul>
     </aside>
   </div>

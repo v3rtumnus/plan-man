@@ -1,0 +1,62 @@
+<!DOCTYPE HTML>
+<html lang="de" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <title>Quellen · Training · Plan-Man</title>
+    <th:block th:replace="~{fragments/header :: header-css}"/>
+</head>
+<body>
+
+<div th:replace="~{fragments/header :: header}"/>
+
+<div th:replace="~{fragments/sidebar :: sidebar}"/>
+
+<main id="main" class="main">
+
+    <div class="pagetitle">
+        <h1>Quellen &amp; Lizenzen</h1>
+        <nav><ol class="breadcrumb"><li class="breadcrumb-item">Training</li>
+            <li class="breadcrumb-item"><a th:href="@{/training/program}">Programm</a></li>
+            <li class="breadcrumb-item active">Quellen</li></ol></nav>
+    </div>
+
+    <div th:replace="~{fragments/training-tabs :: training-tabs}"></div>
+
+    <div class="card">
+        <div class="card-body pt-3">
+            <table class="table table-sm align-middle mb-0">
+                <thead><tr><th>Quelle</th><th>Lizenz</th><th>Wofür</th></tr></thead>
+                <tbody>
+                <tr><td><a href="https://github.com/yuhonas/free-exercise-db" rel="noopener">free-exercise-db</a>
+                    <code>c190977</code></td><td>Unlicense (Public Domain)</td><td>Fotos, wenn Bewegung und Gerät passen</td></tr>
+                <tr><td>Eigene Zeichnung (plan-man)</td><td>eigenes Werk</td><td>alle übrigen Übungen</td></tr>
+                <tr><td>Eigenes Foto</td><td>eigenes Werk</td><td>ersetzt jedes Bild</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-body pt-3">
+            <h5 class="card-title pt-0 pb-2" th:text="'Alle Übungen (' + ${rows.size()} + ')'">Alle Übungen</h5>
+            <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
+                    <thead><tr><th>Start</th><th>Ende</th><th>Übung</th><th>Quelle</th></tr></thead>
+                    <tbody>
+                    <tr th:each="r : ${rows}">
+                        <td><img th:if="${r.startUrl}" th:src="${r.startUrl}" class="fit-thumb" alt="" loading="lazy"></td>
+                        <td><img th:if="${r.endUrl}" th:src="${r.endUrl}" class="fit-thumb" alt="" loading="lazy"></td>
+                        <td th:text="${r.exerciseName}">Goblet Squat</td>
+                        <td><span th:text="${r.source} ?: 'Bild fehlt'">Eigene Zeichnung</span>
+                            <code th:if="${r.sourceRef}" th:text="${r.sourceRef}">Pushups</code></td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+</main>
+
+<th:block th:replace="~{fragments/footer :: footer-js}"/>
+</body>
+</html>

@@ -1,0 +1,12 @@
+<html lang="de" xmlns:th="http://www.thymeleaf.org">
+<body>
+<!-- Tab row of the Training section (D9); Woche, Fortschritt and Review follow in later phases. -->
+<nav th:fragment="training-tabs" class="health-tabs" aria-label="Training"
+     th:with="path=${currentPath != null ? currentPath : ''}">
+    <a th:href="@{/training/program}" class="health-tab" th:classappend="${#strings.startsWith(path, '/training/program')} ? 'active'"
+       th:attr="aria-current=${#strings.startsWith(path, '/training/program')} ? 'page'">Programm</a>
+    <a th:href="@{/training/settings}" class="health-tab" th:classappend="${path == '/training/settings'} ? 'active'"
+       th:attr="aria-current=${path == '/training/settings'} ? 'page'">Einstellungen</a>
+</nav>
+</body>
+</html>

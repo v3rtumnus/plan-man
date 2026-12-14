@@ -1,0 +1,159 @@
+package at.v3rtumnus.planman.fitness.web;
+
+import at.v3rtumnus.planman.conf.CurrentUser;
+import at.v3rtumnus.planman.fitness.catalog.CatalogService;
+import at.v3rtumnus.planman.fitness.catalog.EquipmentService;
+import at.v3rtumnus.planman.fitness.catalog.EquipmentService.BandInput;
+import at.v3rtumnus.planman.fitness.catalog.dto.ExerciseForm;
+import at.v3rtumnus.planman.fitness.catalog.entity.BandHold;
+import at.v3rtumnus.planman.fitness.catalog.entity.Equipment;
+import at.v3rtumnus.planman.fitness.catalog.entity.EquipmentLoadModel;
+import at.v3rtumnus.planman.fitness.catalog.entity.Exercise;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Controller;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.servlet.ModelAndView;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Supplier;
+import java.util.stream.Collectors;
+
+/** plan-man's Training section (D9): Programm, Einstellungen, Quellen. */
+@Controller
+@RequestMapping("/training")
+@RequiredArgsConstructor
+public class TrainingPageController {
+
+    private static final String SETTINGS = "redirect:/training/settings";
+
+    private final CatalogService catalogService;
+    private final EquipmentService equipmentService;
+
+    @GetMapping
+    public String index() {
+        return "redirect:/training/program";
+    }
+
+    @GetMapping("/program")
+    public ModelAndView program() {
+        ModelAndView mav = new ModelAndView("training/program");
+        mav.addObject("movements", catalogService.program(CurrentUser.require()));
+        return mav;
+    }
+
+    @GetMapping("/program/exercise/{id}")
+    public ModelAndView exercise(@PathVariable("id") long id) {
+        Exercise exercise = catalogService.exercise(id);
+        ModelAndView mav = new ModelAndView("training/exercise");
+        mav.addObject("exercise", exercise);
+        mav.addObject("cues", CatalogService.cues(exercise));
+        mav.addObject("requirements", catalogService.requirementLabels(exercise));
+        mav.addObject("rule", catalogService.ruleText(CurrentUser.require(), exercise));
+        mav.addObject("bandHolds", BandHold.values());
+        return mav;
+    }
+
+    @PostMapping("/program/exercise/{id}")
+    public String saveExercise(@PathVariable("id") long id, @RequestParam("nameDe") String nameDe,
+                               @RequestParam(name = "rangeMin", required = false) Integer rangeMin,
+                               @RequestParam(name = "rangeMax", required = false) Integer rangeMax,
+                               @RequestParam(name = "bandHold", required = false) BandHold bandHold,
+                               @RequestParam(name = "setupDe", required = false) String setupDe,
+                               @RequestParam(name = "cue", required = false) List<String> cues,
+                               @RequestParam(name = "active", defaultValue = "false") boolean active,
+                               RedirectAttributes redirect) {
+        String back = "redirect:/training/program/exercise/" + id;
+        return done(redirect, back, "Gespeichert", () -> catalogService.update(id,
+                new ExerciseForm(nameDe, rangeMin, rangeMax, bandHold, setupDe, cues, active)));
+    }
+
+    @GetMapping("/settings")
+    public ModelAndView settings() {
+        String user = CurrentUser.require();
+        List<Equipment> equipment = equipmentService.equipment(user);
+        Equipment bandSet = CatalogService.bandSet(equipment);
+        ModelAndView mav = new ModelAndView("training/settings");
+        mav.addObject("dumbbells", equipment.stream()
+                .filter(e -> e.getLoadModel() == EquipmentLoadModel.DUMBBELL_STEPS).findFirst().orElse(null));
+        mav.addObject("home", equipment.stream().filter(e -> e.getLoadModel() == EquipmentLoadModel.NONE).toList());
+        mav.addObject("bandSet", bandSet);
+        mav.addObject("grips", bandSet == null ? List.of() : EquipmentService.gripLabels(bandSet));
+        mav.addObject("ladder", equipmentService.ladder(user));
+        mav.addObject("unlocks", catalogService.exercisesNeeding());
+        mav.addObject("bandColours", bandSet == null ? Map.of() : bandSet.getBands().stream()
+                .collect(Collectors.toMap(b -> b.getId(), b -> b.getColourHex())));
+        return mav;
+    }
+
+    @PostMapping("/settings/steps")
+    public String addStep(@RequestParam("kg") BigDecimal kg, RedirectAttributes redirect) {
+        return done(redirect, SETTINGS, "Stufe hinzugefügt", () -> equipmentService.addStep(CurrentUser.require(), kg));
+    }
+
+    @PostMapping("/settings/steps/{id}/toggle")
+    public String toggleStep(@PathVariable("id") long id, RedirectAttributes redirect) {
+        return done(redirect, SETTINGS, null, () -> equipmentService.toggleStep(CurrentUser.require(), id));
+    }
+
+    @PostMapping("/settings/home")
+    public String home(@RequestParam(name = "active", required = false) List<Long> active,
+                       RedirectAttributes redirect) {
+        return done(redirect, SETTINGS, "Gespeichert", () -> equipmentService.setHome(CurrentUser.require(), active));
+    }
+
+    @PostMapping("/settings/bands")
+    public String bands(@RequestParam("bandId") List<Long> ids, @RequestParam("colour") List<String> colours,
+                        @RequestParam("label") List<String> labels, @RequestParam("kg") List<BigDecimal> kgs,
+                        @RequestParam(name = "grip", required = false) List<String> grips,
+                        RedirectAttributes redirect) {
+        return done(redirect, SETTINGS, "Bänder gespeichert", () -> {
+            if (colours.size() != ids.size() || labels.size() != ids.size() || kgs.size() != ids.size()) {
+                throw new IllegalArgumentException("Bänder unvollständig");
+            }
+            List<BandInput> inputs = new ArrayList<>();
+            for (int i = 0; i < ids.size(); i++) {
+                inputs.add(new BandInput(ids.get(i), colours.get(i), labels.get(i), kgs.get(i)));
+            }
+            equipmentService.saveBands(CurrentUser.require(), inputs, grips);
+        });
+    }
+
+    @PostMapping("/settings/levels/{id}/toggle")
+    public String toggleLevel(@PathVariable("id") long id, RedirectAttributes redirect) {
+        return done(redirect, SETTINGS, null, () -> equipmentService.toggleLevel(CurrentUser.require(), id));
+    }
+
+    @GetMapping("/sources")
+    public ModelAndView sources() {
+        ModelAndView mav = new ModelAndView("training/sources");
+        mav.addObject("rows", catalogService.sources());
+        return mav;
+    }
+
+    private static String done(RedirectAttributes redirect, String target, String success, Runnable action) {
+        return done(redirect, target, success, () -> {
+            action.run();
+            return null;
+        });
+    }
+
+    private static String done(RedirectAttributes redirect, String target, String success, Supplier<?> action) {
+        try {
+            action.get();
+            if (success != null) {
+                redirect.addFlashAttribute("successMessage", success);
+            }
+        } catch (IllegalArgumentException e) {
+            redirect.addFlashAttribute("errorMessage", e.getMessage());
+        }
+        return target;
+    }
+}

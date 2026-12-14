@@ -1,0 +1,10 @@
+code,label_de,sort
+DUMBBELL,Kurzhanteln,1
+BAND,Bänder,2
+FLOOR,Matte,3
+CHAIR,Stuhl,4
+SOFA_EDGE,Sofakante,5
+STAIR_STEP,Treppenstufe,6
+DOOR_ANCHOR,Türanker,7
+PULLUP_BAR,Klimmzugstange,8
+SUSPENSION_TRAINER,Schlingentrainer,9

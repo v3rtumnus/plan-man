@@ -1,6 +1,7 @@
 # Fitness module (plan-man) + training app — implementation plan
 
-Status: final (2026-12-13); phase 0 done and deployed (2026-12-13). Branch `fitness-plan` in plan-man.
+Status: final (2026-12-13); phase 0 done and deployed (2026-12-13); phase 1a built on branch `fitness-plan`
+(2026-12-14), not yet deployed (see *Phase 1a: as built*).
 
 | File | Content |
 |---|---|
@@ -27,6 +28,24 @@ Effort in person-days (pd), rough. One phase per session, each ends with a revie
 | **Check** | 30-day usage check after M1: **pass** = ≥ 2 logged sessions/week in 3 of 4 weeks (paused weeks excluded). Fail → remove app stack, keep data, entry in DISMISSED.md. Then remove the Freeletics chip (D2b) | — | dated item in `master-plan.md` |
 
 Total ≈ 22.5 pd. Phases 1a–1e are the MVP; use it for 2 weeks before phase 2.
+
+### Phase 1a: as built (2026-12-14)
+
+Differences from this plan, decided while building:
+
+- **Equipment rows** are created in Java on first use (`EquipmentService`), not by a changeset for `michael`:
+  BRAINGAIN 24 kg (15 steps), TheraBand 3 m Grün 2.3 / Blau 3.2 / Schwarz 4.4 kg, mat, chair, sofa edge, stair
+  step active; door anchor, pull-up bar, suspension trainer inactive (D15). Works for any user without a migration.
+- **Extra columns**: `fitness_equipment.sort`, `.grip_labels_de` (*normal / kurz / sehr kurz*, editable);
+  `fitness_band_level.sort` instead of `rank` (`RANK` is a window function name; `sort` as elsewhere); `fitness_band_level_member.strands`
+  (1 = single, 2 = doubled); surrogate `id` on `fitness_dumbbell_step` and `fitness_variation`.
+- **Long text** (`cues_de`, `figure_json`, `unlock_rule_json`) is `CLOB` in the changelog (LONGTEXT on MariaDB).
+- **Bulgarian split squat unlock** follows T27 (11.5 kg, one dumbbell, 12 reps, RIR ≥ 1), not the prototype.
+- **Band colour edits** re-render only the band figures (`BandsChanged` → `MediaSeeder`, after commit).
+- **Not built yet**: A/B cards and track progress bars on *Programm* (need blocks and exercise state, 1b/1e);
+  *+ Übung* and own photo upload (later, when wanted).
+- `free-exercise-db` *Split_Squats* is a jumping split squat in the photos; kept, replace with an own photo if it
+  bothers.
 
 ### First use (end of phase 1e)
 
@@ -307,7 +326,7 @@ Global catalog rows have `USER_PROFILE_ID` null (shared); per-person data always
 | `fitness_pairing_code` | `id`, `user_profile_id`, `code_sha256`, `expires_at` (10 min), `used_at` |
 
 Seed data (exercise catalog, capabilities, variation graph, muscle factors) comes as Liquibase `loadData` CSVs
-in `db/changelog/fitness/`; equipment rows for the user are created by a changeset for `michael` (editable later).
+in `db/changelog/fitness/`; equipment rows for a user are created on first use (`EquipmentService`, editable later).
 Every new entity gets a column-pin test (`FitnessSchemaTest`, H2 `INFORMATION_SCHEMA` vs changelog columns).
 
 ---

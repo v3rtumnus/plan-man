@@ -1,0 +1,61 @@
+<!DOCTYPE HTML>
+<html lang="de" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <title>Programm · Plan-Man</title>
+    <th:block th:replace="~{fragments/header :: header-css}"/>
+</head>
+<body>
+
+<div th:replace="~{fragments/header :: header}"/>
+
+<div th:replace="~{fragments/sidebar :: sidebar}"/>
+
+<main id="main" class="main">
+
+    <div class="pagetitle">
+        <h1>Programm</h1>
+        <nav><ol class="breadcrumb"><li class="breadcrumb-item">Training</li>
+            <li class="breadcrumb-item active">Programm</li></ol></nav>
+    </div>
+
+    <div th:replace="~{fragments/training-tabs :: training-tabs}"></div>
+
+    <div class="alert alert-primary" role="alert" th:text="${successMessage}" th:if="${successMessage}"></div>
+    <div class="alert alert-danger" role="alert" th:text="${errorMessage}" th:if="${errorMessage}"></div>
+
+    <div class="card">
+        <div class="card-body pt-3">
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <h5 class="card-title pt-0 pb-0 mb-0">Übungen &amp; Stufen</h5>
+                <input class="form-control form-control-sm fit-search" id="fit-search" placeholder="Suchen"
+                       aria-label="Übung suchen">
+            </div>
+            <section th:each="m : ${movements}" class="fit-movement">
+                <h6 class="fit-movement-title" th:text="${m.label}">Knie</h6>
+                <th:block th:each="t : ${m.tracks}">
+                    <div class="fit-trk" th:text="${t.label}">beidbeinig</div>
+                    <div class="fit-ladder">
+                        <th:block th:each="r : ${t.rungs}">
+                            <a th:replace="~{fragments/training-rung :: rung(${r})}"></a>
+                        </th:block>
+                    </div>
+                </th:block>
+                <th:block th:unless="${m.alternatives.isEmpty()}">
+                    <div class="fit-trk" th:text="${m.tracks.isEmpty()} ? 'Übungen' : 'Alternativen'">Alternativen</div>
+                    <div class="fit-ladder">
+                        <th:block th:each="r : ${m.alternatives}">
+                            <a th:replace="~{fragments/training-rung :: rung(${r})}"></a>
+                        </th:block>
+                    </div>
+                </th:block>
+            </section>
+            <div class="small mt-3"><a th:href="@{/training/sources}">Quellen &amp; Lizenzen</a></div>
+        </div>
+    </div>
+
+</main>
+
+<th:block th:replace="~{fragments/footer :: footer-js}"/>
+<script type="text/javascript" th:src="@{/resources/js/training.js}" src="/resources/js/training.js"></script>
+</body>
+</html>

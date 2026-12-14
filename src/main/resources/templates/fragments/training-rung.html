@@ -1,0 +1,16 @@
+<html lang="de" xmlns:th="http://www.thymeleaf.org">
+<body>
+<!-- One exercise card on Programm (status classes: later, alt, locked, inactive). -->
+<a th:fragment="rung(r)" class="fit-rung" th:classappend="${r.status}"
+   th:href="@{/training/program/exercise/{id}(id=${r.id})}" th:attr="data-name=${#strings.toLowerCase(r.name)}">
+    <img th:if="${r.imageUrl}" th:src="${r.imageUrl}" alt="" loading="lazy">
+    <div th:unless="${r.imageUrl}" class="fit-noimg"></div>
+    <div class="nm" th:text="${r.name}">Goblet Squat</div>
+    <div class="st">
+        <i th:if="${r.status == 'locked'}" class="bi bi-lock" aria-label="gesperrt"></i>
+        <span th:text="${r.note}">ab 20 Wdh.</span>
+        <span th:if="${r.missingImages}" class="badge bg-warning text-dark">Bild fehlt</span>
+    </div>
+</a>
+</body>
+</html>

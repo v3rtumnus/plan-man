@@ -1575,3 +1575,26 @@ a.health-meal-row:hover {
     z-index: 5;
   }
 }
+
+/* Training section (fitness module) */
+.fit-search { width: 150px; }
+.fit-movement-title { color: #012970; font-weight: 700; margin: 1rem 0 0; }
+.fit-trk { font-size: 12px; color: #6c7a99; margin: 10px 0 4px; }
+.fit-ladder { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 6px; scroll-snap-type: x mandatory; }
+.fit-rung { flex: 0 0 150px; scroll-snap-align: start; border: 1px solid #e6eaf5; border-radius: 10px; padding: 6px;
+  background: #fff; color: inherit; text-decoration: none; }
+.fit-rung:hover { border-color: #4154f1; }
+.fit-rung img, .fit-noimg { width: 100%; aspect-ratio: 3 / 2; object-fit: cover; border-radius: 6px; background: #eef1f6;
+  display: block; }
+.fit-rung .nm { font-weight: 600; font-size: 13px; color: #012970; margin-top: 4px; line-height: 1.25; }
+.fit-rung .st { font-size: 12px; color: #6c7a99; }
+.fit-rung.locked, .fit-rung.inactive { opacity: .5; }
+.fit-thumb { width: 72px; height: 48px; object-fit: cover; border-radius: 6px; border: 1px solid #e6eaf5;
+  background: #eef1f6; display: block; }
+.fit-step { display: inline-flex; align-items: center; border: 1px solid #cdd5ea; border-radius: 999px; padding: 4px 10px;
+  margin: 3px; font-weight: 600; font-size: 14px; background: #fff; color: #012970; }
+.fit-step.off { opacity: .45; text-decoration: line-through; }
+.fit-add-step { max-width: 240px; }
+.fit-swatch { display: inline-block; width: 16px; height: 16px; border-radius: 50%; border: 2px solid rgba(0, 0, 0, .15);
+  vertical-align: -3px; }
+.fit-kg-col { width: 110px; }

@@ -1,0 +1,321 @@
+package at.v3rtumnus.planman.fitness.web;
+
+import at.v3rtumnus.planman.fitness.catalog.CatalogService;
+import at.v3rtumnus.planman.fitness.catalog.EquipmentService;
+import at.v3rtumnus.planman.fitness.catalog.dto.CatalogViews.Movement;
+import at.v3rtumnus.planman.fitness.catalog.dto.CatalogViews.Rung;
+import at.v3rtumnus.planman.fitness.catalog.dto.CatalogViews.SourceRow;
+import at.v3rtumnus.planman.fitness.catalog.dto.CatalogViews.TrackView;
+import at.v3rtumnus.planman.fitness.catalog.dto.ExerciseForm;
+import at.v3rtumnus.planman.fitness.catalog.entity.Band;
+import at.v3rtumnus.planman.fitness.catalog.entity.BandHold;
+import at.v3rtumnus.planman.fitness.catalog.entity.BandLevel;
+import at.v3rtumnus.planman.fitness.catalog.entity.BandLevelMember;
+import at.v3rtumnus.planman.fitness.catalog.entity.DumbbellStep;
+import at.v3rtumnus.planman.fitness.catalog.entity.Equipment;
+import at.v3rtumnus.planman.fitness.catalog.entity.EquipmentLoadModel;
+import at.v3rtumnus.planman.fitness.catalog.entity.Exercise;
+import at.v3rtumnus.planman.fitness.catalog.entity.ExerciseLoadModel;
+import at.v3rtumnus.planman.fitness.catalog.entity.Media;
+import at.v3rtumnus.planman.fitness.catalog.entity.MediaSource;
+import at.v3rtumnus.planman.fitness.catalog.entity.Track;
+import at.v3rtumnus.planman.service.PlanManUserDetailsService;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.cache.CacheManager;
+import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+
+import javax.sql.DataSource;
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Map;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+@WebMvcTest(TrainingPageController.class)
+@WithMockUser("michael")
+class TrainingPageControllerTest {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @MockitoBean
+    private CatalogService catalogService;
+    @MockitoBean
+    private EquipmentService equipmentService;
+    @MockitoBean
+    private PlanManUserDetailsService userDetailsService;
+    @MockitoBean
+    private DataSource dataSource;
+    @MockitoBean
+    private CacheManager cacheManager;
+
+    @Test
+    void indexRedirectsToProgram() throws Exception {
+        mockMvc.perform(get("/training")).andExpect(redirectedUrl("/training/program"));
+    }
+
+    @Test
+    void program() throws Exception {
+        Rung squat = new Rung(2, "Goblet Squat", "/media/fitness/a.svg", "later", "ab 20 Wdh.", false);
+        Rung chin = new Rung(27, "Klimmzug Untergriff", null, "locked", "Klimmzugstange", true);
+        Rung step = new Rung(7, "Step-up (Treppe)", "/media/fitness/b.jpg", "alt", "Alternative", false);
+        when(catalogService.program("michael")).thenReturn(List.of(
+                new Movement("Knie", List.of(new TrackView("KNEE_BILATERAL", "beidbeinig", List.of(squat))), List.of(step)),
+                new Movement("Ziehen", List.of(new TrackView("PULLDOWN", "Latzug", List.of(chin))), List.of()),
+                new Movement("Aufwärmen", List.of(), List.of(new Rung(38, "Armkreisen", "/media/fitness/c.jpg", "alt", null, false)))));
+
+        mockMvc.perform(get("/training/program"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Goblet Squat")))
+                .andExpect(content().string(containsString("ab 20 Wdh.")))
+                .andExpect(content().string(containsString("href=\"/training/program/exercise/2\"")))
+                .andExpect(content().string(containsString("fit-rung locked")))
+                .andExpect(content().string(containsString("Bild fehlt")))
+                .andExpect(content().string(containsString("Alternativen")))
+                .andExpect(content().string(containsString("Übungen")))
+                .andExpect(content().string(containsString("aria-current=\"page\">Programm")))
+                .andExpect(content().string(containsString("training-nav")));
+    }
+
+    @Test
+    void exercisePageForABandExercise() throws Exception {
+        Exercise ex = exercise(ExerciseLoadModel.BAND);
+        ex.setBandHold(BandHold.AROUND_FEET);
+        when(catalogService.exercise(29)).thenReturn(ex);
+        when(catalogService.requirementLabels(ex)).thenReturn(List.of("Bänder", "Matte"));
+        when(catalogService.ruleText("michael", ex)).thenReturn("ab Blau");
+
+        mockMvc.perform(get("/training/program/exercise/29"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("value=\"Face Pull sitzend (Band)\"")))
+                .andExpect(content().string(containsString("Eigene Zeichnung")))
+                .andExpect(content().string(containsString("Band um die Füße")))
+                .andExpect(content().string(containsString("ab Blau")))
+                .andExpect(content().string(containsString("Bänder, Matte")))
+                .andExpect(content().string(containsString("Schulter · hinten · 1")))
+                .andExpect(content().string(containsString("value=\"Ellbogen hoch\"")))
+                .andExpect(content().string(containsString("Wdh. von")));
+    }
+
+    @Test
+    void exercisePageForAHoldWithoutImages() throws Exception {
+        Exercise ex = exercise(ExerciseLoadModel.TIMED);
+        ex.setImageStart(null);
+        ex.setImageEnd(null);
+        ex.setTrack(null);
+        ex.setSecondsMin(30);
+        when(catalogService.exercise(33)).thenReturn(ex);
+        when(catalogService.requirementLabels(ex)).thenReturn(List.of());
+
+        mockMvc.perform(get("/training/program/exercise/33"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Sekunden von")))
+                .andExpect(content().string(containsString("value=\"30\"")))
+                .andExpect(content().string(not(containsString("Band um die Füße"))));
+    }
+
+    @Test
+    void exercisePageShowsPhotoSource() throws Exception {
+        Exercise ex = exercise(ExerciseLoadModel.DUMBBELL);
+        ex.setDumbbells(2);
+        ex.getImageStart().setSource(MediaSource.FREE_EXERCISE_DB);
+        ex.getImageStart().setLicense("Unlicense");
+        when(catalogService.exercise(13)).thenReturn(ex);
+        when(catalogService.requirementLabels(ex)).thenReturn(List.of());
+
+        mockMvc.perform(get("/training/program/exercise/13"))
+                .andExpect(content().string(containsString("free-exercise-db · Unlicense")))
+                .andExpect(content().string(containsString("Zwei Kurzhanteln")));
+    }
+
+    @Test
+    void saveExercise() throws Exception {
+        mockMvc.perform(post("/training/program/exercise/29").param("nameDe", "Face Pull").param("rangeMin", "15")
+                        .param("rangeMax", "20").param("bandHold", "HANDS").param("setupDe", "Matte")
+                        .param("cue", "a", "b", "").param("active", "true"))
+                .andExpect(redirectedUrl("/training/program/exercise/29"))
+                .andExpect(flash().attribute("successMessage", "Gespeichert"));
+
+        ArgumentCaptor<ExerciseForm> form = ArgumentCaptor.forClass(ExerciseForm.class);
+        verify(catalogService).update(eq(29L), form.capture());
+        assertThat(form.getValue()).isEqualTo(new ExerciseForm("Face Pull", 15, 20, BandHold.HANDS, "Matte",
+                List.of("a", "b", ""), true));
+    }
+
+    @Test
+    void saveExerciseError() throws Exception {
+        when(catalogService.update(anyLong(), any())).thenThrow(new IllegalArgumentException("Name fehlt"));
+
+        mockMvc.perform(post("/training/program/exercise/29").param("nameDe", ""))
+                .andExpect(redirectedUrl("/training/program/exercise/29"))
+                .andExpect(flash().attribute("errorMessage", "Name fehlt"));
+    }
+
+    @Test
+    void settings() throws Exception {
+        when(equipmentService.equipment("michael")).thenReturn(equipment());
+        BandLevel level = new BandLevel();
+        level.setId(5L);
+        level.setSort(1);
+        level.setLabelDe("2× Grün");
+        level.setTotalKg(new BigDecimal("4.60"));
+        level.getMembers().add(new BandLevelMember(11L, 2));
+        when(equipmentService.ladder("michael")).thenReturn(List.of(level));
+        when(catalogService.exercisesNeeding()).thenReturn(Map.of("PULLUP_BAR", 2L, "CHAIR", 1L));
+
+        mockMvc.perform(get("/training/settings"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Kurzhanteln · BRAINGAIN 24 kg")))
+                .andExpect(content().string(containsString(">11,5</button>")))
+                .andExpect(content().string(containsString("fit-step off")))
+                .andExpect(content().string(containsString("+ 2 Übungen")))
+                .andExpect(content().string(containsString("+ 1 Übung<")))
+                .andExpect(content().string(containsString("value=\"#2f9a4f\"")))
+                .andExpect(content().string(containsString("Griff sehr kurz")))
+                .andExpect(content().string(containsString("Stufen (1)")))
+                .andExpect(content().string(containsString("background:#2f9a4f")))
+                .andExpect(content().string(containsString("4,6")));
+    }
+
+    @Test
+    void settingsWithoutEquipment() throws Exception {
+        when(equipmentService.equipment("michael")).thenReturn(List.of());
+        when(equipmentService.ladder("michael")).thenReturn(List.of());
+        when(catalogService.exercisesNeeding()).thenReturn(Map.of());
+
+        mockMvc.perform(get("/training/settings")).andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("Kurzhanteln ·"))));
+    }
+
+    @Test
+    void settingsActions() throws Exception {
+        mockMvc.perform(post("/training/settings/steps").param("kg", "12.5"))
+                .andExpect(redirectedUrl("/training/settings")).andExpect(flash().attribute("successMessage", "Stufe hinzugefügt"));
+        verify(equipmentService).addStep("michael", new BigDecimal("12.5"));
+
+        mockMvc.perform(post("/training/settings/steps/3/toggle")).andExpect(redirectedUrl("/training/settings"))
+                .andExpect(flash().attributeCount(0));
+        verify(equipmentService).toggleStep("michael", 3);
+
+        mockMvc.perform(post("/training/settings/home").param("active", "1", "2"))
+                .andExpect(redirectedUrl("/training/settings"));
+        verify(equipmentService).setHome("michael", List.of(1L, 2L));
+
+        mockMvc.perform(post("/training/settings/levels/5/toggle")).andExpect(redirectedUrl("/training/settings"));
+        verify(equipmentService).toggleLevel("michael", 5);
+
+        mockMvc.perform(post("/training/settings/bands").param("bandId", "11", "12").param("colour", "#00aa00", "#3567d6")
+                        .param("label", "Grün", "Blau").param("kg", "2.3", "3.2").param("grip", "a", "b", "c"))
+                .andExpect(redirectedUrl("/training/settings"))
+                .andExpect(flash().attribute("successMessage", "Bänder gespeichert"));
+        verify(equipmentService).saveBands("michael", List.of(
+                new EquipmentService.BandInput(11, "#00aa00", "Grün", new BigDecimal("2.3")),
+                new EquipmentService.BandInput(12, "#3567d6", "Blau", new BigDecimal("3.2"))), List.of("a", "b", "c"));
+    }
+
+    @Test
+    void settingsErrors() throws Exception {
+        doThrow(new IllegalArgumentException("Diese Stufe gibt es schon"))
+                .when(equipmentService).addStep(any(), any());
+
+        mockMvc.perform(post("/training/settings/steps").param("kg", "24"))
+                .andExpect(flash().attribute("errorMessage", "Diese Stufe gibt es schon"));
+        mockMvc.perform(post("/training/settings/bands").param("bandId", "11", "12").param("colour", "#00aa00")
+                        .param("label", "Grün").param("kg", "2.3"))
+                .andExpect(flash().attribute("errorMessage", "Bänder unvollständig"));
+        verify(equipmentService, org.mockito.Mockito.never()).saveBands(any(), anyList(), any());
+    }
+
+    @Test
+    void sources() throws Exception {
+        when(catalogService.sources()).thenReturn(List.of(
+                new SourceRow("Liegestütze", "/media/fitness/a.jpg", "/media/fitness/b.jpg", "free-exercise-db", "Pushups", "Unlicense"),
+                new SourceRow("Eigene Übung", null, null, null, null, null)));
+
+        mockMvc.perform(get("/training/sources"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Alle Übungen (2)")))
+                .andExpect(content().string(containsString("<code>Pushups</code>")))
+                .andExpect(content().string(containsString("Bild fehlt")));
+    }
+
+    private static Exercise exercise(ExerciseLoadModel model) {
+        Exercise ex = new Exercise();
+        ex.setId(29L);
+        ex.setNameDe("Face Pull sitzend (Band)");
+        ex.setLoadModel(model);
+        ex.setRepMin(15);
+        ex.setRepMax(20);
+        ex.setTrackRank(1);
+        ex.setCuesDe("[\"Band um beide Fußsohlen\",\"Ellbogen hoch\"]");
+        Track track = new Track();
+        track.setMovement("Schulter");
+        track.setLabelDe("hinten");
+        ex.setTrack(track);
+        Media start = new Media();
+        start.setFileName("a.svg");
+        start.setSource(MediaSource.OWN_FIGURE);
+        ex.setImageStart(start);
+        Media end = new Media();
+        end.setFileName("b.svg");
+        end.setSource(MediaSource.OWN_FIGURE);
+        ex.setImageEnd(end);
+        return ex;
+    }
+
+    private static List<Equipment> equipment() {
+        Equipment dumbbells = new Equipment();
+        dumbbells.setName("BRAINGAIN 24 kg");
+        dumbbells.setLoadModel(EquipmentLoadModel.DUMBBELL_STEPS);
+        for (String kg : List.of("11.5", "13.5")) {
+            DumbbellStep s = new DumbbellStep();
+            s.setId((long) kg.length());
+            s.setKg(new BigDecimal(kg));
+            s.setActive(!kg.equals("13.5"));
+            dumbbells.getSteps().add(s);
+        }
+        Equipment bands = new Equipment();
+        bands.setName("TheraBand 3 m");
+        bands.setLoadModel(EquipmentLoadModel.BAND_LEVELS);
+        Band green = new Band();
+        green.setId(11L);
+        green.setColourHex("#2f9a4f");
+        green.setLabelDe("Grün");
+        green.setNominalKg(new BigDecimal("2.3"));
+        bands.getBands().add(green);
+        Equipment bar = new Equipment();
+        bar.setId(8L);
+        bar.setName("Klimmzugstange");
+        bar.setLoadModel(EquipmentLoadModel.NONE);
+        bar.getCapabilities().add("PULLUP_BAR");
+        Equipment chair = new Equipment();
+        chair.setId(4L);
+        chair.setName("Stuhl");
+        chair.setLoadModel(EquipmentLoadModel.NONE);
+        chair.getCapabilities().add("CHAIR");
+        Equipment mat = new Equipment();
+        mat.setId(3L);
+        mat.setName("Matte");
+        mat.setLoadModel(EquipmentLoadModel.NONE);
+        mat.setActive(false);
+        mat.getCapabilities().add("FLOOR");
+        return List.of(dumbbells, bands, mat, chair, bar);
+    }
+}

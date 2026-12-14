@@ -1,0 +1,15 @@
+code,movement,label_de,sort
+KNEE_BILATERAL,Knie,beidbeinig,1
+KNEE_UNILATERAL,Knie,einbeinig,2
+HIP_BRIDGE,Hüfte,Brücke,3
+HIP_HINGE,Hüfte,Kreuzheben,4
+PUSH_DB,Drücken,Kurzhantel,5
+PUSH_UP,Drücken,Liegestütz,6
+OHP_DB,Drücken über Kopf,Kurzhantel,7
+OHP_BW,Drücken über Kopf,Körpergewicht,8
+ROW,Ziehen,Rudern,9
+PULLDOWN,Ziehen,Latzug,10
+SHOULDER_REAR,Schulter,hinten,11
+SHOULDER_ROTATION,Schulter,Rotation,12
+CORE_PLANK,Rumpf,Stütz,13
+CORE_ANTI_ROTATION,Rumpf,Stabilität,14

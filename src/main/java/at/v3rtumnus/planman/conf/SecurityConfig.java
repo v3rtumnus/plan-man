@@ -81,6 +81,8 @@ public class SecurityConfig {
                         .requestMatchers("/login", "/resources/**", "/favicon.ico", "/manifest.webmanifest", "/sw.js", "/actuator/**").permitAll()
                         // bearer token checked by DigestApiController (n8n calls inside dockernet)
                         .requestMatchers("/api/digest").permitAll()
+                        // fitness images: content-addressed, no personal data; the training app loads them
+                        .requestMatchers("/media/fitness/**").permitAll()
                         .requestMatchers("/credit/**").hasAnyRole("USER")
                         .requestMatchers("/admin/**").hasAnyRole("ADMIN")
                         .anyRequest().authenticated())

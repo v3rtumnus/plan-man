@@ -1,0 +1,364 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-3.8.xsd">
+
+    <!-- Fitness module, phase 1a: catalog and equipment (doc/fitness/IMPLEMENTATION_PLAN.md § 3.2).
+         Shared catalog rows have user_profile_id null; equipment belongs to a person. The catalog seed
+         is in fitness/*.csv; images are files on the media volume, created by MediaSeeder at startup. -->
+
+    <changeSet id="1_43_create_fitness_capability" author="plan-man">
+        <createTable tableName="fitness_capability">
+            <column name="code" type="VARCHAR(32)">
+                <constraints primaryKey="true"/>
+            </column>
+            <column name="label_de" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="sort" type="INT">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+    </changeSet>
+
+    <changeSet id="1_43_create_fitness_track" author="plan-man">
+        <createTable tableName="fitness_track">
+            <column name="code" type="VARCHAR(32)">
+                <constraints primaryKey="true"/>
+            </column>
+            <column name="movement" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="label_de" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="sort" type="INT">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+    </changeSet>
+
+    <!-- Image metadata; the file is <sha256>.<ext> on the media volume (no BLOBs in the DB). -->
+    <changeSet id="1_43_create_fitness_media" author="plan-man">
+        <createTable tableName="fitness_media">
+            <column name="id" type="VARCHAR(36)">
+                <constraints primaryKey="true"/>
+            </column>
+            <column name="sha256" type="VARCHAR(64)">
+                <constraints nullable="false" unique="true" uniqueConstraintName="fitness_media_sha_uq"/>
+            </column>
+            <column name="content_type" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="width" type="INT"/>
+            <column name="height" type="INT"/>
+            <column name="file_name" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="source" type="VARCHAR(32)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="source_ref" type="VARCHAR(255)"/>
+            <column name="license" type="VARCHAR(64)"/>
+            <column name="author" type="VARCHAR(255)"/>
+            <column name="source_url" type="VARCHAR(512)"/>
+            <column name="created_at" type="DATETIME">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+    </changeSet>
+
+    <changeSet id="1_43_create_fitness_exercise" author="plan-man">
+        <createTable tableName="fitness_exercise">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true"/>
+            </column>
+            <column name="slug" type="VARCHAR(64)">
+                <constraints nullable="false" unique="true" uniqueConstraintName="fitness_exercise_slug_uq"/>
+            </column>
+            <column name="name_de" type="VARCHAR(128)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="pattern" type="VARCHAR(16)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="load_model" type="VARCHAR(16)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="dumbbells" type="INT" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+            <column name="laterality" type="VARCHAR(16)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="band_hold" type="VARCHAR(16)"/>
+            <column name="difficulty" type="INT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="rep_min" type="INT"/>
+            <column name="rep_max" type="INT"/>
+            <column name="seconds_min" type="INT"/>
+            <column name="seconds_max" type="INT"/>
+            <column name="tempo" type="VARCHAR(16)"/>
+            <column name="cues_de" type="CLOB"/>
+            <column name="setup_de" type="VARCHAR(255)"/>
+            <column name="image_start_id" type="VARCHAR(36)">
+                <constraints foreignKeyName="fitness_exercise_img_start_fk"
+                             referencedTableName="fitness_media" referencedColumnNames="id"/>
+            </column>
+            <column name="image_end_id" type="VARCHAR(36)">
+                <constraints foreignKeyName="fitness_exercise_img_end_fk"
+                             referencedTableName="fitness_media" referencedColumnNames="id"/>
+            </column>
+            <column name="figure_json" type="CLOB"/>
+            <column name="track_code" type="VARCHAR(32)">
+                <constraints foreignKeyName="fitness_exercise_track_fk"
+                             referencedTableName="fitness_track" referencedColumnNames="code"/>
+            </column>
+            <column name="track_rank" type="INT"/>
+            <column name="unlock_rule_json" type="CLOB"/>
+            <column name="active" type="BOOLEAN" defaultValueBoolean="true">
+                <constraints nullable="false"/>
+            </column>
+            <column name="user_profile_id" type="VARCHAR(255)">
+                <constraints foreignKeyName="fitness_exercise_user_fk"
+                             referencedTableName="user_profile" referencedColumnNames="username"/>
+            </column>
+        </createTable>
+    </changeSet>
+
+    <changeSet id="1_43_create_fitness_exercise_requirement" author="plan-man">
+        <createTable tableName="fitness_exercise_requirement">
+            <column name="exercise_id" type="BIGINT">
+                <constraints primaryKey="true" foreignKeyName="fitness_ex_req_exercise_fk"
+                             referencedTableName="fitness_exercise" referencedColumnNames="id" deleteCascade="true"/>
+            </column>
+            <column name="capability_code" type="VARCHAR(32)">
+                <constraints primaryKey="true" foreignKeyName="fitness_ex_req_capability_fk"
+                             referencedTableName="fitness_capability" referencedColumnNames="code"/>
+            </column>
+        </createTable>
+    </changeSet>
+
+    <!-- Weekly volume = Σ hard sets × factor (1.0 primary, 0.5 secondary). -->
+    <changeSet id="1_43_create_fitness_exercise_muscle" author="plan-man">
+        <createTable tableName="fitness_exercise_muscle">
+            <column name="exercise_id" type="BIGINT">
+                <constraints primaryKey="true" foreignKeyName="fitness_ex_muscle_exercise_fk"
+                             referencedTableName="fitness_exercise" referencedColumnNames="id" deleteCascade="true"/>
+            </column>
+            <column name="muscle_group" type="VARCHAR(32)">
+                <constraints primaryKey="true"/>
+            </column>
+            <column name="factor" type="DECIMAL(3,1)">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+    </changeSet>
+
+    <!-- Variation graph: HARDER / EASIER / ALTERNATIVE; load_factor sets the start load of the target. -->
+    <changeSet id="1_43_create_fitness_variation" author="plan-man">
+        <createTable tableName="fitness_variation">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true"/>
+            </column>
+            <column name="from_exercise_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fitness_variation_from_fk"
+                             referencedTableName="fitness_exercise" referencedColumnNames="id" deleteCascade="true"/>
+            </column>
+            <column name="to_exercise_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fitness_variation_to_fk"
+                             referencedTableName="fitness_exercise" referencedColumnNames="id" deleteCascade="true"/>
+            </column>
+            <column name="kind" type="VARCHAR(16)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="load_factor" type="DECIMAL(4,2)"/>
+            <column name="relieves" type="VARCHAR(255)"/>
+        </createTable>
+    </changeSet>
+
+    <!-- Equipment of a person; created with defaults on first use (EquipmentService). -->
+    <changeSet id="1_43_create_fitness_equipment" author="plan-man">
+        <createTable tableName="fitness_equipment">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true"/>
+            </column>
+            <column name="user_profile_id" type="VARCHAR(255)">
+                <constraints nullable="false" foreignKeyName="fitness_equipment_user_fk"
+                             referencedTableName="user_profile" referencedColumnNames="username"/>
+            </column>
+            <column name="name" type="VARCHAR(128)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="load_model" type="VARCHAR(16)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="active" type="BOOLEAN" defaultValueBoolean="true">
+                <constraints nullable="false"/>
+            </column>
+            <column name="note" type="VARCHAR(255)"/>
+            <column name="grip_labels_de" type="VARCHAR(255)"/>
+            <column name="sort" type="INT">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+    </changeSet>
+
+    <changeSet id="1_43_create_fitness_equipment_capability" author="plan-man">
+        <createTable tableName="fitness_equipment_capability">
+            <column name="equipment_id" type="BIGINT">
+                <constraints primaryKey="true" foreignKeyName="fitness_eq_cap_equipment_fk"
+                             referencedTableName="fitness_equipment" referencedColumnNames="id" deleteCascade="true"/>
+            </column>
+            <column name="capability_code" type="VARCHAR(32)">
+                <constraints primaryKey="true" foreignKeyName="fitness_eq_cap_capability_fk"
+                             referencedTableName="fitness_capability" referencedColumnNames="code"/>
+            </column>
+        </createTable>
+    </changeSet>
+
+    <changeSet id="1_43_create_fitness_dumbbell_step" author="plan-man">
+        <createTable tableName="fitness_dumbbell_step">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true"/>
+            </column>
+            <column name="equipment_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fitness_db_step_equipment_fk"
+                             referencedTableName="fitness_equipment" referencedColumnNames="id" deleteCascade="true"/>
+            </column>
+            <column name="kg" type="DECIMAL(5,2)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="active" type="BOOLEAN" defaultValueBoolean="true">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+    </changeSet>
+
+    <changeSet id="1_43_create_fitness_band" author="plan-man">
+        <createTable tableName="fitness_band">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true"/>
+            </column>
+            <column name="equipment_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fitness_band_equipment_fk"
+                             referencedTableName="fitness_equipment" referencedColumnNames="id" deleteCascade="true"/>
+            </column>
+            <column name="colour_hex" type="VARCHAR(7)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="label_de" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="nominal_kg" type="DECIMAL(5,2)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="sort" type="INT">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+    </changeSet>
+
+    <!-- Band ladder: distinct band combinations, generated from the bands (BandLadder). -->
+    <changeSet id="1_43_create_fitness_band_level" author="plan-man">
+        <createTable tableName="fitness_band_level">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true"/>
+            </column>
+            <column name="user_profile_id" type="VARCHAR(255)">
+                <constraints nullable="false" foreignKeyName="fitness_band_level_user_fk"
+                             referencedTableName="user_profile" referencedColumnNames="username"/>
+            </column>
+            <column name="sort" type="INT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="label_de" type="VARCHAR(128)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="total_kg" type="DECIMAL(5,2)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="active" type="BOOLEAN" defaultValueBoolean="true">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+    </changeSet>
+
+    <!-- strands: 1 = single, 2 = doubled (folded in half). -->
+    <changeSet id="1_43_create_fitness_band_level_member" author="plan-man">
+        <createTable tableName="fitness_band_level_member">
+            <column name="level_id" type="BIGINT">
+                <constraints primaryKey="true" foreignKeyName="fitness_band_member_level_fk"
+                             referencedTableName="fitness_band_level" referencedColumnNames="id" deleteCascade="true"/>
+            </column>
+            <column name="band_id" type="BIGINT">
+                <constraints primaryKey="true" foreignKeyName="fitness_band_member_band_fk"
+                             referencedTableName="fitness_band" referencedColumnNames="id" deleteCascade="true"/>
+            </column>
+            <column name="strands" type="INT">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+    </changeSet>
+
+    <!-- Seed catalog: 37 exercises in 14 tracks plus alternatives, and 2 warm-up moves. -->
+    <changeSet id="1_43_seed_fitness_catalog" author="plan-man">
+        <loadData tableName="fitness_capability" file="fitness/capability.csv" relativeToChangelogFile="true"
+                  encoding="UTF-8">
+            <column name="code" type="STRING"/>
+            <column name="label_de" type="STRING"/>
+            <column name="sort" type="NUMERIC"/>
+        </loadData>
+        <loadData tableName="fitness_track" file="fitness/track.csv" relativeToChangelogFile="true" encoding="UTF-8">
+            <column name="code" type="STRING"/>
+            <column name="movement" type="STRING"/>
+            <column name="label_de" type="STRING"/>
+            <column name="sort" type="NUMERIC"/>
+        </loadData>
+        <loadData tableName="fitness_exercise" file="fitness/exercise.csv" relativeToChangelogFile="true"
+                  encoding="UTF-8">
+            <column name="id" type="NUMERIC"/>
+            <column name="slug" type="STRING"/>
+            <column name="name_de" type="STRING"/>
+            <column name="pattern" type="STRING"/>
+            <column name="load_model" type="STRING"/>
+            <column name="dumbbells" type="NUMERIC"/>
+            <column name="laterality" type="STRING"/>
+            <column name="band_hold" type="STRING"/>
+            <column name="difficulty" type="NUMERIC"/>
+            <column name="rep_min" type="NUMERIC"/>
+            <column name="rep_max" type="NUMERIC"/>
+            <column name="seconds_min" type="NUMERIC"/>
+            <column name="seconds_max" type="NUMERIC"/>
+            <column name="cues_de" type="STRING"/>
+            <column name="setup_de" type="STRING"/>
+            <column name="track_code" type="STRING"/>
+            <column name="track_rank" type="NUMERIC"/>
+            <column name="unlock_rule_json" type="STRING"/>
+            <column name="active" type="BOOLEAN"/>
+        </loadData>
+        <loadData tableName="fitness_exercise_requirement" file="fitness/exercise_requirement.csv"
+                  relativeToChangelogFile="true" encoding="UTF-8">
+            <column name="exercise_id" type="NUMERIC"/>
+            <column name="capability_code" type="STRING"/>
+        </loadData>
+        <loadData tableName="fitness_exercise_muscle" file="fitness/exercise_muscle.csv" relativeToChangelogFile="true"
+                  encoding="UTF-8">
+            <column name="exercise_id" type="NUMERIC"/>
+            <column name="muscle_group" type="STRING"/>
+            <column name="factor" type="NUMERIC"/>
+        </loadData>
+        <loadData tableName="fitness_variation" file="fitness/variation.csv" relativeToChangelogFile="true"
+                  encoding="UTF-8">
+            <column name="id" type="NUMERIC"/>
+            <column name="from_exercise_id" type="NUMERIC"/>
+            <column name="to_exercise_id" type="NUMERIC"/>
+            <column name="kind" type="STRING"/>
+            <column name="load_factor" type="NUMERIC"/>
+            <column name="relieves" type="STRING"/>
+        </loadData>
+    </changeSet>
+
+</databaseChangeLog>
