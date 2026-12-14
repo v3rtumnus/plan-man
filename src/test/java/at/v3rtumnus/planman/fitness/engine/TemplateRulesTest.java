@@ -54,7 +54,7 @@ class TemplateRulesTest {
     void defaultsFollowEquipment() {
         Map<String, Template> full = TemplateRules.defaults(CATALOG, HOME, 2);
         assertThat(exercises(full.get("A"))).containsExactly("goblet-squat", "one-arm-row", "floor-press",
-                "face-pull-seated", "hip-thrust-sofa", "plank");
+                "face-pull-seated", "hip-thrust-sofa", "copenhagen-plank-short");
         assertThat(full.get("A").slots()).extracting(Template.Slot::id).containsExactly(111L, 112L, 121L, 122L, 131L,
                 132L);
 
@@ -62,11 +62,11 @@ class TemplateRulesTest {
         noSofaNoChair.removeAll(Set.of("SOFA_EDGE", "CHAIR"));
         Map<String, Template> reduced = TemplateRules.defaults(CATALOG, noSofaNoChair, 2);
         // hip thrust → glute bridge; row → seated band row; Bulgarian → reverse lunge (pairs with the band row);
-        // seated shoulder press needs the chair and has no rung below it
+        // seated shoulder press needs the chair, Nordic and Copenhagen the sofa: no rung below them
         assertThat(exercises(reduced.get("A"))).containsExactly("goblet-squat", "band-row-seated", "floor-press",
-                "face-pull-seated", "glute-bridge", "plank");
+                "face-pull-seated", "glute-bridge");
         assertThat(exercises(reduced.get("B"))).containsExactly("romanian-deadlift", "dead-bug",
-                "band-external-rotation", "reverse-lunge", "band-row-seated");
+                "reverse-lunge", "band-row-seated");
         reduced.values().forEach(t -> assertThat(TemplateRules.validate(t, CATALOG)).isEmpty());
 
         Set<String> chairNoSofa = new HashSet<>(HOME);
@@ -85,6 +85,6 @@ class TemplateRulesTest {
         assertThat(exercises(a.replacing("goblet-squat", "bulgarian-split-squat")).getFirst())
                 .isEqualTo("bulgarian-split-squat");
         assertThat(a.groups()).hasSize(3);
-        assertThat(TemplateRules.DEFAULT_EXERCISES).contains("dead-bug", "plank").doesNotHaveDuplicates();
+        assertThat(TemplateRules.DEFAULT_EXERCISES).contains("dead-bug", "nordic-curl-partial", "copenhagen-plank-short").doesNotHaveDuplicates();
     }
 }

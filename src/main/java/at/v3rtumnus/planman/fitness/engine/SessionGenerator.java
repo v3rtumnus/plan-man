@@ -32,7 +32,8 @@ import java.util.TreeMap;
  */
 final class SessionGenerator {
 
-    static final int WARMUP_SECONDS = 180;
+    static final int WARMUP_SECONDS = 210;
+    static final String ROTATION = "SHOULDER_ROTATION";
     static final int SECONDS_PER_REP = 3;
     static final int SET_OVERHEAD = 5;
     static final int TRANSITION = 15;
@@ -445,13 +446,21 @@ final class SessionGenerator {
 
     // --- warm-up, setup, assembly
 
-    /** Arm circles, hip flexor stretch, band pull-apart and the current pulldown rung (if it is a band one). */
+    /**
+     * Arm circles, hip flexor stretch, band pull-apart, the current pulldown rung (if it is a band one) and the
+     * shoulder rotation rung unless a plan has it as an exercise of its own.
+     */
     static Warmup warmup(EngineInput in) {
         Catalog catalog = in.catalog();
         Gear gear = in.gear();
         List<WarmupItem> items = new ArrayList<>();
         String pulldown = Optional.ofNullable(in.currentRung("PULLDOWN")).orElse("band-overhead-pulldown");
-        for (String slug : List.of("arm-circles", "hip-flexor-stretch", "band-pull-apart", pulldown)) {
+        List<String> slugs = new ArrayList<>(List.of("arm-circles", "hip-flexor-stretch", "band-pull-apart", pulldown));
+        if (in.templates().values().stream().flatMap(t -> t.slots().stream())
+                .noneMatch(s -> ROTATION.equals(s.trackCode()))) {
+            slugs.add(Optional.ofNullable(in.currentRung(ROTATION)).orElse("band-external-rotation"));
+        }
+        for (String slug : slugs) {
             Optional<Catalog.Exercise> found = catalog.find(slug);
             if (found.isEmpty() || !Catalog.eligible(found.get(), gear.capabilities())
                     || found.get().loadModel() == ExerciseLoadModel.BAND && gear.bandLevels().isEmpty()) {

@@ -87,6 +87,14 @@ function prop(pr, J) {
         `<rect x="${x}" y="${top}" width="${w}" height="${FLOOR - top}" rx="6" fill="${C.sofa}"/>`;
     }
     case "step": return `<rect x="${pr.x}" y="${pr.top}" width="${pr.w}" height="${FLOOR - pr.top}" fill="${C.wood}"/>`;
+    case "chair": {
+      // side view: seat, two legs, backrest on the given side ("left" / "right") or none
+      const { x, w, top } = pr;
+      const leg = lx => `<rect x="${lx}" y="${top + 6}" width="4" height="${FLOOR - top - 6}" fill="${C.wood}"/>`;
+      const bx = pr.back === "left" ? x : pr.back === "right" ? x + w - 5 : null;
+      const back = bx === null ? "" : `<rect x="${bx}" y="${top - 40}" width="5" height="40" rx="2" fill="${C.wood}"/>`;
+      return back + `<rect x="${x}" y="${top}" width="${w}" height="6" rx="2" fill="${C.wood}"/>` + leg(x + 2) + leg(x + w - 6);
+    }
     case "db": return dumbbell(ref(pr.at), pr.deg ?? 0, pr.mode || "end");
     default: return "";
   }
@@ -94,7 +102,7 @@ function prop(pr, J) {
 
 export function render(scene, pose) {
   const J = solve(pose);
-  const back = (scene.props || []).filter(p => ["door", "sofa", "step"].includes(p.t)).map(p => prop(p, J)).join("");
+  const back = (scene.props || []).filter(p => ["door", "sofa", "step", "chair"].includes(p.t)).map(p => prop(p, J)).join("");
   const bands = (scene.props || []).filter(p => p.t === "band" && !p.behind && !p.front).map(p => prop(p, J)).join("");
   const bandsFront = (scene.props || []).filter(p => p.t === "band" && p.front).map(p => prop(p, J)).join("");  // in front of the arms
   const bandsBehind = (scene.props || []).filter(p => p.t === "band" && p.behind).map(p => prop(p, J)).join("");
@@ -120,6 +128,14 @@ export function render(scene, pose) {
 
 // ---- Band colours (placeholders until delivery, § D8) ----
 const BAND = { gruen: "#2f9a4f", blau: "#3567d6", schwarz: "#222" };   // TheraBand 3 m (D8)
+
+// Nordic curl: kneeling on the mat, heels hooked under the sofa edge (knee 146/181, ankle 108/181)
+const NORDIC_LEG = thigh => ({ thigh, shin: 180, foot: 180 });
+const NORDIC_UP = { pelvis: [146, 141], torso: 90, head: 90, leg: NORDIC_LEG(-90),
+  armN: { upper: -70, fore: 70 }, armF: { upper: -65, fore: 75 } };
+// Copenhagen plank, long lever: hips on the mat, upper foot on the sofa edge, forearm on the floor
+const COPENHAGEN_DOWN = { pelvis: [172, 170], torso: 17, head: 17, legN: { to: [100, 142], bend: 1, foot: 186 },
+  legF: { to: [104, ANK], bend: -1, foot: 180 }, armN: { upper: -90, fore: 0 }, armF: { to: [["pelvis"], 4, -6], bend: -1 } };
 
 // ---- Figures: every exercise without an exact free-exercise-db match ----
 export const FIGURES = {
@@ -236,6 +252,46 @@ export const FIGURES = {
         armN: { to: [200, 181], bend: 1 }, armF: { to: [196, 181], bend: 1 } },
       { pelvis: [142, 110], torso: -58, head: -62, legN: { to: [104, ANK], bend: 1 }, legF: { to: [98, ANK], bend: 1 },
         armN: { to: [200, 181], bend: 1 }, armF: { to: [196, 181], bend: 1 } }]
+  },
+  // Football prehab (Nordic curl, Copenhagen plank): heels under / leg on the sofa edge
+  "nordic-curl-partial": {
+    props: [{ t: "sofa", x: 8, w: 96, top: 147 }, { t: "chair", x: 228, w: 40, top: 146, back: "right" }],
+    poses: [NORDIC_UP,
+      { pelvis: [171.7, 150.4], torso: 50, head: 55, leg: NORDIC_LEG(-130),
+        armN: { to: [234, 140], bend: -1 }, armF: { to: [238, 140], bend: -1 } }]
+  },
+  "nordic-curl": {
+    props: [{ t: "sofa", x: 8, w: 96, top: 147 }],
+    poses: [NORDIC_UP,
+      { pelvis: [183.6, 167.3], torso: 20, head: 28, leg: NORDIC_LEG(-160),
+        armN: { to: [262, 181], bend: -1 }, armF: { to: [266, 181], bend: -1 } }]
+  },
+  "nordic-curl-full": {
+    props: [{ t: "sofa", x: 8, w: 96, top: 147 }],
+    poses: [
+      { pelvis: [182.3, 164], torso: 25, head: 35, leg: NORDIC_LEG(-155),
+        armN: { upper: -60, fore: 80 }, armF: { upper: -55, fore: 85 } },
+      NORDIC_UP]
+  },
+  "copenhagen-plank-short": {
+    props: [{ t: "sofa", x: 8, w: 98, top: 147 }],
+    poses: [
+      { pelvis: [140, 165], torso: 12, head: 14, legN: { thigh: 146, shin: 180, foot: 180 },
+        legF: { to: [84, ANK], bend: -1, foot: 180 }, armN: { upper: -90, fore: 0 }, armF: { to: [["pelvis"], 4, -6], bend: -1 } },
+      { pelvis: [145.6, 147.6], torso: -8, head: -6, legN: { thigh: 172, shin: 180, foot: 180 },
+        legF: { to: [112, ANK], bend: -1, foot: 180 }, armN: { upper: -90, fore: 0 }, armF: { to: [["pelvis"], 4, -6], bend: -1 } }]
+  },
+  "copenhagen-plank": {
+    props: [{ t: "sofa", x: 8, w: 94, top: 147 }],
+    poses: [COPENHAGEN_DOWN,
+      { pelvis: [177.6, 150.2], torso: -6, head: -6, legN: { to: [100, 142], bend: 1, foot: 186 },
+        legF: { to: [138, ANK], bend: -1, foot: 180 }, armN: { upper: -90, fore: 0 }, armF: { to: [["pelvis"], 4, -6], bend: -1 } }]
+  },
+  "copenhagen-adduction": {
+    props: [{ t: "sofa", x: 8, w: 94, top: 147 }],
+    poses: [COPENHAGEN_DOWN,
+      { pelvis: [177.6, 150.2], torso: -6, head: -6, legN: { to: [100, 142], bend: 1, foot: 186 },
+        legF: { to: [104, 160], bend: 1, foot: 186 }, armN: { upper: -90, fore: 0 }, armF: { to: [["pelvis"], 4, -6], bend: -1 } }]
   },
   "pike-push-up-elevated": {
     props: [{ t: "sofa", x: 8, w: 78, top: 147 }],

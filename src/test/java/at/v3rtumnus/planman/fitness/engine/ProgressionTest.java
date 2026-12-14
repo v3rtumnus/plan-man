@@ -274,6 +274,52 @@ class ProgressionTest {
     }
 
     @Test
+    @DisplayName("Nordic curl: at the top of the range straight to the next rung, no technique ladder")
+    void nordicNextRung() {
+        Progression.Result r = evaluate(bodyweight("nordic-curl-partial", 8),
+                sets("nordic-curl-partial", Load.NONE, 1, 8, 8, 8));
+
+        assertThat(r.state().technique()).isEqualTo(Technique.NORMAL);
+        assertThat(r.switched()).extracting(ExerciseState::exercise, ExerciseState::targetReps,
+                ExerciseState::calibrating).containsExactly("nordic-curl", 3, true);
+        assertThat(r.events()).extracting(EngineEvent::type).containsExactly(Type.VARIATION_SWITCH);
+
+        Progression.Result below = evaluate(bodyweight("nordic-curl-partial", 6),
+                sets("nordic-curl-partial", Load.NONE, 2, 6, 6, 6));
+        assertThat(below.state().targetReps()).isEqualTo(7);
+        assertThat(below.switched()).isNull();
+    }
+
+    @Test
+    @DisplayName("Last Nordic rung: technique ladder, then a topic for the block review")
+    void nordicLastRung() {
+        Progression.Result r = evaluate(bodyweight("nordic-curl-full", 5), sets("nordic-curl-full", Load.NONE, 1, 5, 5));
+
+        assertThat(r.state().technique()).isEqualTo(Technique.SLOW_ECCENTRIC);
+        assertThat(r.switched()).isNull();
+    }
+
+    @Test
+    @DisplayName("Copenhagen: 30 s with reserve → long lever (hold) → dynamic adduction (reps)")
+    void copenhagenRungs() {
+        Progression.Result toLong = evaluate(hold("copenhagen-plank-short", 30),
+                holds("copenhagen-plank-short", 10, 30, 30));
+        assertThat(toLong.switched()).extracting(ExerciseState::exercise, ExerciseState::targetSeconds)
+                .containsExactly("copenhagen-plank", 15);
+
+        In in = new In().state(hold("copenhagen-plank", 30));
+        in.templates.put("A", in.templates.get("A").replacing("copenhagen-plank-short", "copenhagen-plank"));
+        Progression.Result toReps = evaluate(in.build(), hold("copenhagen-plank", 30),
+                holds("copenhagen-plank", 10, 30, 30), 2);
+        assertThat(toReps.switched()).extracting(ExerciseState::exercise, ExerciseState::targetReps,
+                ExerciseState::targetSeconds).containsExactly("copenhagen-adduction", 4, null);
+
+        Progression.Result up = evaluate(hold("copenhagen-plank-short", 20),
+                holds("copenhagen-plank-short", 10, 20, 20));
+        assertThat(up.state().targetSeconds()).isEqualTo(25);
+    }
+
+    @Test
     void e1rmAndRepsAt() {
         assertThat(Progression.e1rm(GEAR, sets("x", Load.dumbbell("16"), 2, 12), null)).isEqualByComparingTo("23.47");
         assertThat(Progression.e1rm(GEAR, sets("x", Load.NONE, 2, 12), Load.NONE)).isNull();

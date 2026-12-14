@@ -50,4 +50,5 @@
     <include file="db.changelog_1_42.xml" relativeToChangelogFile="true"/>
     <include file="db.changelog_1_43.xml" relativeToChangelogFile="true"/>
     <include file="db.changelog_1_44.xml" relativeToChangelogFile="true"/>
+    <include file="db.changelog_1_45.xml" relativeToChangelogFile="true"/>
 </databaseChangeLog>

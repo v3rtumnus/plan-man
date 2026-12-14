@@ -62,6 +62,7 @@ public final class Engine {
             if ("EB".equals(served.templateCode()) && templates.isEmpty()) {
                 templates.putAll(TemplateRules.defaults(in.catalog(), in.gear().capabilities(), DEFAULT_RIR));
                 trackRungs.putIfAbsent("PULLDOWN", "band-overhead-pulldown");
+                trackRungs.putIfAbsent(SessionGenerator.ROTATION, "band-external-rotation");
                 Assessment.derive(in, states, templates.values().stream().flatMap(t -> t.slots().stream())
                         .map(Template.Slot::exercise).distinct().sorted().toList());
                 int number = in.block() == null ? 1 : in.block().number() + 1;

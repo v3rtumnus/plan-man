@@ -54,17 +54,19 @@ class EngineTest {
     }
 
     @Test
-    @DisplayName("A variation switch moves every slot of the exercise (T26 plank → side plank)")
+    @DisplayName("A variation switch moves every slot of the exercise (Copenhagen short → long lever)")
     void switchUpdatesTemplates() {
-        In in = new In().state(hold("plank", 60));
-        PlannedSession served = served(planned("plank", Load.NONE, 2));
+        In in = new In().state(hold("copenhagen-plank-short", 30));
+        PlannedSession served = served(planned("copenhagen-plank-short", Load.NONE, 2));
 
-        LogOutcome outcome = Engine.applyLog(in.build(), served, log(WEDNESDAY, holds("plank", 10, 60, 60)));
+        LogOutcome outcome = Engine.applyLog(in.build(), served, log(WEDNESDAY,
+                holds("copenhagen-plank-short", 10, 30, 30)));
 
-        assertThat(outcome.templates().get("A").slots()).extracting(Template.Slot::exercise).contains("side-plank")
-                .doesNotContain("plank");
-        assertThat(outcome.states().get("side-plank").calibrating()).isTrue();
-        assertThat(outcome.unlocked()).contains("side-plank");
+        assertThat(outcome.templates().get("A").slots()).extracting(Template.Slot::exercise)
+                .contains("copenhagen-plank").doesNotContain("copenhagen-plank-short");
+        assertThat(outcome.states().get("copenhagen-plank")).extracting(ExerciseState::targetSeconds,
+                ExerciseState::calibrating).containsExactly(15, true);
+        assertThat(outcome.unlocked()).contains("copenhagen-plank");
         assertThat(outcome.events()).extracting(EngineEvent::type).containsExactly(Type.VARIATION_SWITCH,
                 Type.UNLOCKED);
     }
@@ -183,7 +185,7 @@ class EngineTest {
         PlannedSession ea = upcoming.getFirst();
         assertThat(ea.blocks()).extracting(b -> b.exercises().stream().map(PlannedExercise::exercise).toList())
                 .containsExactly(List.of("goblet-squat", "one-arm-row"), List.of("floor-press", "face-pull-seated"),
-                        List.of("plank"));
+                        List.of("copenhagen-plank-short"));
         PlannedSession.AssessmentProtocol goblet = exercise(ea, "goblet-squat").assessment();
         assertThat(goblet.mode()).isEqualTo(AssessmentMode.RAMP);
         assertThat(goblet.ladder()).extracting(Load::kg).extracting(BigDecimal::toPlainString)
@@ -194,7 +196,7 @@ class EngineTest {
         assertThat(goblet.maxSets()).isEqualTo(4);
         assertThat(exercise(ea, "face-pull-seated").assessment().ladder()).hasSize(7).first()
                 .isEqualTo(band("Grün", 1));
-        assertThat(exercise(ea, "plank").assessment().mode()).isEqualTo(AssessmentMode.MAX_HOLD);
+        assertThat(exercise(ea, "copenhagen-plank-short").assessment().mode()).isEqualTo(AssessmentMode.MAX_HOLD);
         assertThat(ea.notices()).extracting(PlannedSession.Notice::kind)
                 .containsExactly(PlannedSession.NoticeKind.ASSESSMENT);
         PlannedSession eb = upcoming.get(1);
@@ -203,7 +205,7 @@ class EngineTest {
 
         in.gear = gear(java.util.Set.of("FLOOR"));
         PlannedSession bodyweightOnly = Engine.upcoming(in.build(), WEDNESDAY).getFirst();
-        assertThat(bodyweightOnly.exercises()).extracting(PlannedExercise::exercise).containsExactly("plank");
+        assertThat(bodyweightOnly.exercises()).isEmpty();
         assertThat(Assessment.ladder(new Gear(java.util.Set.of(), List.of(), List.of(), null),
                 CATALOG.get("goblet-squat"), "8")).isEmpty();
     }
@@ -221,7 +223,8 @@ class EngineTest {
                 ramp("floor-press", Load.dumbbell("8"), 12, 3, 0),
                 ramp("face-pull-seated", band("Grün", 1), 20, 6, 0),
                 ramp("face-pull-seated", band("Blau", 1), 20, 2, 1),
-                new SetResult(0, "plank", 1, null, null, 60, 0, Load.NONE, null)), 7, 1, List.of(), List.of()));
+                new SetResult(0, "copenhagen-plank-short", 1, null, null, 32, 0, Load.NONE, null)), 7, 1, List.of(),
+                List.of()));
 
         assertThat(a.states().get("goblet-squat")).extracting(ExerciseState::load, ExerciseState::targetReps)
                 .containsExactly(Load.dumbbell("13.5"), 11);
@@ -229,7 +232,7 @@ class EngineTest {
                 .containsExactly(Load.dumbbell("8"), 10);
         assertThat(a.states().get("face-pull-seated")).extracting(ExerciseState::load, ExerciseState::targetReps)
                 .containsExactly(band("Blau", 1), 17);
-        assertThat(a.states().get("plank").targetSeconds()).isEqualTo(40);
+        assertThat(a.states().get("copenhagen-plank-short").targetSeconds()).isEqualTo(20);
 
         in.states.putAll(a.states());
         in.history = new Scheduler.History(List.of(WEDNESDAY), 1, "EA", 1);

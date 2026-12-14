@@ -52,7 +52,7 @@ class CatalogServiceTest {
         List<Movement> program = service.program("michael");
 
         assertThat(program).extracting(Movement::label).containsExactly("Knie", "Hüfte", "Drücken",
-                "Drücken über Kopf", "Ziehen", "Schulter", "Rumpf", "Aufwärmen");
+                "Drücken über Kopf", "Ziehen", "Schulter", "Rumpf", "Fußball", "Aufwärmen");
         Movement pull = program.get(4);
         assertThat(pull.tracks()).extracting(TrackView::label).containsExactly("Rudern", "Latzug");
         assertThat(pull.tracks().get(1).rungs()).extracting(Rung::name).containsExactly("Latzug über Kopf (Band)",
@@ -106,7 +106,7 @@ class CatalogServiceTest {
         assertThat(rungs.get("Goblet Squat").imageUrl()).matches("/media/fitness/[a-f0-9]{64}\\.svg");
 
         List<SourceRow> sources = service.sources();
-        assertThat(sources).hasSize(39);
+        assertThat(sources).hasSize(45);
         assertThat(sources).filteredOn(r -> r.exerciseName().equals("Liegestütze")).singleElement()
                 .satisfies(r -> {
                     assertThat(r.source()).isEqualTo("free-exercise-db");

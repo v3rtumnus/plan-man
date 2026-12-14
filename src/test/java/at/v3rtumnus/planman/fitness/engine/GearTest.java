@@ -59,8 +59,8 @@ class GearTest {
         assertThat(CATALOG.find("nope")).isEmpty();
         assertThat(CATALOG.capabilityLabel("NOPE")).isEqualTo("NOPE");
         assertThat(CATALOG.capabilityLabel("PULLUP_BAR")).isEqualTo("Klimmzugstange");
-        assertThat(CATALOG.exercises()).hasSize(39);
-        assertThat(CATALOG.tracks()).hasSize(14).first().extracting(Catalog.Track::code).isEqualTo("KNEE_BILATERAL");
+        assertThat(CATALOG.exercises()).hasSize(45);
+        assertThat(CATALOG.tracks()).hasSize(16).first().extracting(Catalog.Track::code).isEqualTo("KNEE_BILATERAL");
         assertThat(CATALOG.rungs("KNEE_UNILATERAL")).extracting(Catalog.Exercise::slug).containsExactly("split-squat",
                 "reverse-lunge", "bulgarian-split-squat", "single-leg-box-squat");
         assertThat(CATALOG.edge("goblet-squat", "bulgarian-split-squat")).get()
@@ -75,5 +75,16 @@ class GearTest {
         assertThat(PainLocation.LOWER_BACK.loads(CATALOG.get("goblet-squat"))).isTrue();
         assertThat(PainLocation.LOWER_BACK.loads(CATALOG.get("split-squat"))).isFalse();
         assertThat(PainLocation.SHOULDER.loads(CATALOG.get("face-pull-seated"))).isFalse();
+        Catalog.Exercise nordic = CATALOG.get("nordic-curl");
+        Catalog.Exercise copenhagen = CATALOG.get("copenhagen-plank");
+        assertThat(PainLocation.KNEE.loads(nordic)).isTrue();
+        assertThat(PainLocation.HIP.loads(nordic)).isTrue();
+        assertThat(PainLocation.HIP.loads(copenhagen)).isTrue();
+        assertThat(PainLocation.KNEE.loads(copenhagen)).isFalse();
+        assertThat(PainLocation.LOWER_BACK.loads(nordic)).isFalse();
+        assertThat(nordic.legs()).isTrue();
+        assertThat(copenhagen.legs()).isTrue();
+        assertThat(copenhagen.primaryMuscles()).containsExactly("ADDUCTORS");
+        assertThat(CATALOG.get("dead-bug").legs()).isFalse();
     }
 }

@@ -146,19 +146,25 @@ final class Progression {
                 exercise.slug(), exercise.nameDe() + ": nächstes Mal " + seconds + " s.")), null);
     }
 
-    /** Top of the equipment: next technique, then a harder variation that fits every superset it is in. */
+    /**
+     * Top of the range with no heavier load: with dumbbells or bands the technique ladder first, then a harder
+     * variation that fits every superset it is in (§ 4.6.1). Bodyweight and holds have no load step, so the harder
+     * rung comes first and the technique ladder only when there is none (a Nordic curl cannot pause at the bottom).
+     */
     private static Result ceiling(EngineInput in, Collection<Template> templates, Catalog.Exercise exercise,
                                   ExerciseState s) {
-        Technique technique = s.technique().next();
-        if (!exercise.timed() && technique != null) {
-            return new Result(s.withTechnique(technique).withTargetReps(s.repMin()), List.of(new EngineEvent(
-                    Type.CEILING_TECHNIQUE, exercise.slug(), exercise.nameDe() + ": oberste Stufe erreicht, jetzt "
-                    + technique.labelDe() + ".")), null);
-        }
         Optional<Catalog.Edge> harder = in.catalog().edgesFrom(exercise.slug(), VariationKind.HARDER).stream()
                 .filter(e -> Catalog.eligible(in.catalog().get(e.to()), in.gear().capabilities()))
                 .filter(e -> fitsEverywhere(in.catalog(), templates, exercise.slug(), in.catalog().get(e.to())))
                 .findFirst();
+        boolean loaded = exercise.loadModel() == ExerciseLoadModel.DUMBBELL
+                || exercise.loadModel() == ExerciseLoadModel.BAND;
+        Technique technique = s.technique().next();
+        if (!exercise.timed() && technique != null && (loaded || harder.isEmpty())) {
+            return new Result(s.withTechnique(technique).withTargetReps(s.repMin()), List.of(new EngineEvent(
+                    Type.CEILING_TECHNIQUE, exercise.slug(), exercise.nameDe() + ": oberste Stufe erreicht, jetzt "
+                    + technique.labelDe() + ".")), null);
+        }
         if (harder.isEmpty()) {
             return new Result(s, List.of(new EngineEvent(Type.STALL_NO_OPTION, exercise.slug(), exercise.nameDe()
                     + ": keine passende schwerere Variante, Thema für den Block-Review.")), null);

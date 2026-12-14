@@ -25,12 +25,12 @@ public final class TemplateRules {
                     new Spec(2, 1, Priority.MAIN, "PUSH_DB", "floor-press", 3),
                     new Spec(2, 2, Priority.MAIN, "SHOULDER_REAR", "face-pull-seated", 3),
                     new Spec(3, 1, Priority.SECONDARY, "HIP_BRIDGE", "hip-thrust-sofa", 2),
-                    new Spec(3, 2, Priority.SECONDARY, "CORE_PLANK", "plank", 2)),
+                    new Spec(3, 2, Priority.SECONDARY, "ADDUCTOR", "copenhagen-plank-short", 2)),
             "B", List.of(
                     new Spec(1, 1, Priority.MAIN, "HIP_HINGE", "romanian-deadlift", 3),
                     new Spec(1, 2, Priority.MAIN, "CORE_ANTI_ROTATION", "dead-bug", 3),
                     new Spec(2, 1, Priority.MAIN, "OHP_DB", "seated-shoulder-press", 3),
-                    new Spec(2, 2, Priority.MAIN, "SHOULDER_ROTATION", "band-external-rotation", 3),
+                    new Spec(2, 2, Priority.MAIN, "NORDIC", "nordic-curl-partial", 3),
                     new Spec(3, 1, Priority.SECONDARY, "KNEE_UNILATERAL", "bulgarian-split-squat", 2),
                     new Spec(3, 2, Priority.SECONDARY, "ROW", "one-arm-row", 2)));
 

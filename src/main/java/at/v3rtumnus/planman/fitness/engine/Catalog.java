@@ -11,6 +11,8 @@ import java.util.Set;
 /** The exercise catalog as the engine sees it: exercises (keyed by slug), variation edges and tracks. */
 public final class Catalog {
 
+    static final Set<String> LEG_MUSCLES = Set.of("QUADS", "GLUTES", "HAMSTRINGS", "ADDUCTORS", "CALVES");
+
     public record Exercise(String slug, String nameDe, MovementPattern pattern, ExerciseLoadModel loadModel,
                            int dumbbells, Laterality laterality, BandHold bandHold, Integer repMin, Integer repMax,
                            Integer secondsMin, Integer secondsMax, String trackCode, Integer trackRank,
@@ -31,8 +33,16 @@ public final class Catalog {
             return laterality == Laterality.BILATERAL ? 1 : 2;
         }
 
+        /** Knee and hip patterns, and every exercise whose main muscle is a leg muscle (Nordic, Copenhagen). */
         public boolean legs() {
-            return pattern == MovementPattern.KNEE || pattern == MovementPattern.HIP;
+            return pattern == MovementPattern.KNEE || pattern == MovementPattern.HIP
+                    || primaryMuscles().stream().anyMatch(LEG_MUSCLES::contains);
+        }
+
+        /** Muscles with factor 1 (the exercise's main work). */
+        public Set<String> primaryMuscles() {
+            return muscles.entrySet().stream().filter(e -> e.getValue() >= 1.0).map(Map.Entry::getKey)
+                    .collect(java.util.stream.Collectors.toUnmodifiableSet());
         }
     }
 

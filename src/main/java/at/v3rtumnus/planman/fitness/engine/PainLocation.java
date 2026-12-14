@@ -12,28 +12,40 @@ public enum PainLocation {
     UPPER_BACK("Oberer Rücken", EnumSet.of(MovementPattern.H_PULL, MovementPattern.V_PULL)),
     /** Hip patterns, plus knee exercises with dumbbells (axial load). */
     LOWER_BACK("Unterer Rücken", EnumSet.of(MovementPattern.HIP)),
-    HIP("Hüfte", EnumSet.of(MovementPattern.HIP, MovementPattern.KNEE)),
-    KNEE("Knie", EnumSet.of(MovementPattern.KNEE)),
+    /** Includes the groin: hamstring and adductor work (Nordic, Copenhagen) counts whatever its pattern. */
+    HIP("Hüfte", EnumSet.of(MovementPattern.HIP, MovementPattern.KNEE), Set.of("HAMSTRINGS", "ADDUCTORS")),
+    /** Kneeling hamstring work (Nordic) counts. */
+    KNEE("Knie", EnumSet.of(MovementPattern.KNEE), Set.of("HAMSTRINGS")),
     ANKLE("Sprunggelenk", EnumSet.of(MovementPattern.KNEE)),
     OTHER("Sonstiges", EnumSet.noneOf(MovementPattern.class));
 
     private final String labelDe;
     private final Set<MovementPattern> patterns;
+    private final Set<String> muscles;
 
     PainLocation(String labelDe, Set<MovementPattern> patterns) {
+        this(labelDe, patterns, Set.of());
+    }
+
+    PainLocation(String labelDe, Set<MovementPattern> patterns, Set<String> muscles) {
         this.labelDe = labelDe;
         this.patterns = patterns;
+        this.muscles = muscles;
     }
 
     public String labelDe() {
         return labelDe;
     }
 
-    /** Does an exercise of this kind load the place? Prehab and warm-up never count by pattern. */
+    /**
+     * Does the exercise load the place? By pattern (prehab and warm-up never count by pattern) or by its main
+     * muscles.
+     */
     public boolean loads(Catalog.Exercise exercise) {
         if (this == LOWER_BACK && exercise.pattern() == MovementPattern.KNEE && exercise.dumbbells() > 0) {
             return true;
         }
-        return patterns.contains(exercise.pattern());
+        return patterns.contains(exercise.pattern())
+                || exercise.primaryMuscles().stream().anyMatch(muscles::contains);
     }
 }

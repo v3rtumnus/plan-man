@@ -40,7 +40,7 @@ final class Assessment {
                             new Test("one-arm-row", AssessmentMode.RAMP, "8")),
                     List.of(new Test("floor-press", AssessmentMode.RAMP, "6.5"),
                             new Test("face-pull-seated", AssessmentMode.RAMP, null)),
-                    List.of(new Test("plank", AssessmentMode.MAX_HOLD, null))),
+                    List.of(new Test("copenhagen-plank-short", AssessmentMode.MAX_HOLD, null))),
             "EB", List.of(
                     List.of(new Test("romanian-deadlift", AssessmentMode.RAMP, "8")),
                     List.of(new Test("seated-shoulder-press", AssessmentMode.RAMP, "5.5"),
@@ -135,7 +135,7 @@ final class Assessment {
 
     /**
      * Start values from the tests: per ramp exercise the e1RM of the best set → the heaviest step with at least
-     * {@code rep_min} reps at RIR 3, target up to {@code rep_min + 2}; plank → ⅔ of the max hold; push-ups → rung
+     * {@code rep_min} reps at RIR 3, target up to {@code rep_min + 2}; holds → ⅔ of the max hold; push-ups → rung
      * and the test result. Returns the push-up result, if tested.
      */
     static Integer evaluate(EngineInput in, PlannedSession served, SessionLog log, Map<String, ExerciseState> states,

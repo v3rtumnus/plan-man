@@ -30,7 +30,7 @@ class FigureRendererTest {
 
     static Stream<String> figures() throws IOException {
         Resource[] files = new PathMatchingResourcePatternResolver().getResources("classpath:fitness-seed/figures/*.json");
-        assertThat(files).hasSize(15);
+        assertThat(files).hasSize(21);
         return Arrays.stream(files).map(r -> r.getFilename().replace(".json", "")).sorted();
     }
 
@@ -72,6 +72,19 @@ class FigureRendererTest {
 
         assertThat(svg).contains("<rect x=\"10\" y=\"160\" width=\"40\" height=\"26\" fill=\"#c8b08a\"/>")
                 .contains("transform=\"rotate(-90 ");
+    }
+
+    @Test
+    void chairWithBackrestOnEitherSide() {
+        JsonNode figure = JSON.readTree("""
+                {"props":[{"t":"chair","x":10,"w":40,"top":146,"back":"left"},{"t":"chair","x":100,"w":40,"top":146}],
+                 "poses":[{"pelvis":[150,102],"leg":{"thigh":-90,"shin":-90},"arm":{"upper":-90,"fore":-90}}]}""");
+
+        String svg = FigureRenderer.renderAll(figure, n -> "#000").get(0);
+
+        assertThat(svg).contains("<rect x=\"10\" y=\"106\" width=\"5\" height=\"40\" rx=\"2\" fill=\"#c8b08a\"/>")
+                .contains("<rect x=\"100\" y=\"146\" width=\"40\" height=\"6\"")
+                .doesNotContain("x=\"100\" y=\"106\"");
     }
 
     @Test

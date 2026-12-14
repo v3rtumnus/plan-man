@@ -1,8 +1,8 @@
 # Fitness module (plan-man) + training app — implementation plan
 
 Status: final (2026-12-13); phase 0 done and deployed (2026-12-13); phase 1a deployed (2026-12-14, see *Phase 1a:
-as built*); phase 1b built on branch `fitness-plan` (2026-12-14, see *Phase 1b: as built*), nothing to deploy (no
-caller yet).
+as built*); phase 1b deployed (2026-12-14, see *Phase 1b: as built*); football prehab addendum built on branch
+`fitness-plan` (2026-12-14, see *Phase 1b addendum*).
 
 | File | Content |
 |---|---|
@@ -21,11 +21,11 @@ Effort in person-days (pd), rough. One phase per session, each ends with a revie
 | **0 — Prep** | Jenkinsfile fix (deploy only `master`, run `check`); ArchUnit dependency; order the equipment (user) | 0.5 pd | Only `master` deploys; tests gate the deploy |
 | **1a — Catalog & equipment** | Changelog 1_43, entities, seed CSVs (37 exercises, tracks, unlock rules), media seeder + endpoint, **figure renderer** (Java port of `prototypes/tools/figures.mjs`, SVG into `fitness_media`, golden-file test per figure), plan-man *Programm* (A/B + tracks with progress bars) and *Einstellungen* (equipment, bands) pages, sources page | 4 pd | Catalog editable, every exercise has both images |
 | **1b — Engine core** | Load models (incl. hold timer progression), scheduler (rolling queue, football, pause), generator + ordering + time cap, double progression, unlock rules + track progress, basic pain rule (severity → regress/drop), assessment evaluation; golden tests T1–T4, T7–T14, T17–T23, T26, T27, T31 | 3.5 pd | All engine tests green |
-| **1c — API + devices** | Changelog 1_44/1_46, controllers per `openapi.yaml`, contract test, device pairing + security chain, `SessionCompleted` → `workout`, football port, Traefik routers | 2 pd | `curl` with a device token plays the API |
+| **1c — API + devices** | Changelog 1_46/1_48, controllers per `openapi.yaml`, contract test, device pairing + security chain, `SessionCompleted` → `workout`, football port, Traefik routers | 2 pd | `curl` with a device token plays the API |
 | **1d — Training app** | Svelte PWA: pairing, *Heute*, player (warm-up, exercise, log sheet, rest, changeover), finish + feedback, assessment, offline (IndexedDB, media cache, outbox, background sync), wake lock, vibration/sound | 4 pd | Full session offline on the phone, synced afterwards |
 | **1e — Deploy & plan-man *Woche* page** | Forgejo repo, Jenkins job, compose stack, DNS, probe, docs (ARCHITECTURE, README, plans), sidebar section *Training*, *Woche* (week, football toggle, next session, recent adjustments), devices + schedule on *Einstellungen*, reminder rule | 1.5 pd | **M1: assessment done, first block generated, sessions logged for 2 weeks** |
 | **2 — Analytics, stall, deload** | *Fortschritt* page (strength trend: e1RM labelled *Kraft* with an info popover and the best set, volume per muscle/week vs bounds, adherence, PRs), stall ladder + ceiling + technique, volume adjustment, planned + early deload, full pain-flag follow-up; tests T5, T6, T15, T16 | 4 pd | **M2: first deload played, stall handled automatically** |
-| **3 — LLM review** | Changelog 1_45 (review + review changes), block aggregation, gateway call, per-change + combined validator, *Review* page (tick change by change, own edits as changes, discard, history), apply → next block, deload-week trigger, notifications; tests T24, T25, T28–T30 + validator suite | 3 pd | **M3: first block review approved and applied** |
+| **3 — LLM review** | Changelog 1_47 (review + review changes), block aggregation, gateway call, per-change + combined validator, *Review* page (tick change by change, own edits as changes, discard, history), apply → next block, deload-week trigger, notifications; tests T24, T25, T28–T30 + validator suite | 3 pd | **M3: first block review approved and applied** |
 | **Check** | 30-day usage check after M1: **pass** = ≥ 2 logged sessions/week in 3 of 4 weeks (paused weeks excluded). Fail → remove app stack, keep data, entry in DISMISSED.md. Then remove the Freeletics chip (D2b) | — | dated item in `master-plan.md` |
 
 Total ≈ 22.5 pd. Phases 1a–1e are the MVP; use it for 2 weeks before phase 2.
@@ -77,6 +77,28 @@ Golden tests run on the real seed CSVs (`EngineFixture`), not JSON fixtures. Dif
 - **Not yet**: stall ladder below the ceiling (T6), deload, volume, PRs (phase 2); the pain flag's planned
   follow-up beyond "still painful?" (phase 2).
 
+### Phase 1b addendum: football prehab (2026-12-14, D17)
+
+Literature check of the A/B format before 1c (full-body vs split, frequency, per-session volume, supersets, RIR, bands,
+concurrent training): the format holds. Gaps found: no football injury prevention, and chest/triceps at 3 sets a week
+when only 2 sessions happen (left to the block review). Built:
+
+- **Changelog 1_45** with its own CSVs in `fitness/1_45/` (1_44 is the meal-capture change of the same day; the
+  1_43 seed files are checksummed by `loadData` and must not change). Tracks *Fußball · Beinbeuger* (`NORDIC`: half
+  range with a chair to catch, 4–8 → Nordic curl 3–6 → with pull-back, 2–5) and *Fußball · Adduktoren* (`ADDUCTOR`:
+  knee on the sofa 15–30 s → foot on the sofa 15–30 s → dynamic adduction 4–10 per side). Muscle group `ADDUCTORS`.
+  Alternative edges: Nordic → glute bridge (relieves KNEE), Copenhagen → side plank (relieves HIP).
+- **Plans:** A superset 3 = hip thrust + Copenhagen plank (short); B superset 2 = shoulder press + Nordic curl (half
+  range), so each plan keeps exactly one PREHAB exercise. The band external rotation is a warm-up item while no plan
+  has it (warm-up 3½ min). *Einstufung A* tests the Copenhagen hold instead of the plank.
+- **Ceiling for bodyweight and holds:** the harder rung comes first, the technique ladder only when there is none;
+  dumbbells and bands keep technique first (T5). A Nordic curl cannot pause at the bottom. The last Nordic rung still
+  falls back to the technique ladder (slow lowering is a real cue there).
+- **Pain by muscle:** HIP also matches exercises whose main muscle is HAMSTRINGS or ADDUCTORS, KNEE matches
+  HAMSTRINGS (kneeling), whatever the pattern. Exercises with a main leg muscle count as legs the day before football
+  (−1 round, RIR 3, no progression).
+- **Figures:** 6 own figures and a `chair` prop in both renderers.
+
 ### First use (end of phase 1e)
 
 1. Equipment delivered: enter band colours and values, check the dumbbell steps and *Zu Hause* (*Einstellungen*).
@@ -110,6 +132,7 @@ Golden tests run on the real seed CSVs (`EngineFixture`), not JSON fixtures. Dif
 | D14 | Review | **One review per training block**, created when the block's deload week starts (not monthly). The model returns a **list of individual changes**; plan-man applies only the ones ticked. Own edits become extra changes. Only rungs that are current, ready, mastered or alternatives may be proposed. |
 | D15 | Bands without anchor | **No door anchor.** Every band exercise is held by the body: band under or around the feet, around the back, or between the hands. Exercises that need an anchor (Pallof press) stay in the catalog, locked behind capability `DOOR_ANCHOR`. A band load is level + grip step (§ 4.3). |
 | D16 | Pulling | **One-arm dumbbell row (on the chair) is the main pull in Plan A and Plan B.** Bands are too light for a main pull; they do prehab (face pull, external rotation), the warm-up (pull-apart, overhead pulldown) and lighter rungs. A real vertical pull waits for a pull-up bar (chin-up rungs locked, unlocked by adding the capability). |
+| D17 | Football prehab | **Nordic curl in Plan B (its prehab slot, next to the shoulder press) and Copenhagen plank in Plan A (core slot, next to the hip thrust)**, added 2026-12-14 after a literature check: the Nordic hamstring exercise has the strongest injury-prevention evidence in football (up to 51 % fewer hamstring injuries with good adherence), the Copenhagen adductor programme reduces groin injuries (lower-quality evidence). Each has a 3-rung track; the band external rotation moves to the warm-up. Both count as leg work the day before football. |
 
 Relation to earlier decisions (`/opt/appl/plans/DISMISSED.md`, `plans/health.md`):
 
@@ -320,11 +343,11 @@ Global catalog rows have `USER_PROFILE_ID` null (shared); per-person data always
 | `fitness_exercise` | `id`, `slug` (stable, English), `name_de`, `pattern` (`KNEE` · `HIP` · `H_PUSH` · `H_PULL` · `V_PULL` · `V_PUSH` · `PREHAB` · `CORE` · `WARMUP`), `load_model` (`DUMBBELL` · `BAND` · `BODYWEIGHT` · `TIMED`), `dumbbells` (0/1/2), `laterality` (`BILATERAL` · `UNILATERAL` · `ALTERNATING`), `band_hold` (`UNDER_FEET` · `AROUND_FEET` · `AROUND_BACK` · `HANDS` · `DOOR_ANCHOR` · null; shown as the badge *Band um die Füße* etc.), `difficulty` 1–5, `rep_min`, `rep_max`, `seconds_min`, `seconds_max`, `tempo`, `cues_de` (JSON array, 2–3), `setup_de`, `image_start_id`, `image_end_id`, `figure_json` (pose definition for the own figure, § 7.1, null if a photo is used), `track_code`, `track_rank` (position easy → hard), `unlock_rule_json` (§ 4.6.2), `active`, `user_profile_id` (null = shared) | Exercise names/cues German (shown to the user), identifiers English |
 | `fitness_track` | `code` PK (`KNEE_BILATERAL`, `KNEE_UNILATERAL`, `HIP_BRIDGE`, `HIP_HINGE`, `PUSH_DB`, `PUSH_UP`, `OHP_DB`, `OHP_BW`, `ROW`, `PULLDOWN`, `SHOULDER_REAR`, `SHOULDER_ROTATION`, `CORE_PLANK`, `CORE_ANTI_ROTATION`), `movement` (display group *Knie*, *Hüfte*, …), `label_de`, `sort` | Alternatives (step-up, band chest press, band pull-apart) have `track_code` null and an `ALTERNATIVE` edge |
 | `fitness_exercise_requirement` | `exercise_id`, `capability_code` | Exercise eligible ⇔ all capabilities owned and active |
-| `fitness_exercise_muscle` | `exercise_id`, `muscle_group` (`CHEST`, `LATS`, `UPPER_BACK`, `FRONT_DELTS`, `SIDE_REAR_DELTS`, `ROTATOR_CUFF`, `TRICEPS`, `BICEPS`, `QUADS`, `GLUTES`, `HAMSTRINGS`, `CALVES`, `CORE`), `factor` (1.0 primary, 0.5 secondary) | Weekly volume = Σ hard sets × factor |
+| `fitness_exercise_muscle` | `exercise_id`, `muscle_group` (`CHEST`, `LATS`, `UPPER_BACK`, `FRONT_DELTS`, `SIDE_REAR_DELTS`, `ROTATOR_CUFF`, `TRICEPS`, `BICEPS`, `QUADS`, `GLUTES`, `HAMSTRINGS`, `ADDUCTORS`, `CALVES`, `CORE`), `factor` (1.0 primary, 0.5 secondary) | Weekly volume = Σ hard sets × factor |
 | `fitness_variation` | `from_exercise_id`, `to_exercise_id`, `kind` (`HARDER` · `EASIER` · `ALTERNATIVE`), `load_factor` (start load of `to` ≈ factor × load of `from`), `relieves` (body locations it spares, JSON) | Drives stall, ceiling, pain regressions |
 | `fitness_media` | `id` (UUID), `sha256`, `content_type`, `width`, `height`, `file_name`, `source` (`FREE_EXERCISE_DB` · `OWN_FIGURE` · `OWN_PHOTO`), `source_ref`, `license`, `author`, `source_url`, `created_at` | Files on the media volume, served by hash; **no BLOBs in the DB** (memory: insurance BLOB OOM) |
 
-**Planning and logging (changelog 1_44)**
+**Planning and logging (changelog 1_46)**
 
 | Table | Columns (main) | Notes |
 |---|---|---|
@@ -341,14 +364,14 @@ Global catalog rows have `USER_PROFILE_ID` null (shared); per-person data always
 | `fitness_personal_record` | `id`, `user_profile_id`, `exercise_id`, `kind` (`E1RM` · `REPS_AT_LOAD` · `LOAD` · `SECONDS` · `MAX_REPS`), `value`, `load`, `set_log_id`, `achieved_on` | |
 | `fitness_engine_event` | `id`, `user_profile_id`, `at`, `type` (`PROGRESS_REPS`, `PROGRESS_LOAD`, `STALL`, `VARIATION_SWITCH`, `DELOAD`, `PAIN_REGRESS`, `PAIN_RESOLVED`, `VOLUME_CHANGE`, `REENTRY`, …), `exercise_id`, `session_id`, `details_json`, `message_de` | Audit trail "why did this change", shown in plan-man |
 
-**Review (changelog 1_45)**
+**Review (changelog 1_47)**
 
 | Table | Columns (main) |
 |---|---|
 | `fitness_review` | `id`, `user_profile_id`, `block_id` (the reviewed block), `status` (`PENDING` · `DRAFT` · `FAILED` · `APPROVED` · `DISCARDED`), `input_json`, `output_json` (raw model answer), `model`, `input_tokens`, `output_tokens`, `cost_usd`, `attempts`, `last_error`, `created_at`, `decided_at`, `applied_block_id`, `applied_from` (`BLOCK_START` · `NEXT_SESSION`) |
 | `fitness_review_change` | `id`, `review_id`, `position`, `origin` (`MODEL` · `USER`), `kind` (`EXERCISE` · `TECHNIQUE` · `REPS` · `ROUNDS` · `VOLUME` · `BLOCK_WEEKS`), `template_code`, `slot_position`, `payload_json` (new values), `reason_de`, `accepted`, `validation_json` |
 
-**Devices (changelog 1_46)**
+**Devices (changelog 1_48)**
 
 | Table | Columns (main) |
 |---|---|
@@ -379,15 +402,16 @@ pattern ~1.5×/week; Monday, the day before football, stays free). Two changes t
 
 1. **30 minutes instead of 40–45 (D4):** 8 slots × 2–3 straight sets do not fit. Each session gets **6 exercises in
    3 supersets**; A + B cover every pattern except the vertical pull, which stays in the warm-up until a pull-up bar
-   exists (D16). Prehab, core and the row are in both.
+   exists (D16). Prehab, core and the row are in both; the prehab of B is the Nordic curl, and Plan A's core slot is
+   the Copenhagen plank (football prehab, D17).
 2. **Rolling queue instead of fixed weekdays (D3):** sessions are not lost when a day is missed; Wed/Fri/Sun are
    only the preferred suggestion days.
 
 | Superset | Plan A | Plan B |
 |---|---|---|
 | 1 (main, 3 rounds) | **Knee:** Goblet Squat *(Hantel 1)* ↔ **H-pull:** one-arm row *(Hantel 2)* | **Hip:** Romanian deadlift *(both)* ↔ **Core:** dead bug |
-| 2 (main, 3 rounds) | **H-push:** floor press *(both)* ↔ **Prehab:** seated band face pull | **V-push:** shoulder press *(both)* ↔ **Prehab:** band external rotation |
-| 3 (secondary, 2 rounds) | **Hip:** hip thrust on the sofa edge *(Hantel 1)* ↔ **Core:** plank | **Knee:** Bulgarian split squat, one dumbbell at the chest *(Hantel 1)* ↔ **H-pull:** one-arm row *(Hantel 2)* |
+| 2 (main, 3 rounds) | **H-push:** floor press *(both)* ↔ **Prehab:** seated band face pull | **V-push:** shoulder press *(both)* ↔ **Prehab:** Nordic curl, half range (heels under the sofa) |
+| 3 (secondary, 2 rounds) | **Hip:** hip thrust on the sofa edge *(Hantel 1)* ↔ **Core:** Copenhagen plank, short lever | **Knee:** Bulgarian split squat, one dumbbell at the chest *(Hantel 1)* ↔ **H-pull:** one-arm row *(Hantel 2)* |
 
 **Pairing rule (no re-dial within a round):** two one-dumbbell exercises use Hantel 1 and Hantel 2; a two-dumbbell
 exercise is paired only with a band or bodyweight exercise. Template validation rejects anything else (T31). That is why
@@ -567,9 +591,9 @@ by `ALTERNATIVE` edges.
   review, so variety changes at most once per block and always by approval.
 - **Mastered** rungs stay available as regressions for pain flags and deloads.
 - **More exercises:** new rows (plan-man *Programm → + Übung* or a seed CSV), new equipment adds capabilities
-  (§ 3.2) and unlocks rungs without code. Seed: 37 exercises in 14 tracks plus alternatives, and 2 warm-up moves;
-  growth beyond that is expected through equipment (pull-up bar, suspension trainer) and harder bodyweight rungs
-  (archer push-up, Nordic curl) added later.
+  (§ 3.2) and unlocks rungs without code. Seed: 37 exercises in 14 tracks plus alternatives and 2 warm-up moves (1_43), 6 more in the 2 football
+  tracks (1_45, D17); growth beyond that is expected through equipment (pull-up bar, suspension trainer) and harder
+  bodyweight rungs (archer push-up) added later.
 
 `calibrating = true` marks the first session of a new variation: it is served as normal sets, but the engine does
 not count a miss; the logged sets set `best_e1rm` and the next target.
@@ -611,18 +635,19 @@ part ≈ 30 min:
 
 | Session | Ramp tests (paired like the supersets) | Max test |
 |---|---|---|
-| *Einstufung A* | Goblet Squat ↔ one-arm row; floor press ↔ seated band face pull | plank hold |
+| *Einstufung A* | Goblet Squat ↔ one-arm row; floor press ↔ seated band face pull | Copenhagen plank hold (short lever) |
 | *Einstufung B* | Romanian deadlift; shoulder press ↔ band external rotation | push-ups |
 
-Exercises not tested (hip thrust, Bulgarian split squat, dead bug) start `calibrating` from a related result
-(`load_factor`: hip thrust from the RDL, Bulgarian from the goblet squat); dead bug starts at 8 per side.
+Exercises not tested (hip thrust, Bulgarian split squat, dead bug, Nordic curl) start `calibrating` from a related
+result (`load_factor`: hip thrust from the RDL, Bulgarian from the goblet squat); dead bug starts at 8 per side, the
+Nordic curl at 4. The external rotation is still tested in B: it sets the band for the warm-up.
 - **Ramp, decided in plan-man, played by the app:** the session payload carries per exercise a **ladder** of loads
   and a **jump table** (`rir → steps`): e.g. Goblet Squat ladder 8 · 10 · 11.5 · 13.5 · 16 · 18 · 20.5 kg,
   jump table `RIR ≥ 6 → +2 steps`, `RIR 4–5 → +1 step`, `RIR ≤ 3 → done`, max 4 ramp sets, 90 s rest. The app only
   looks the next load up in the table; the table comes from the engine, so the app holds no training logic.
 - **Evaluation (plan-man, on log):** for each exercise the e1RM of the best ramp set → starting load = largest step
   giving `rep_min..rep_min+2` reps at RIR 3; push-ups max < 8 → incline push-up, 8–20 → push-up 6–12…, > 20 →
-  feet-elevated; plank hold → starting seconds. Writes `PushUpTestRecorded`.
+  feet-elevated; Copenhagen hold → starting seconds (⅔ of the hold). Writes `PushUpTestRecorded`.
 - **First plan:** after *Einstufung B* is logged: block 1 (`origin ASSESSMENT`), templates A/B from the default slot
   layout (§ 4.2) with the eligible exercises, weeks 1–2 at RIR 3 and 2 rounds. The app prototype plays a shortened
   single assessment (5 tests) as an example.
@@ -843,9 +868,11 @@ engine never schedules an exercise without both). Images show the movement **wit
 | Schulter | Face Pull sitzend (Band) · Außenrotation (Band) | own figures `face-pull-seated`, `band-external-rotation` (fedb `External_Rotation_with_Band` ties the band to a post) |
 | Rumpf | Unterarmstütz · Seitstütz · Dead Bug | fedb `Plank`, `Side_Bridge`, `Dead_Bug` |
 | Rumpf | Bird Dog · Pallof Press (Band, needs a door anchor) | own figures `bird-dog`, `pallof-press` |
+| Fußball | Nordic Curl halbe Strecke · Nordic Curl · mit Hochziehen | own figures `nordic-curl-partial`, `nordic-curl`, `nordic-curl-full` (sofa, chair) |
+| Fußball | Copenhagen Plank kurz · Copenhagen Plank · Copenhagen Adduktion | own figures `copenhagen-plank-short`, `copenhagen-plank`, `copenhagen-adduction` |
 | Aufwärmen | Armkreisen · Hüftbeuger-Dehnung (plus Kniebeuge, Band Pull-Apart and Latzug über Kopf from above) | fedb `Arm_Circles`, `Kneeling_Hip_Flexor` |
 
-39 exercises (incl. warm-up moves): 24 photos, 15 own figures, 0 gaps. Variants that differ only in technique (pause, 1½ reps, slow eccentric) reuse the
+45 exercises (incl. warm-up moves): 24 photos, 21 own figures, 0 gaps. Variants that differ only in technique (pause, 1½ reps, slow eccentric) reuse the
 images of their exercise.
 
 ---
@@ -940,7 +967,7 @@ kind); this keeps the schema simple for structured output and lets plan-man appl
           "repMax": { "type": "integer", "minimum": 6, "maximum": 30 },
           "sets": { "type": "integer", "minimum": 1, "maximum": 4 },
           "rirTarget": { "type": "integer", "minimum": 0, "maximum": 4 },
-          "muscleGroup": { "enum": ["CHEST","LATS","UPPER_BACK","FRONT_DELTS","SIDE_REAR_DELTS","ROTATOR_CUFF","TRICEPS","BICEPS","QUADS","GLUTES","HAMSTRINGS","CALVES","CORE"] },
+          "muscleGroup": { "enum": ["CHEST","LATS","UPPER_BACK","FRONT_DELTS","SIDE_REAR_DELTS","ROTATOR_CUFF","TRICEPS","BICEPS","QUADS","GLUTES","HAMSTRINGS","ADDUCTORS","CALVES","CORE"] },
           "weeklySetsDelta": { "type": "integer", "minimum": -2, "maximum": 2 },
           "weeks": { "type": "integer", "minimum": 4, "maximum": 6 },
           "reason": { "type": "string", "maxLength": 120 }

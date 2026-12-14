@@ -61,7 +61,9 @@ class TracksTest {
         assertThat(progress.get("KNEE_BILATERAL").fraction()).isCloseTo(11 / 15.0, within(1e-9));
         assertThat(progress.get("PUSH_UP").textDe()).isEqualTo("15 von 25 im Test");
         assertThat(progress.get("PUSH_UP").fraction()).isEqualTo(0.6);
-        assertThat(progress.get("CORE_PLANK").textDe()).isEqualTo("45 von 60 s");
+        assertThat(progress.get("CORE_PLANK")).isNull();
+        assertThat(progress.get("ADDUCTOR").textDe()).isEqualTo("20 von 30 s");
+        assertThat(progress.get("NORDIC").textDe()).isEqualTo("6 von 8 Wdh.");
         assertThat(progress.get("SHOULDER_REAR").textDe()).isEqualTo("noch 5 Stufen bis Blau · Griff sehr kurz");
         assertThat(progress.get("CORE_ANTI_ROTATION").textDe()).isEqualTo("braucht Türanker");
         assertThat(progress.get("ROW").textDe()).isEqualTo("bis 24 kg");

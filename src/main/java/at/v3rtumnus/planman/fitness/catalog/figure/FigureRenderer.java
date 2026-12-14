@@ -48,7 +48,7 @@ public final class FigureRenderer {
         if (scene.has("props")) {
             scene.get("props").forEach(props::add);
         }
-        String back = draw(props, j, bandColour, p -> List.of("door", "sofa", "step").contains(type(p)));
+        String back = draw(props, j, bandColour, p -> List.of("door", "sofa", "step", "chair").contains(type(p)));
         String bands = draw(props, j, bandColour, p -> "band".equals(type(p)) && !flag(p, "behind") && !flag(p, "front"));
         String bandsFront = draw(props, j, bandColour, p -> "band".equals(type(p)) && flag(p, "front"));
         String bandsBehind = draw(props, j, bandColour, p -> "band".equals(type(p)) && flag(p, "behind"));
@@ -270,6 +270,18 @@ public final class FigureRenderer {
                 return "<rect x=\"" + num(pr.get("x").asDouble()) + "\" y=\"" + num(top) + "\" width=\""
                         + num(pr.get("w").asDouble()) + "\" height=\"" + num(FLOOR - top) + "\" fill=\"" + WOOD + "\"/>";
             }
+            case "chair" -> {
+                // side view: seat, two legs, backrest on the given side ("left" / "right") or none
+                double x = pr.get("x").asDouble();
+                double w = pr.get("w").asDouble();
+                double top = pr.get("top").asDouble();
+                String side = text(pr, "back");
+                String back = "left".equals(side) ? backrest(x, top) : "right".equals(side) ? backrest(x + w - 5, top)
+                        : "";
+                return back + "<rect x=\"" + num(x) + "\" y=\"" + num(top) + "\" width=\"" + num(w)
+                        + "\" height=\"6\" rx=\"2\" fill=\"" + WOOD + "\"/>" + chairLeg(x + 2, top)
+                        + chairLeg(x + w - 6, top);
+            }
             case "db" -> {
                 String mode = text(pr, "mode");
                 return dumbbell(ref(pr.get("at"), j), number(pr, "deg", 0), mode == null ? "end" : mode);
@@ -278,6 +290,16 @@ public final class FigureRenderer {
                 return "";
             }
         }
+    }
+
+    private static String backrest(double x, double top) {
+        return "<rect x=\"" + num(x) + "\" y=\"" + num(top - 40) + "\" width=\"5\" height=\"40\" rx=\"2\" fill=\""
+                + WOOD + "\"/>";
+    }
+
+    private static String chairLeg(double x, double top) {
+        return "<rect x=\"" + num(x) + "\" y=\"" + num(top + 6) + "\" width=\"4\" height=\"" + num(FLOOR - top - 6)
+                + "\" fill=\"" + WOOD + "\"/>";
     }
 
     private static List<double[]> bandPath(JsonNode pr, JsonNode start, Map<String, double[]> j) {

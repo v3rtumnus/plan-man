@@ -49,7 +49,10 @@ class MediaSeederTest {
 
         List<Exercise> all = exerciseRepository.findAllByOrderById();
         assertThat(all).allMatch(Exercise::hasImages);
-        assertThat(mediaRepository.findAll()).hasSize(78);
+        // 45 exercises × 2, minus two identical poses stored once (Nordic upright, Copenhagen hips down)
+        assertThat(mediaRepository.findAll()).hasSize(88);
+        assertThat(exerciseRepository.findBySlug("nordic-curl").orElseThrow().getImageStart().getId())
+                .isEqualTo(exerciseRepository.findBySlug("nordic-curl-full").orElseThrow().getImageEnd().getId());
         Exercise pushUp = exerciseRepository.findBySlug("push-up").orElseThrow();
         Media start = pushUp.getImageStart();
         assertThat(start.getSource()).isEqualTo(MediaSource.FREE_EXERCISE_DB);
@@ -66,7 +69,7 @@ class MediaSeederTest {
 
         // idempotent: nothing changes the second time
         assertThat(seeder.seed()).isZero();
-        assertThat(mediaRepository.findAll()).hasSize(78);
+        assertThat(mediaRepository.findAll()).hasSize(88);
     }
 
     @Test

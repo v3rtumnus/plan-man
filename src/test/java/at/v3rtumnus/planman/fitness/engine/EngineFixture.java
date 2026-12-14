@@ -29,6 +29,8 @@ import java.util.stream.IntStream;
 final class EngineFixture {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
+    /** Changesets after 1_43 that add catalog rows in their own folder. */
+    private static final List<String> LATER_SEEDS = List.of("1_45/");
     static final Catalog CATALOG = loadCatalog();
     static final List<String> STEPS = List.of("2.5", "3.5", "4.5", "5.5", "6.5", "8", "9", "10", "11.5", "13.5", "16",
             "18", "20.5", "22.5", "24");
@@ -90,7 +92,8 @@ final class EngineFixture {
                 db("floor-press", "10", 10), bandState("face-pull-seated", "Grün", 1, 15),
                 db("hip-thrust-sofa", "16", 12), hold("plank", 45), db("romanian-deadlift", "13.5", 10),
                 bodyweight("dead-bug", 8), db("seated-shoulder-press", "8", 10),
-                bandState("band-external-rotation", "Grün", 1, 15), db("bulgarian-split-squat", "11.5", 8))) {
+                bandState("band-external-rotation", "Grün", 1, 15), db("bulgarian-split-squat", "11.5", 8),
+                hold("copenhagen-plank-short", 20), bodyweight("nordic-curl-partial", 6))) {
             states.put(s.exercise(), s);
         }
         return states;
@@ -140,7 +143,7 @@ final class EngineFixture {
         List<PainFlag> painFlags = new ArrayList<>();
         Set<String> unlocked = new HashSet<>();
         Map<String, String> trackRungs = new HashMap<>(Map.of("PULLDOWN", "band-overhead-pulldown",
-                "PUSH_UP", "push-up"));
+                "PUSH_UP", "push-up", "SHOULDER_ROTATION", "band-external-rotation"));
         Integer pushUpMax = 15;
 
         In state(ExerciseState state) {
@@ -219,7 +222,18 @@ final class EngineFixture {
     }
 
     /** Minimal CSV reader: quoted fields with doubled quotes, no line breaks inside fields; NULL → null. */
+    /** Rows of a seed CSV plus the same file of every later seed changeset. */
     static List<Map<String, String>> csv(String file) {
+        List<Map<String, String>> rows = new ArrayList<>(readCsv(file));
+        for (String folder : LATER_SEEDS) {
+            if (EngineFixture.class.getResource("/db/changelog/fitness/" + folder + file) != null) {
+                rows.addAll(readCsv(folder + file));
+            }
+        }
+        return rows;
+    }
+
+    private static List<Map<String, String>> readCsv(String file) {
         try (BufferedReader reader = new BufferedReader(new InputStreamReader(
                 EngineFixture.class.getResourceAsStream("/db/changelog/fitness/" + file), StandardCharsets.UTF_8))) {
             List<String> header = fields(reader.readLine());
