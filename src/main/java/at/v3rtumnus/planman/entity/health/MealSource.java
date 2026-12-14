@@ -10,6 +10,6 @@ public enum MealSource {
     REPEAT,
     /** Entered by hand on the review form. */
     MANUAL,
-    /** Scanned barcode (Open Food Facts or your saved correction), then reviewed (H7). */
+    /** Scanned barcode (H7, removed 2026-12-14); kept so older meals still load. */
     BARCODE
 }

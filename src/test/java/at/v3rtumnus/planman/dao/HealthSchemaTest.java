@@ -32,7 +32,7 @@ class HealthSchemaTest {
      * Columns as created by the health changelogs 1_33–1_35 (1_33/1_34 checked against MariaDB on
      * 2026-11-08; 1_35 adds workout and health_day.football_cancelled and drops
      * health_goal.freeletics_bonus_kcal; 1_36 drops exercise and exercise_weight again; 1_42 drops
-     * health_day.resting_hr and sleep_minutes).
+     * health_day.resting_hr and sleep_minutes; 1_44 drops food).
      */
     private static final Map<String, Set<String>> CHANGELOG = Map.of(
             "health_day", Set.of("id", "user_profile_id", "day_date", "health_goal_id", "kcal_target", "protein_target_g",
@@ -57,10 +57,7 @@ class HealthSchemaTest {
                     "football_played", "training_kcal", "weight_trend_kg", "weight_change_kg", "weekly_rate_kg", "waist_cm",
                     "waist_change_cm", "push_ups", "goal_check", "goal_status", "headline", "feedback", "goal_reason",
                     "proposed_kcal_target", "proposed_protein_target_g", "proposed_target_date", "proposal_reason",
-                    "feedback_status", "model", "feedback_at", "error", "decision", "decided_at", "created_at"),
-            // 1_41
-            "food", Set.of("barcode", "name", "brand", "kcal_per_100g", "protein_per_100g", "carbs_per_100g",
-                    "fat_per_100g", "serving_g", "serving_hint", "source", "updated_at"));
+                    "feedback_status", "model", "feedback_at", "error", "decision", "decided_at", "created_at"));
 
     @MockitoBean
     private CacheManager cacheManager;
@@ -76,7 +73,7 @@ class HealthSchemaTest {
             Set<String> actual = columns.stream().map(c -> c.toLowerCase(Locale.ROOT)).collect(Collectors.toSet());
             assertThat(actual).as(table).isEqualTo(expected);
         });
-        for (String dropped : List.of("exercise", "exercise_weight")) {
+        for (String dropped : List.of("exercise", "exercise_weight", "food")) {
             assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLES WHERE LOWER(TABLE_NAME) = ?",
                     Integer.class, dropped)).as(dropped).isZero();
         }
