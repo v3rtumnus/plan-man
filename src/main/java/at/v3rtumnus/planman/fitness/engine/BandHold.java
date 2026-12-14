@@ -1,4 +1,4 @@
-package at.v3rtumnus.planman.fitness.catalog.entity;
+package at.v3rtumnus.planman.fitness.engine;
 
 /** Where a band is held (D15); shown as a badge. */
 public enum BandHold {

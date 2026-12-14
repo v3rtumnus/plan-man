@@ -1,4 +1,4 @@
-package at.v3rtumnus.planman.fitness.catalog.entity;
+package at.v3rtumnus.planman.fitness.engine;
 
 /** How an exercise is loaded and progressed. */
 public enum ExerciseLoadModel {

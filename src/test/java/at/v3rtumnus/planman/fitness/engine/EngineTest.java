@@ -1,0 +1,325 @@
+package at.v3rtumnus.planman.fitness.engine;
+
+import at.v3rtumnus.planman.fitness.engine.Engine.LogOutcome;
+import at.v3rtumnus.planman.fitness.engine.EngineEvent.Type;
+import at.v3rtumnus.planman.fitness.engine.PlannedSession.AssessmentMode;
+import at.v3rtumnus.planman.fitness.engine.PlannedSession.PlannedExercise;
+import at.v3rtumnus.planman.fitness.engine.SessionLog.FlagAnswer;
+import at.v3rtumnus.planman.fitness.engine.SessionLog.NewPainFlag;
+import at.v3rtumnus.planman.fitness.engine.SessionLog.SetResult;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+import static at.v3rtumnus.planman.fitness.engine.EngineFixture.*;
+import static org.assertj.core.api.Assertions.assertThat;
+
+class EngineTest {
+
+    private static SetResult ramp(String exercise, Load load, int reps, int rir, int step) {
+        return new SetResult(0, exercise, step + 1, reps, rir, null, null, load, step);
+    }
+
+    private static PlannedExercise exercise(PlannedSession session, String slug) {
+        return session.exercises().stream().filter(e -> e.exercise().equals(slug)).findFirst().orElseThrow();
+    }
+
+    @Test
+    @DisplayName("T27 unlock: rung READY, event, plan unchanged, progress bar full")
+    void unlock() {
+        In in = new In();
+        EngineInput input = in.build();
+        PlannedSession served = served(planned("bulgarian-split-squat", Load.dumbbell("11.5"), 2));
+
+        LogOutcome outcome = Engine.applyLog(input, served, log(WEDNESDAY,
+                sets("bulgarian-split-squat", Load.dumbbell("11.5"), 1, 12, 12)));
+
+        assertThat(outcome.unlocked()).containsExactly("single-leg-box-squat");
+        assertThat(outcome.events()).filteredOn(e -> e.type() == Type.UNLOCKED).singleElement()
+                .extracting(EngineEvent::messageDe).isEqualTo("Einbeinige Kniebeuge zum Sofa: freigeschaltet.");
+        assertThat(outcome.templates()).isEqualTo(input.templates());
+        in.unlocked.addAll(outcome.unlocked());
+        Tracks.TrackView track = Tracks.track(in.build(), "KNEE_UNILATERAL");
+        assertThat(track.progress()).isEqualTo(new Tracks.Progress(1, "Einbeinige Kniebeuge zum Sofa bereit"));
+
+        LogOutcome again = Engine.applyLog(in.build(), served, log(WEDNESDAY,
+                sets("bulgarian-split-squat", Load.dumbbell("11.5"), 1, 12, 12)));
+        assertThat(again.events()).noneMatch(e -> e.type() == Type.UNLOCKED);
+    }
+
+    @Test
+    @DisplayName("A variation switch moves every slot of the exercise (T26 plank → side plank)")
+    void switchUpdatesTemplates() {
+        In in = new In().state(hold("plank", 60));
+        PlannedSession served = served(planned("plank", Load.NONE, 2));
+
+        LogOutcome outcome = Engine.applyLog(in.build(), served, log(WEDNESDAY, holds("plank", 10, 60, 60)));
+
+        assertThat(outcome.templates().get("A").slots()).extracting(Template.Slot::exercise).contains("side-plank")
+                .doesNotContain("plank");
+        assertThat(outcome.states().get("side-plank").calibrating()).isTrue();
+        assertThat(outcome.unlocked()).contains("side-plank");
+        assertThat(outcome.events()).extracting(EngineEvent::type).containsExactly(Type.VARIATION_SWITCH,
+                Type.UNLOCKED);
+    }
+
+    @Test
+    @DisplayName("Exercises without a state get one; unlogged exercises stay as they were")
+    void missingState() {
+        In in = new In();
+        in.states.remove("floor-press");
+        PlannedSession served = served(planned("floor-press", Load.dumbbell("5.5"), 2),
+                planned("face-pull-seated", band("Grün", 1), 2));
+
+        LogOutcome outcome = Engine.applyLog(in.build(), served, log(WEDNESDAY,
+                sets("floor-press", Load.dumbbell("5.5"), 2, 9, 8)));
+
+        assertThat(outcome.states().get("floor-press").calibrating()).isFalse();
+        assertThat(outcome.states().get("floor-press").bestE1rm()).isNotNull();
+        assertThat(outcome.states().get("face-pull-seated")).isEqualTo(in.states.get("face-pull-seated"));
+    }
+
+    @Test
+    @DisplayName("T13 two pain-free answers resolve the flag; affected exercises one step below")
+    void painResolved() {
+        In in = new In();
+        PainFlag flag = new PainFlag(7, PainLocation.SHOULDER, PainSide.RIGHT, 2, "seated-shoulder-press",
+                WEDNESDAY.minusDays(7), 0, null);
+        in.painFlags.add(flag);
+        PainFlag other = new PainFlag(9, PainLocation.KNEE, PainSide.LEFT, 1, null, WEDNESDAY.minusDays(7), 0, null);
+        in.painFlags.add(other);
+        PlannedSession served = served(planned("one-arm-row", Load.dumbbell("13.5"), 2));
+        SessionLog noPain = new SessionLog(WEDNESDAY, List.of(), 5, 0, List.of(), List.of(new FlagAnswer(7, false)));
+
+        LogOutcome first = Engine.applyLog(in.build(), served, noPain);
+        assertThat(first.painFlags()).containsExactly(flag.withPainFreeSessions(1), other);
+
+        in.painFlags.set(0, first.painFlags().getFirst());
+        LogOutcome second = Engine.applyLog(in.build(), served, noPain);
+        assertThat(second.painFlags().getFirst().resolvedOn()).isEqualTo(WEDNESDAY);
+        assertThat(second.states().get("seated-shoulder-press").load()).isEqualTo(Load.dumbbell("6.5"));
+        assertThat(second.states().get("floor-press").load()).isEqualTo(Load.dumbbell("9"));
+        assertThat(second.events()).filteredOn(e -> e.type() == Type.PAIN_RESOLVED).singleElement()
+                .extracting(EngineEvent::messageDe).isEqualTo(
+                        "Schulter rechts: schmerzfrei, wieder Floor Press 2 × 9 kg, Schulterdrücken sitzend 2 × 6,5 kg.");
+
+        SessionLog stillPainful = new SessionLog(WEDNESDAY, List.of(), 5, 0, List.of(),
+                List.of(new FlagAnswer(7, true)));
+        assertThat(Engine.applyLog(in.build(), served, stillPainful).painFlags().getFirst().painFreeSessions())
+                .isZero();
+        in.painFlags.set(0, second.painFlags().getFirst());
+        assertThat(Engine.applyLog(in.build(), served, noPain).painFlags().getFirst())
+                .isEqualTo(second.painFlags().getFirst());
+    }
+
+    @Test
+    @DisplayName("Resolving a flag that affects nothing in the plan")
+    void painResolvedWithoutExercises() {
+        In in = new In();
+        in.painFlags.add(new PainFlag(2, PainLocation.OTHER, PainSide.NONE, 1, null, WEDNESDAY, 1, null));
+        PlannedSession served = served(planned("one-arm-row", Load.dumbbell("13.5"), 2));
+
+        LogOutcome outcome = Engine.applyLog(in.build(), served, new SessionLog(WEDNESDAY, List.of(), 5, 0, List.of(),
+                List.of(new FlagAnswer(2, false))));
+
+        assertThat(outcome.events()).extracting(EngineEvent::messageDe).containsExactly("Sonstiges: schmerzfrei.");
+        assertThat(outcome.states()).isEqualTo(in.states);
+    }
+
+    @Test
+    @DisplayName("T14 new pain flags; severity 3 asks for a doctor")
+    void newPainFlags() {
+        PlannedSession served = served(planned("goblet-squat", Load.dumbbell("16"), 2));
+        SessionLog log = new SessionLog(WEDNESDAY, sets("goblet-squat", Load.dumbbell("16"), 2, 10, 10), 7, 2,
+                List.of(new NewPainFlag(PainLocation.KNEE, PainSide.LEFT, 3, "goblet-squat"),
+                        new NewPainFlag(PainLocation.WRIST, PainSide.NONE, 1, null)), List.of());
+
+        LogOutcome outcome = Engine.applyLog(new In().build(), served, log);
+
+        assertThat(outcome.painFlags()).extracting(PainFlag::id, PainFlag::severity, PainFlag::since)
+                .containsExactly(org.assertj.core.groups.Tuple.tuple(0L, 3, WEDNESDAY),
+                        org.assertj.core.groups.Tuple.tuple(0L, 1, WEDNESDAY));
+        assertThat(outcome.events()).filteredOn(e -> e.type() == Type.PAIN_SEVERE || e.type() == Type.PAIN_FLAG)
+                .extracting(EngineEvent::messageDe).containsExactly(
+                        "Schmerz gemeldet: Knie links. Im Zweifel ärztlich abklären.",
+                        "Schmerz gemeldet: Handgelenk.");
+    }
+
+    @Test
+    @DisplayName("T20 assessment: floor press ramp → start 10 kg, range 8–12, target 10")
+    void assessmentRamp() {
+        In in = assessmentInput();
+        PlannedSession ea = Engine.upcoming(in.build(), WEDNESDAY).getFirst();
+
+        LogOutcome outcome = Engine.applyLog(in.build(), ea, new SessionLog(WEDNESDAY, List.of(
+                ramp("floor-press", Load.dumbbell("6.5"), 12, 6, 0), ramp("floor-press", Load.dumbbell("9"), 12, 4, 2),
+                ramp("floor-press", Load.dumbbell("10"), 12, 2, 3)), 6, 0, List.of(), List.of()));
+
+        ExerciseState floor = outcome.states().get("floor-press");
+        assertThat(floor.load()).isEqualTo(Load.dumbbell("10"));
+        assertThat(floor.targetReps()).isEqualTo(10);
+        assertThat(floor.repMin()).isEqualTo(8);
+        assertThat(floor.repMax()).isEqualTo(12);
+        assertThat(floor.bestE1rm()).isEqualByComparingTo("14.67");
+        assertThat(outcome.events()).extracting(EngineEvent::messageDe)
+                .containsExactly("Floor Press: Start 2 × 10 kg · 10 Wdh.");
+        assertThat(outcome.block()).isNull();
+        assertThat(outcome.templates()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("Assessment sessions: ladders and jump tables decided by the engine")
+    void assessmentSessions() {
+        In in = assessmentInput();
+        List<PlannedSession> upcoming = Engine.upcoming(in.build(), WEDNESDAY);
+
+        assertThat(upcoming).extracting(PlannedSession::titleDe).containsExactly("Einstufung A", "Einstufung B");
+        PlannedSession ea = upcoming.getFirst();
+        assertThat(ea.blocks()).extracting(b -> b.exercises().stream().map(PlannedExercise::exercise).toList())
+                .containsExactly(List.of("goblet-squat", "one-arm-row"), List.of("floor-press", "face-pull-seated"),
+                        List.of("plank"));
+        PlannedSession.AssessmentProtocol goblet = exercise(ea, "goblet-squat").assessment();
+        assertThat(goblet.mode()).isEqualTo(AssessmentMode.RAMP);
+        assertThat(goblet.ladder()).extracting(Load::kg).extracting(BigDecimal::toPlainString)
+                .containsExactly("8", "9", "10", "11.5", "13.5", "16", "18");
+        assertThat(goblet.jump()).containsExactly(new PlannedSession.Jump(6, 2), new PlannedSession.Jump(4, 1),
+                new PlannedSession.Jump(0, 0));
+        assertThat(goblet.targetReps()).isEqualTo(12);
+        assertThat(goblet.maxSets()).isEqualTo(4);
+        assertThat(exercise(ea, "face-pull-seated").assessment().ladder()).hasSize(7).first()
+                .isEqualTo(band("Grün", 1));
+        assertThat(exercise(ea, "plank").assessment().mode()).isEqualTo(AssessmentMode.MAX_HOLD);
+        assertThat(ea.notices()).extracting(PlannedSession.Notice::kind)
+                .containsExactly(PlannedSession.NoticeKind.ASSESSMENT);
+        PlannedSession eb = upcoming.get(1);
+        assertThat(exercise(eb, "push-up").assessment().mode()).isEqualTo(AssessmentMode.MAX_REPS);
+        assertThat(eb.blocks().getFirst().superset()).isFalse();
+
+        in.gear = gear(java.util.Set.of("FLOOR"));
+        PlannedSession bodyweightOnly = Engine.upcoming(in.build(), WEDNESDAY).getFirst();
+        assertThat(bodyweightOnly.exercises()).extracting(PlannedExercise::exercise).containsExactly("plank");
+        assertThat(Assessment.ladder(new Gear(java.util.Set.of(), List.of(), List.of(), null),
+                CATALOG.get("goblet-squat"), "8")).isEmpty();
+    }
+
+    @Test
+    @DisplayName("Assessment A + B → start values, derived exercises, block 1 and the first plans")
+    void assessmentFlow() {
+        In in = assessmentInput();
+        PlannedSession ea = Engine.upcoming(in.build(), WEDNESDAY).getFirst();
+        LogOutcome a = Engine.applyLog(in.build(), ea, new SessionLog(WEDNESDAY, List.of(
+                ramp("goblet-squat", Load.dumbbell("8"), 12, 6, 0),
+                ramp("goblet-squat", Load.dumbbell("11.5"), 12, 4, 2),
+                ramp("goblet-squat", Load.dumbbell("13.5"), 12, 2, 3),
+                ramp("one-arm-row", Load.dumbbell("8"), 12, 3, 0),
+                ramp("floor-press", Load.dumbbell("8"), 12, 3, 0),
+                ramp("face-pull-seated", band("Grün", 1), 20, 6, 0),
+                ramp("face-pull-seated", band("Blau", 1), 20, 2, 1),
+                new SetResult(0, "plank", 1, null, null, 60, 0, Load.NONE, null)), 7, 1, List.of(), List.of()));
+
+        assertThat(a.states().get("goblet-squat")).extracting(ExerciseState::load, ExerciseState::targetReps)
+                .containsExactly(Load.dumbbell("13.5"), 11);
+        assertThat(a.states().get("one-arm-row")).extracting(ExerciseState::load, ExerciseState::targetReps)
+                .containsExactly(Load.dumbbell("8"), 10);
+        assertThat(a.states().get("face-pull-seated")).extracting(ExerciseState::load, ExerciseState::targetReps)
+                .containsExactly(band("Blau", 1), 17);
+        assertThat(a.states().get("plank").targetSeconds()).isEqualTo(40);
+
+        in.states.putAll(a.states());
+        in.history = new Scheduler.History(List.of(WEDNESDAY), 1, "EA", 1);
+        PlannedSession eb = Engine.upcoming(in.build(), WEDNESDAY.plusDays(2)).getFirst();
+        LocalDate friday = WEDNESDAY.plusDays(2);
+        LogOutcome b = Engine.applyLog(in.build(), eb, new SessionLog(friday, List.of(
+                ramp("romanian-deadlift", Load.dumbbell("8"), 12, 5, 0),
+                ramp("romanian-deadlift", Load.dumbbell("11.5"), 12, 3, 2),
+                ramp("seated-shoulder-press", Load.dumbbell("5.5"), 12, 4, 0),
+                ramp("seated-shoulder-press", Load.dumbbell("6.5"), 12, 2, 1),
+                ramp("band-external-rotation", band("Grün", 1), 20, 3, 0),
+                new SetResult(0, "push-up", 1, 18, null, null, null, Load.NONE, null),
+                new SetResult(0, "romanian-deadlift", 3, null, null, null, null, null, null)), 7, 1, List.of(),
+                List.of()));
+
+        assertThat(b.states().get("romanian-deadlift").load()).isEqualTo(Load.dumbbell("11.5"));
+        assertThat(b.states().get("seated-shoulder-press")).extracting(ExerciseState::load, ExerciseState::targetReps)
+                .containsExactly(Load.dumbbell("6.5"), 10);
+        assertThat(b.states().get("band-external-rotation").load()).isEqualTo(band("Grün", 1));
+        assertThat(b.states().get("hip-thrust-sofa")).extracting(ExerciseState::load, ExerciseState::calibrating)
+                .containsExactly(Load.dumbbell("13.5"), true);
+        assertThat(b.states().get("bulgarian-split-squat").load()).isEqualTo(Load.dumbbell("5.5"));
+        assertThat(b.states().get("dead-bug")).extracting(ExerciseState::targetReps, ExerciseState::calibrating)
+                .containsExactly(8, true);
+        assertThat(b.states().get("push-up").targetReps()).isEqualTo(10);
+        assertThat(b.pushUpMax()).isEqualTo(18);
+        assertThat(b.trackRungs()).containsEntry("PUSH_UP", "push-up").containsEntry("PULLDOWN",
+                "band-overhead-pulldown");
+        assertThat(b.unlocked()).containsExactly("push-up");
+        assertThat(b.block()).isEqualTo(new EngineInput.TrainingBlock(1, friday.plusDays(1), 6));
+        assertThat(b.templates()).containsOnlyKeys("A", "B");
+        assertThat(b.events()).extracting(EngineEvent::type).contains(Type.PUSH_UP_TEST, Type.FIRST_BLOCK);
+
+        in.states.clear();
+        in.states.putAll(b.states());
+        in.templates.putAll(b.templates());
+        in.block = b.block();
+        in.trackRungs.putAll(b.trackRungs());
+        in.history = new Scheduler.History(List.of(WEDNESDAY, friday), 2, "EB", 2);
+        List<PlannedSession> first = Engine.upcoming(in.build(), friday.plusDays(1));
+        assertThat(first).extracting(PlannedSession::templateCode).containsExactly("A", "B", "A");
+        assertThat(first.getFirst().suggestedDate()).isEqualTo(friday.plusDays(2));
+        assertThat(first.getFirst().blocks()).extracting(PlannedSession.Block::rounds).containsOnly(2);
+        assertThat(first.getFirst().notices()).extracting(PlannedSession.Notice::textDe)
+                .containsExactly("Neu: Hip Thrust an der Sofakante · Gewicht prüfen.");
+    }
+
+    @Test
+    @DisplayName("Push-up test results pick the push-up rung")
+    void pushUpRungs() {
+        assertThat(Assessment.pushUpRung(5)).isEqualTo("incline-push-up");
+        assertThat(Assessment.pushUpRung(20)).isEqualTo("push-up");
+        assertThat(Assessment.pushUpRung(26)).isEqualTo("feet-elevated-push-up");
+    }
+
+    @Test
+    @DisplayName("A re-assessment keeps the existing plans")
+    void reassessment() {
+        In in = new In();
+        PlannedSession eb = Engine.upcoming(assessmentInput().build(), WEDNESDAY).get(1);
+
+        LogOutcome outcome = Engine.applyLog(in.build(), eb, new SessionLog(WEDNESDAY, List.of(
+                new SetResult(0, "push-up", 1, 26, null, null, null, Load.NONE, null)), 5, 0, List.of(), List.of()));
+
+        assertThat(outcome.block()).isNull();
+        assertThat(outcome.templates()).isEqualTo(in.templates);
+        assertThat(outcome.trackRungs()).containsEntry("PUSH_UP", "feet-elevated-push-up");
+        assertThat(outcome.unlocked()).contains("feet-elevated-push-up", "pike-push-up");
+    }
+
+    private static In assessmentInput() {
+        In in = new In();
+        in.history = Scheduler.History.NONE;
+        in.block = null;
+        in.templates = new HashMap<>();
+        in.states = new HashMap<>();
+        in.trackRungs = new HashMap<>();
+        in.painFlags = new ArrayList<>();
+        in.pushUpMax = null;
+        return in;
+    }
+
+    @Test
+    void currentRung() {
+        EngineInput in = new In().build();
+        assertThat(in.currentRung("ROW")).isEqualTo("one-arm-row");
+        assertThat(in.currentRung("PUSH_UP")).isEqualTo("push-up");
+        assertThat(in.currentRung("OHP_BW")).isNull();
+        assertThat(new EngineInput.TrainingBlock(1, WEDNESDAY, 6).week(WEDNESDAY.minusDays(3))).isEqualTo(1);
+        assertThat(new EngineInput.TrainingBlock(1, WEDNESDAY, 6).week(WEDNESDAY.plusDays(14))).isEqualTo(3);
+        assertThat(Map.of()).isEmpty();
+    }
+}

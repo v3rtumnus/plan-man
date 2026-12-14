@@ -1,4 +1,4 @@
-package at.v3rtumnus.planman.fitness.catalog.entity;
+package at.v3rtumnus.planman.fitness.engine;
 
 /** Edge of the variation graph. */
 public enum VariationKind {

@@ -41,10 +41,14 @@ class FitnessArchitectureTest {
                     .as("reside in fitness outside fitness.events"))
             .allowEmptyShould(true);
 
+    /**
+     * Pure Java. Lombok is allowed because it only generates source: its {@code @Generated} marker (which JaCoCo
+     * reads) has class retention, so nothing of Lombok is needed at run time.
+     */
     @ArchTest
     static final ArchRule engineDependsOnJdkOnly = classes()
             .that().resideInAPackage(ENGINE)
-            .should().onlyDependOnClassesThat().resideInAnyPackage("java..", ENGINE)
+            .should().onlyDependOnClassesThat().resideInAnyPackage("java..", "lombok", ENGINE)
             .allowEmptyShould(true);
 
     @ArchTest

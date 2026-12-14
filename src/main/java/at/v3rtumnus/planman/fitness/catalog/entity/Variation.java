@@ -1,5 +1,6 @@
 package at.v3rtumnus.planman.fitness.catalog.entity;
 
+import at.v3rtumnus.planman.fitness.engine.VariationKind;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;

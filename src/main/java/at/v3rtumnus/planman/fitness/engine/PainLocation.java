@@ -1,0 +1,39 @@
+package at.v3rtumnus.planman.fitness.engine;
+
+import java.util.EnumSet;
+import java.util.Set;
+
+/** Where it hurts, and which movement patterns load that place (§ 4.7). */
+public enum PainLocation {
+    SHOULDER("Schulter", EnumSet.of(MovementPattern.V_PUSH, MovementPattern.H_PUSH, MovementPattern.V_PULL)),
+    ELBOW("Ellbogen", EnumSet.of(MovementPattern.H_PUSH, MovementPattern.V_PUSH, MovementPattern.H_PULL, MovementPattern.V_PULL)),
+    WRIST("Handgelenk", EnumSet.of(MovementPattern.H_PUSH, MovementPattern.V_PUSH)),
+    NECK("Nacken", EnumSet.of(MovementPattern.V_PUSH)),
+    UPPER_BACK("Oberer Rücken", EnumSet.of(MovementPattern.H_PULL, MovementPattern.V_PULL)),
+    /** Hip patterns, plus knee exercises with dumbbells (axial load). */
+    LOWER_BACK("Unterer Rücken", EnumSet.of(MovementPattern.HIP)),
+    HIP("Hüfte", EnumSet.of(MovementPattern.HIP, MovementPattern.KNEE)),
+    KNEE("Knie", EnumSet.of(MovementPattern.KNEE)),
+    ANKLE("Sprunggelenk", EnumSet.of(MovementPattern.KNEE)),
+    OTHER("Sonstiges", EnumSet.noneOf(MovementPattern.class));
+
+    private final String labelDe;
+    private final Set<MovementPattern> patterns;
+
+    PainLocation(String labelDe, Set<MovementPattern> patterns) {
+        this.labelDe = labelDe;
+        this.patterns = patterns;
+    }
+
+    public String labelDe() {
+        return labelDe;
+    }
+
+    /** Does an exercise of this kind load the place? Prehab and warm-up never count by pattern. */
+    public boolean loads(Catalog.Exercise exercise) {
+        if (this == LOWER_BACK && exercise.pattern() == MovementPattern.KNEE && exercise.dumbbells() > 0) {
+            return true;
+        }
+        return patterns.contains(exercise.pattern());
+    }
+}

@@ -114,9 +114,9 @@ class MediaSeederTest {
         Exercise own = new Exercise();
         own.setSlug("own-exercise");
         own.setNameDe("Eigene Übung");
-        own.setPattern(at.v3rtumnus.planman.fitness.catalog.entity.MovementPattern.CORE);
-        own.setLoadModel(at.v3rtumnus.planman.fitness.catalog.entity.ExerciseLoadModel.BODYWEIGHT);
-        own.setLaterality(at.v3rtumnus.planman.fitness.catalog.entity.Laterality.BILATERAL);
+        own.setPattern(at.v3rtumnus.planman.fitness.engine.MovementPattern.CORE);
+        own.setLoadModel(at.v3rtumnus.planman.fitness.engine.ExerciseLoadModel.BODYWEIGHT);
+        own.setLaterality(at.v3rtumnus.planman.fitness.engine.Laterality.BILATERAL);
         own.setDifficulty(1);
         exerciseRepository.save(own);
 

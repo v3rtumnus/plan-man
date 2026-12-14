@@ -1,5 +1,9 @@
 package at.v3rtumnus.planman.fitness.catalog.entity;
 
+import at.v3rtumnus.planman.fitness.engine.BandHold;
+import at.v3rtumnus.planman.fitness.engine.Laterality;
+import at.v3rtumnus.planman.fitness.engine.ExerciseLoadModel;
+import at.v3rtumnus.planman.fitness.engine.MovementPattern;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;

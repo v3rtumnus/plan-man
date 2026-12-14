@@ -1,0 +1,51 @@
+package at.v3rtumnus.planman.fitness.engine;
+
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * Everything the engine decides from (§ 4.1). Same input → same output.
+ *
+ * @param block      the current training block, null before the first plan
+ * @param templates  plans A and B by code, empty before the first plan
+ * @param states     progression state by exercise slug
+ * @param unlocked   rungs whose unlock rule held once ({@code READY})
+ * @param trackRungs current rung of tracks without a template slot (push-up track, pulldown in the warm-up)
+ * @param pushUpMax  last push-up test result, null if none
+ */
+public record EngineInput(Catalog catalog, Gear gear, Scheduler.Settings settings, Scheduler.Calendar calendar,
+                          Scheduler.History history, TrainingBlock block, Map<String, Template> templates,
+                          Map<String, ExerciseState> states, List<PainFlag> painFlags, Set<String> unlocked,
+                          Map<String, String> trackRungs, Integer pushUpMax) {
+
+    public EngineInput {
+        templates = Map.copyOf(templates);
+        states = Map.copyOf(states);
+        painFlags = List.copyOf(painFlags);
+        unlocked = Set.copyOf(unlocked);
+        trackRungs = Map.copyOf(trackRungs);
+    }
+
+    /** A block of {@code weeks} weeks; the last one is the deload week. */
+    public record TrainingBlock(int number, LocalDate startsOn, int weeks) {
+
+        public static final int DEFAULT_WEEKS = 6;
+
+        /** Block week of a date, 1-based (dates before the start count as week 1). */
+        public int week(LocalDate date) {
+            long days = ChronoUnit.DAYS.between(startsOn, date);
+            return days < 0 ? 1 : (int) (days / 7) + 1;
+        }
+    }
+
+    /** The current rung of a track: its exercise in plan A or B, else the stored one. */
+    public String currentRung(String trackCode) {
+        return templates.values().stream().flatMap(t -> t.slots().stream())
+                .filter(s -> trackCode.equals(s.trackCode()) && catalog.get(s.exercise()).trackCode() != null
+                        && trackCode.equals(catalog.get(s.exercise()).trackCode()))
+                .map(Template.Slot::exercise).findFirst().orElse(trackRungs.get(trackCode));
+    }
+}

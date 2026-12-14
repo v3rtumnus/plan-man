@@ -1,7 +1,8 @@
 # Fitness module (plan-man) + training app — implementation plan
 
-Status: final (2026-12-13); phase 0 done and deployed (2026-12-13); phase 1a built on branch `fitness-plan`
-(2026-12-14), not yet deployed (see *Phase 1a: as built*).
+Status: final (2026-12-13); phase 0 done and deployed (2026-12-13); phase 1a deployed (2026-12-14, see *Phase 1a:
+as built*); phase 1b built on branch `fitness-plan` (2026-12-14, see *Phase 1b: as built*), nothing to deploy (no
+caller yet).
 
 | File | Content |
 |---|---|
@@ -46,6 +47,35 @@ Differences from this plan, decided while building:
   *+ Übung* and own photo upload (later, when wanted).
 - `free-exercise-db` *Split_Squats* is a jumping split squat in the photos; kept, replace with an own photo if it
   bothers.
+
+### Phase 1b: as built (2026-12-14)
+
+Package `fitness.engine`: pure Java (ArchUnit: `java..` and Lombok's class-retention `@Generated` only), facade
+`Engine.upcoming(input, today)` / `Engine.applyLog(input, served, log)`; no persistence, nothing calls it yet (1c).
+Golden tests run on the real seed CSVs (`EngineFixture`), not JSON fixtures. Differences from this plan:
+
+- **Covered**: T1–T4, T7–T14, T17–T20, T22, T23, T26, T27, T31, plus T5 (ceiling → technique → harder variation,
+  built early because the hold path needs the same switch). **T21** (idempotent log) moves to 1c, it is an API
+  property. T12 "flag in review input" and T14 "notification" become engine events here; delivery is 1c/1e.
+- **Ordering**: the lead superset (lowest main group) stays first; then the cheapest order by re-dials, place changes
+  and a penalty per main superset placed after a secondary one. Pure cost would put the shoulder press or floor press
+  first, contrary to T19 and the § 4.5 example.
+- **Non-preferred days** are suggested only if they don't cost a preferred day (next preferred day still ≥ 2 days
+  later), or if the preferred days left in the week can't reach the target; never once the week target is reached.
+  This is how T9 (*Fällt aus* → Monday) and the § 4.3 pseudo-code fit together.
+- **Push-up test rules** (incline → push-up → feet elevated, pike) are checked only in the session that ran the test,
+  else every log would announce them again.
+- **Default plans** fall back to the hardest eligible lower rung when equipment is missing; if that breaks the pairing
+  rule, the first exercise of the superset goes further down (no chair: Bulgarian → split squat next to the row).
+- **Exercises without state** start at the step nearest 8 kg (one dumbbell) or 5 kg (two; ties go lighter), lowest band at grip 1,
+  calibrating with a notice. Pain swaps to an alternative use its own state if it has one, else the original load
+  scaled by the edge's load factor, then one step lighter.
+- **Current rungs** of tracks without a template slot (`PULLDOWN`, `PUSH_UP`) are an input map `trackRungs`
+  (stored in 1c). The pulldown rung is warm-up only; it does not progress from logs yet (warm-up isn't logged).
+- **Enums** `MovementPattern`, `ExerciseLoadModel`, `Laterality`, `BandHold`, `VariationKind` moved from
+  `catalog.entity` to `engine` (the engine must not see JPA).
+- **Not yet**: stall ladder below the ceiling (T6), deload, volume, PRs (phase 2); the pain flag's planned
+  follow-up beyond "still painful?" (phase 2).
 
 ### First use (end of phase 1e)
 

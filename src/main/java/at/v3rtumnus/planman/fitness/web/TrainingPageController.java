@@ -5,7 +5,7 @@ import at.v3rtumnus.planman.fitness.catalog.CatalogService;
 import at.v3rtumnus.planman.fitness.catalog.EquipmentService;
 import at.v3rtumnus.planman.fitness.catalog.EquipmentService.BandInput;
 import at.v3rtumnus.planman.fitness.catalog.dto.ExerciseForm;
-import at.v3rtumnus.planman.fitness.catalog.entity.BandHold;
+import at.v3rtumnus.planman.fitness.engine.BandHold;
 import at.v3rtumnus.planman.fitness.catalog.entity.Equipment;
 import at.v3rtumnus.planman.fitness.catalog.entity.EquipmentLoadModel;
 import at.v3rtumnus.planman.fitness.catalog.entity.Exercise;

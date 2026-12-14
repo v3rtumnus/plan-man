@@ -1,6 +1,6 @@
 package at.v3rtumnus.planman.fitness.catalog.dto;
 
-import at.v3rtumnus.planman.fitness.catalog.entity.BandHold;
+import at.v3rtumnus.planman.fitness.engine.BandHold;
 
 import java.util.List;
 

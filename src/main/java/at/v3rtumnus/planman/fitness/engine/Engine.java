@@ -1,0 +1,119 @@
+package at.v3rtumnus.planman.fitness.engine;
+
+import at.v3rtumnus.planman.fitness.engine.EngineEvent.Type;
+import at.v3rtumnus.planman.fitness.engine.EngineInput.TrainingBlock;
+import at.v3rtumnus.planman.fitness.engine.PlannedSession.PlannedExercise;
+import at.v3rtumnus.planman.fitness.engine.SessionLog.SetResult;
+
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+
+/**
+ * The rule engine (§ 4): pure and deterministic. {@link #upcoming} plans the next sessions, {@link #applyLog}
+ * evaluates a logged session against the plan it was served from.
+ */
+public final class Engine {
+
+    /** Stored with every generated session. */
+    public static final String VERSION = "1b";
+    public static final int UPCOMING = 3;
+    static final int DEFAULT_RIR = 2;
+
+    /** Everything a log changes. {@code block} is set when a new block starts (after the assessment). */
+    public record LogOutcome(Map<String, ExerciseState> states, Map<String, Template> templates,
+                             List<PainFlag> painFlags, Set<String> unlocked, Map<String, String> trackRungs,
+                             Integer pushUpMax, TrainingBlock block, List<EngineEvent> events) {
+    }
+
+    private Engine() {
+    }
+
+    /** The next sessions of the queue (assessment first), the first one served for today. */
+    public static List<PlannedSession> upcoming(EngineInput in, LocalDate today) {
+        List<PlannedSession> sessions = new ArrayList<>();
+        List<Scheduler.Slot> queue = Scheduler.queue(in.history(), in.settings(), in.calendar(), today, UPCOMING);
+        for (int i = 0; i < queue.size(); i++) {
+            Scheduler.Slot slot = queue.get(i);
+            sessions.add(slot.kind() == SessionKind.ASSESSMENT ? Assessment.session(in, slot)
+                    : SessionGenerator.regular(in, slot, today,
+                    i == 0 ? Scheduler.modifiers(in.calendar(), today) : Set.of()));
+        }
+        return sessions;
+    }
+
+    public static LogOutcome applyLog(EngineInput in, PlannedSession served, SessionLog log) {
+        Map<String, ExerciseState> states = new TreeMap<>(in.states());
+        Map<String, Template> templates = new TreeMap<>(in.templates());
+        Set<String> unlocked = new LinkedHashSet<>(in.unlocked());
+        Map<String, String> trackRungs = new TreeMap<>(in.trackRungs());
+        List<EngineEvent> events = new ArrayList<>();
+        Integer pushUpMax = in.pushUpMax();
+        TrainingBlock block = null;
+        Integer tested = null;
+        if (served.kind() == SessionKind.ASSESSMENT) {
+            tested = Assessment.evaluate(in, served, log, states, trackRungs, events);
+            pushUpMax = tested != null ? tested : pushUpMax;
+            if ("EB".equals(served.templateCode()) && templates.isEmpty()) {
+                templates.putAll(TemplateRules.defaults(in.catalog(), in.gear().capabilities(), DEFAULT_RIR));
+                trackRungs.putIfAbsent("PULLDOWN", "band-overhead-pulldown");
+                Assessment.derive(in, states, templates.values().stream().flatMap(t -> t.slots().stream())
+                        .map(Template.Slot::exercise).distinct().sorted().toList());
+                int number = in.block() == null ? 1 : in.block().number() + 1;
+                block = new TrainingBlock(number, log.date().plusDays(1), TrainingBlock.DEFAULT_WEEKS);
+                events.add(new EngineEvent(Type.FIRST_BLOCK, null, "Block " + number + " erstellt."));
+            }
+        } else {
+            for (PlannedExercise planned : served.exercises()) {
+                List<SetResult> sets = log.setsOf(planned.exercise());
+                ExerciseState state = states.getOrDefault(planned.exercise(),
+                        SessionGenerator.state(in, in.catalog().get(planned.exercise())));
+                Progression.Result result = Progression.evaluate(in, templates.values(), planned, state, sets,
+                        log.date());
+                states.put(planned.exercise(), result.state());
+                events.addAll(result.events());
+                if (result.switched() != null) {
+                    String to = result.switched().exercise();
+                    states.putIfAbsent(to, result.switched());
+                    templates.replaceAll((code, t) -> t.replacing(planned.exercise(), to));
+                }
+            }
+        }
+        EngineInput after = withPushUps(in, pushUpMax, unlocked);
+        unlock(after, log, tested != null, unlocked, events);
+        List<PainFlag> flags = Pain.update(in, log, states, templates, events);
+        return new LogOutcome(states, templates, flags, unlocked, trackRungs, pushUpMax, block, events);
+    }
+
+    private static EngineInput withPushUps(EngineInput in, Integer pushUpMax, Set<String> unlocked) {
+        return new EngineInput(in.catalog(), in.gear(), in.settings(), in.calendar(), in.history(), in.block(),
+                in.templates(), in.states(), in.painFlags(), unlocked, in.trackRungs(), pushUpMax);
+    }
+
+    /**
+     * Rungs whose rule this session met become {@code READY} (stored); the plan does not change. Rules on the push-up
+     * test are only checked in the session that ran the test.
+     */
+    private static void unlock(EngineInput in, SessionLog log, boolean pushUpTest, Set<String> unlocked,
+                               List<EngineEvent> events) {
+        Map<String, Catalog.Exercise> candidates = new LinkedHashMap<>();
+        log.sets().stream().map(SetResult::exercise).distinct()
+                .forEach(slug -> in.catalog().unlockedBy(slug).forEach(r -> candidates.put(r.slug(), r)));
+        if (pushUpTest) {
+            in.catalog().unlockedBy(Catalog.UnlockRule.PUSH_UP_TEST).forEach(r -> candidates.put(r.slug(), r));
+        }
+        for (Catalog.Exercise rung : candidates.values()) {
+            Catalog.UnlockRule rule = rung.unlockRule();
+            boolean met = Catalog.UnlockRule.PUSH_UP_TEST.equals(rule.from()) ? Tracks.ready(in, rung)
+                    : Tracks.holds(rule, in.gear(), log.setsOf(rule.from()));
+            if (met && unlocked.add(rung.slug())) {
+                events.add(new EngineEvent(Type.UNLOCKED, rung.slug(), rung.nameDe() + ": freigeschaltet."));
+            }
+        }
+    }
+}
