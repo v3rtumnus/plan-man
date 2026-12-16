@@ -1,5 +1,6 @@
 package at.v3rtumnus.planman.fitness.planning;
 
+import jakarta.persistence.EntityManager;
 import at.v3rtumnus.planman.fitness.FitnessProblem;
 import at.v3rtumnus.planman.fitness.catalog.EngineCatalogService;
 import at.v3rtumnus.planman.fitness.engine.Catalog;
@@ -97,6 +98,7 @@ public class PlanningService {
     private final FootballCalendar footballCalendar;
     private final HealthPauseCalendar pauseCalendar;
     private final Clock clock;
+    private final EntityManager entityManager;
 
     /** Everything one request needs: the engine input plus the rows it came from. */
     public record Context(String user, LocalDate today, EngineCatalogService.Snapshot snapshot, Gear gear,
@@ -130,8 +132,21 @@ public class PlanningService {
 
     // --- settings
 
+    /**
+     * Serializes a user's writes until the transaction ends ({@code user_profile ... FOR UPDATE}): the app sends its
+     * first requests in parallel, and two of them would otherwise both create the settings and the same queue rows.
+     * Must be the transaction's first statement: an earlier insert with a foreign key to the user holds a shared lock
+     * on the same row, and two such transactions deadlock when both ask for the exclusive one.
+     */
+    @Transactional
+    public void lockUser(String user) {
+        entityManager.createNativeQuery("SELECT username FROM user_profile WHERE username = ?1 FOR UPDATE")
+                .setParameter(1, user).getResultList();
+    }
+
     @Transactional
     public ScheduleSettings settings(String user) {
+        lockUser(user);
         return settingsRepository.findById(user).orElseGet(() -> {
             ScheduleSettings settings = new ScheduleSettings();
             settings.setUserProfileId(user);
@@ -154,6 +169,7 @@ public class PlanningService {
 
     @Transactional
     public Context context(String user) {
+        lockUser(user);
         LocalDate today = today();
         EngineCatalogService.Snapshot snapshot = catalogService.snapshot(user);
         Gear gear = catalogService.gear(user);

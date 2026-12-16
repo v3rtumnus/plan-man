@@ -2,8 +2,9 @@
 
 Status: final (2026-12-13); phase 0 done and deployed (2026-12-13); phase 1a deployed (2026-12-14, see *Phase 1a:
 as built*); phase 1b deployed (2026-12-14, see *Phase 1b: as built*); football prehab addendum built on branch
-`fitness-plan` and deployed (2026-12-14, see *Phase 1b addendum*); phase 1c built on branch `fitness-plan`
-(2026-12-16, see *Phase 1c: as built*), not deployed.
+`fitness-plan` and deployed (2026-12-14, see *Phase 1b addendum*); phase 1c deployed (2026-12-16, see
+*Phase 1c: as built*); phase 1d in progress (see *Phase 1d: as built so far*): app built, animated figures wait for
+the 3D/2D choice.
 
 | File | Content |
 |---|---|
@@ -121,7 +122,7 @@ log 201 → same log 200 → week → upcoming; workout booked).
   `/api/fitness/**`: stateless, pairing open, everything else `ROLE_FITNESS_DEVICE`; 401/403 as problem+json. The plan-man
   login does not open the API, the token opens nothing else.
 - **Pairing UI** is a card *Training-App* on *Einstellungen* (code, link `…/#pair=CODE`, device list, *Widerrufen*),
-  not a separate page; the QR code comes with the app in 1d.
+  not a separate page; the QR code was added in 1d.
 - **Version check**: `X-Fitness-App-Version` missing → 400, older than `planman.fitness.min-app-version` → 426.
 - **Health bridge** (`service.health.FitnessHealthBridge`): `SessionCompleted` → one STRENGTH workout per session
   (effort ≤ 4 LIGHT, 5–7 MEDIUM, ≥ 8 HARD; kcal from body weight); push-up test → `PUSH_UPS` measurement source
@@ -133,6 +134,37 @@ log 201 → same log 200 → week → upcoming; workout booked).
 - Reps and seconds of UNILATERAL and ALTERNATING exercises are per side (10 = 10 left + 10 right); the contract says so.
 - Not done here: Traefik routers and the Pi-hole entry for `training.altenburger.io` (§ 9.1) go live with the app
   in 1e; the API is not reachable from outside plan-man until then.
+
+### Phase 1d: as built so far (2026-12-16)
+
+- **App** (`~/src/fitness-app`, git, no remote until 1e): Svelte 5 + Vite 8 + TypeScript, vite-plugin-pwa
+  (injectManifest, own `sw.ts`, classic-script service worker), `idb`. Dependencies pinned, at least 14 days old,
+  installed with `--ignore-scripts`. Bundle 36 kB gzip, service worker 10 kB.
+- **Player** is a pure state machine (`src/lib/player/machine.ts`, unit-tested): warm-up, exercise, log sheet, rest,
+  changeover, finish; rest timers and warm-up items run from timestamps, so a reload or a locked phone keeps the
+  time. The running session sits in IndexedDB after every step. Holds: countdown (MAX_HOLD stopwatch), UNILATERAL
+  holds once per side, the weaker side is logged. Load steps only between real dumbbell steps, band levels, grips.
+- **Offline**: app shell precached, media cache-first (`media-v1`, 400 entries, 180 days), queue of 3 sessions,
+  week and open pain flags in IndexedDB; the log goes to an outbox (backoff 5 s doubling to 10 min, permanent 4xx
+  kept for *Erneut senden*) and is flushed on start, `online`, visibility, every 60 s and by Background Sync.
+  The first service worker install claims the page at once (offline right after pairing); updates wait for
+  *Neu laden* and never interrupt a session.
+- **CSP** lives in `deploy/nginx.conf` (§ 9.2) and `vite preview` sends the same header, so the e2e test runs under
+  it. No inline `style` attributes (utility classes, `style:` directives).
+- **e2e** (`e2e/offline-session.spec.ts`, Playwright 1.65.2): pair, wait for the media cache, go offline, reload,
+  play the whole session (warm-up, sets, ramp log, holds, rests, changeover), finish, go online, see it synced.
+  Green against a scratch plan-man (MariaDB copy of the prod schema and seed, no user data) for both assessment
+  sessions and two regular sessions. It runs inside the preview container's network: the service worker needs a
+  secure context (`localhost`).
+- **plan-man** for 1d: QR code of the pairing link on the *Training-App* card (`io.nayuki:qrcodegen` 1.8.0, inline
+  SVG, `PairingQr`). **Per-user lock**: the app's first requests come in parallel and two of them both created the
+  schedule settings (duplicate key, 500). `PlanningService.lockUser` (`SELECT … FROM user_profile … FOR UPDATE`) is
+  now the first statement of every write path (`FitnessAppService` methods, `context()`, `settings()`); taken later
+  it deadlocked against the shared locks of foreign-key inserts. `FitnessApiFlowTest.parallelFirstRequestsOfOneUser`.
+- **Animated figures**: 3D spike done (Blender 4.5 LTS headless in Docker, MakeHuman CC0 body and clothes via
+  MPFB2, IK-posed, Cycles, WebM VP9 + poster; split squat and band external rotation, the Pallof press needs the
+  door anchor, D15). Clips are 15–25 kB at 720 × 480, rendering takes about 14 min per clip on the CPU. Waiting for
+  the user's choice between 3D and 2D; § 7.4 steps 2–6 follow it.
 
 ### First use (end of phase 1e)
 

@@ -105,6 +105,7 @@ public class TrainingPageController {
     public String pairDevice(RedirectAttributes redirect) {
         DeviceService.NewCode code = deviceService.newCode(CurrentUser.require());
         redirect.addFlashAttribute("pairingCode", code.code());
+        redirect.addFlashAttribute("pairingQr", PairingQr.svg(appUrl + "/#pair=" + code.code()));
         redirect.addFlashAttribute("pairingExpires", code.expiresAt().toLocalTime().withSecond(0).withNano(0));
         return SETTINGS;
     }

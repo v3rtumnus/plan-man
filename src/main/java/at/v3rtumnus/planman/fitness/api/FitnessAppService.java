@@ -89,6 +89,7 @@ public class FitnessAppService {
 
     @Transactional
     public Dto.Me me(String user, Long deviceId) {
+        planning.lockUser(user);
         ScheduleSettings settings = planning.settings(user);
         Dto.MeDevice device = deviceId == null ? null : devices.device(deviceId)
                 .map(d -> new Dto.MeDevice(d.getId(), d.getName())).orElse(null);
@@ -104,6 +105,7 @@ public class FitnessAppService {
 
     @Transactional
     public Optional<Dto.Session> next(String user) {
+        planning.lockUser(user);
         PlanningService.Context ctx = planning.context(user);
         List<FitnessSession> rows = planning.refresh(ctx);
         return rows.isEmpty() ? Optional.empty() : Optional.of(SessionMapper.session(ctx, rows.getFirst()));
@@ -111,6 +113,7 @@ public class FitnessAppService {
 
     @Transactional
     public Dto.Upcoming upcoming(String user, int count) {
+        planning.lockUser(user);
         PlanningService.Context ctx = planning.context(user);
         List<FitnessSession> rows = planning.refresh(ctx);
         return new Dto.Upcoming(planning.now().atZone(planning.zone()).toOffsetDateTime(), rows.stream().limit(count)
@@ -119,24 +122,28 @@ public class FitnessAppService {
 
     @Transactional
     public Dto.Session session(String user, long id) {
+        planning.lockUser(user);
         FitnessSession row = planning.session(user, id);
         return SessionMapper.session(planning.context(user), row);
     }
 
     @Transactional
     public Dto.Session start(String user, long id, Dto.StartRequest request) {
+        planning.lockUser(user);
         FitnessSession row = planning.start(user, id, local(request.startedAt()));
         return SessionMapper.session(planning.context(user), row);
     }
 
     @Transactional
     public Dto.Session skip(String user, long id, Dto.SkipRequest request) {
+        planning.lockUser(user);
         planning.skip(user, id, request.clientRequestId(), request.reason());
         return next(user).orElseThrow(() -> FitnessProblem.notFound("Keine weitere Einheit geplant."));
     }
 
     @Transactional
     public Dto.Week reschedule(String user, long id, Dto.RescheduleRequest request) {
+        planning.lockUser(user);
         planning.reschedule(user, id, request.clientRequestId(), request.date());
         return week(user, request.date());
     }
@@ -147,6 +154,7 @@ public class FitnessAppService {
      */
     @Transactional
     public Logged log(String user, Long deviceId, long sessionId, Dto.SessionLog request) {
+        planning.lockUser(user);
         Optional<Logged> duplicate = duplicate(user, sessionId, request.clientLogId());
         if (duplicate.isPresent()) {
             return duplicate.get();
@@ -306,6 +314,7 @@ public class FitnessAppService {
 
     @Transactional
     public Dto.Week week(String user, LocalDate date) {
+        planning.lockUser(user);
         PlanningService.WeekView week = planning.week(user, date == null ? planning.today() : date);
         return new Dto.Week(week.isoWeek(), week.done(), week.target(), week.minimum(),
                 new Dto.Football(week.footballPlanned(), Weekdays.code(week.footballWeekday()), week.footballActual()),
@@ -314,6 +323,7 @@ public class FitnessAppService {
 
     @Transactional
     public Dto.Week football(String user, String isoWeek, Dto.FootballRequest request) {
+        planning.lockUser(user);
         LocalDate monday = monday(isoWeek);
         planning.footballWeek(user, isoWeek, request.planned(),
                 request.weekday() == null ? null : Weekdays.parse(request.weekday()));

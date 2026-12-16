@@ -124,6 +124,7 @@
                     <h5 class="card-title pt-0 pb-2">Training-App</h5>
                     <div th:if="${pairingCode}" class="alert alert-success fit-pairing">
                         <div>Code für die App (gültig bis <span th:text="${#temporals.format(pairingExpires, 'HH:mm')}">18:10</span>):</div>
+                        <div class="fit-qr" th:if="${pairingQr}" th:utext="${pairingQr}"></div>
                         <div class="fs-3 font-monospace" th:text="${pairingCode}">K7F29QXM</div>
                         <a th:href="${appUrl} + '/#pair=' + ${pairingCode}" th:text="${appUrl} + '/#pair=' + ${pairingCode}">Link</a>
                     </div>

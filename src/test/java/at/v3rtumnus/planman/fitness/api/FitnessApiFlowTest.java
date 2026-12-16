@@ -1,5 +1,14 @@
 package at.v3rtumnus.planman.fitness.api;
 
+import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import at.v3rtumnus.planman.fitness.FitnessJpaTest;
 import at.v3rtumnus.planman.fitness.FitnessProblem;
 import at.v3rtumnus.planman.fitness.api.dto.Dto;
@@ -128,6 +137,33 @@ class FitnessApiFlowTest {
         public Instant instant() {
             return instant;
         }
+    }
+
+    /** The app's first requests arrive in parallel; each creates settings and the queue on first use. */
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    @DirtiesContext(methodMode = DirtiesContext.MethodMode.AFTER_METHOD)
+    void parallelFirstRequestsOfOneUser() throws Exception {
+        ExecutorService pool = Executors.newFixedThreadPool(4);
+        CountDownLatch go = new CountDownLatch(1);
+        try {
+            List<Callable<Object>> calls = List.of(
+                    () -> { go.await(); return service.upcoming("other", 3); },
+                    () -> { go.await(); return service.week("other", null); },
+                    () -> { go.await(); return service.next("other"); },
+                    () -> { go.await(); return service.upcoming("other", 3); });
+            List<Future<Object>> futures = calls.stream().map(pool::submit).toList();
+            go.countDown();
+            for (Future<Object> f : futures) {
+                f.get(60, TimeUnit.SECONDS);
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM fitness_schedule_settings WHERE user_profile_id = 'other'",
+                Integer.class)).isEqualTo(1);
+        assertThat(jdbc.queryForList("SELECT sequence_no FROM fitness_session WHERE user_profile_id = 'other' ORDER BY sequence_no",
+                Integer.class)).startsWith(1, 2).doesNotHaveDuplicates();
     }
 
     @BeforeEach

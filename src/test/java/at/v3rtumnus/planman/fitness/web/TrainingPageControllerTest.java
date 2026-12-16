@@ -216,10 +216,11 @@ class TrainingPageControllerTest {
         revoked.setRevokedAt(LocalDateTime.of(2027, 2, 1, 9, 0));
         when(deviceService.devices("michael")).thenReturn(List.of(active, revoked));
 
-        mockMvc.perform(get("/training/settings").flashAttr("pairingCode", "K7F29QXM")
+        mockMvc.perform(get("/training/settings").flashAttr("pairingCode", "K7F29QXM").flashAttr("pairingQr", "<svg id=\"qr\"></svg>")
                         .flashAttr("pairingExpires", LocalTime.of(18, 10)))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("K7F29QXM")))
+                .andExpect(content().string(containsString("<svg id=\"qr\"></svg>")))
                 .andExpect(content().string(containsString("https://training.altenburger.io/#pair=K7F29QXM")))
                 .andExpect(content().string(containsString("gültig bis <span>18:10</span>")))
                 .andExpect(content().string(containsString("Pixel 8")))
@@ -236,7 +237,8 @@ class TrainingPageControllerTest {
         mockMvc.perform(post("/training/settings/devices/pair"))
                 .andExpect(redirectedUrl("/training/settings"))
                 .andExpect(flash().attribute("pairingCode", "K7F29QXM"))
-                .andExpect(flash().attribute("pairingExpires", LocalTime.of(18, 10)));
+                .andExpect(flash().attribute("pairingExpires", LocalTime.of(18, 10)))
+                .andExpect(flash().attribute("pairingQr", containsString("aria-label=\"QR-Code zum Koppeln\"")));
         mockMvc.perform(post("/training/settings/devices/3/revoke"))
                 .andExpect(redirectedUrl("/training/settings"))
                 .andExpect(flash().attribute("successMessage", "Gerät widerrufen"));
