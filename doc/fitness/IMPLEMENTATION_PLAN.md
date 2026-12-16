@@ -23,13 +23,13 @@ Effort in person-days (pd), rough. One phase per session, each ends with a revie
 | **1a — Catalog & equipment** | Changelog 1_43, entities, seed CSVs (37 exercises, tracks, unlock rules), media seeder + endpoint, **figure renderer** (Java port of `prototypes/tools/figures.mjs`, SVG into `fitness_media`, golden-file test per figure), plan-man *Programm* (A/B + tracks with progress bars) and *Einstellungen* (equipment, bands) pages, sources page | 4 pd | Catalog editable, every exercise has both images |
 | **1b — Engine core** | Load models (incl. hold timer progression), scheduler (rolling queue, football, pause), generator + ordering + time cap, double progression, unlock rules + track progress, basic pain rule (severity → regress/drop), assessment evaluation; golden tests T1–T4, T7–T14, T17–T23, T26, T27, T31 | 3.5 pd | All engine tests green |
 | **1c — API + devices** | Changelog 1_46/1_48, controllers per `openapi.yaml`, contract test, device pairing + security chain, `SessionCompleted` → `workout`, football port, Traefik routers | 2 pd | `curl` with a device token plays the API |
-| **1d — Training app** | Svelte PWA: pairing, *Heute*, player (warm-up, exercise, log sheet, rest, changeover), finish + feedback, assessment, offline (IndexedDB, media cache, outbox, background sync), wake lock, vibration/sound | 4 pd | Full session offline on the phone, synced afterwards |
+| **1d — Training app** | Svelte PWA: pairing, *Heute*, player (warm-up, exercise, log sheet, rest, changeover), finish + feedback, assessment, offline (IndexedDB, media cache, outbox, background sync), wake lock, vibration/sound; **animated exercise figures** (§ 7.4: 3D spike first, then all 45 exercises) | 5.5–6.5 pd | Full session offline on the phone, synced afterwards |
 | **1e — Deploy & plan-man *Woche* page** | Forgejo repo, Jenkins job, compose stack, DNS, probe, docs (ARCHITECTURE, README, plans), sidebar section *Training*, *Woche* (week, football toggle, next session, recent adjustments), devices + schedule on *Einstellungen*, reminder rule | 1.5 pd | **M1: assessment done, first block generated, sessions logged for 2 weeks** |
 | **2 — Analytics, stall, deload** | *Fortschritt* page (strength trend: e1RM labelled *Kraft* with an info popover and the best set, volume per muscle/week vs bounds, adherence, PRs), stall ladder + ceiling + technique, volume adjustment, planned + early deload, full pain-flag follow-up; tests T5, T6, T15, T16 | 4 pd | **M2: first deload played, stall handled automatically** |
 | **3 — LLM review** | Changelog 1_47 (review + review changes), block aggregation, gateway call, per-change + combined validator, *Review* page (tick change by change, own edits as changes, discard, history), apply → next block, deload-week trigger, notifications; tests T24, T25, T28–T30 + validator suite | 3 pd | **M3: first block review approved and applied** |
 | **Check** | 30-day usage check after M1: **pass** = ≥ 2 logged sessions/week in 3 of 4 weeks (paused weeks excluded). Fail → remove app stack, keep data, entry in DISMISSED.md. Then remove the Freeletics chip (D2b) | — | dated item in `master-plan.md` |
 
-Total ≈ 22.5 pd. Phases 1a–1e are the MVP; use it for 2 weeks before phase 2.
+Total ≈ 24–25 pd. Phases 1a–1e are the MVP; use it for 2 weeks before phase 2.
 
 ### Phase 1a: as built (2026-12-14)
 
@@ -908,6 +908,40 @@ engine never schedules an exercise without both). Images show the movement **wit
 
 45 exercises (incl. warm-up moves): 24 photos, 21 own figures, 0 gaps. Variants that differ only in technique (pause, 1½ reps, slow eccentric) reuse the
 images of their exercise.
+
+### 7.4 Animated figures (phase 1d)
+
+Start/end images leave some exercises unclear: both split squat photos show the bottom position, and a stick figure
+does not show where it faces. Every exercise gets a short looping animation of one rep instead; the still frames
+stay for plan-man pages, as the poster frame and for *reduced motion*.
+
+Prototype (2026-12-16): `prototypes/tools/anim.mjs` blends the existing two poses joint angle by joint angle (eased,
+start → end → start), mirrors near/far limbs for ALTERNATING exercises (bird dog, dead bug: start → one side → start
+→ other side) and draws a **mannequin** (skin, shirt, shorts, shoes, hair and nose show the facing direction, far
+limbs paler). Result on a contact sheet: clear for movements in the side plane (split squats, RDL, Nordic curl,
+bird dog, face pull, rows, presses); **not clear for movements in depth** (Pallof press: the band pulls sideways;
+external rotation, band pull-apart, reverse flys, arm circles): those need a front or top view.
+
+Steps in 1d:
+
+1. **3D spike, time-boxed to 0.5 pd:** headless Blender (Docker) with a CC0 rigged human, posed by IK targets
+   (pelvis, hands, feet, like the 2D poses) plus simple props; split squat and Pallof press from a ¾ camera, rendered
+   to a 3 s WebM loop + poster. Shown next to the 2D mannequin on one page; the user picks. 3D wins if it looks
+   clearly more real and handles depth movements by camera angle alone; 2D wins on size, speed and band colours.
+2. **One renderer outside Java:** the chosen tool (Node for 2D, Blender for 3D) runs as a build-time script in
+   plan-man; its output is committed under `fitness-seed/` and copied by `MediaSeeder` like the photos. The Java figure
+   renderer goes. Band colour: 2D SVGs use a placeholder colour that plan-man replaces with the configured one when
+   serving; 3D renders one file per band colour in use.
+3. **All 45 exercises animated:** 24 new pose sets for the photo exercises (split squat is in the prototype), a third
+   keyframe where the path is not a straight blend, a front or top view for the depth movements. Tempo: 2 s down,
+   1 s up, holds static with the start pose shown.
+4. **Format:** 2D = animated SVG (SMIL `animate` on `d`, ~16 sampled frames, every part a path with fixed structure,
+   a few KB); 3D = WebM (VP9, 480 × 320, ~100–200 kB) + poster. The app inlines the SVG or plays the video muted
+   in a loop; tap pauses; `prefers-reduced-motion` shows start and end frames.
+5. **Clarity check by the user:** plan-man *Programm → Übung* shows the animation with *passt / unklar*; until
+   accepted the exercise keeps its current images. The free-exercise-db photos stay available as a second view.
+6. `fitness_media` gets `kind` (STILL, ANIMATION); the API's `images` gain an `animation` entry (contract change,
+   minor version).
 
 ---
 

@@ -5,9 +5,9 @@
 // Usage: node tools/figures.mjs  → writes img/<slug>/0.svg (start) and 1.svg (end) for every figure.
 // Angles in degrees, 0 = facing direction (right), 90 = up. Canvas 300 × 200 (3:2 like the photos).
 
-const L = { torso: 48, neck: 15, head: 10.5, upper: 27, fore: 25, thigh: 40, shin: 38, foot: 12 };
-const FLOOR = 186, ANK = 180;                       // floor line; ankle height above it
-const C = { bg: "#eef1f6", floor: "#d9dfea", near: "#2f3b5a", far: "#a3abbf", db: "#1d2230", dbBar: "#6b7280",
+export const L = { torso: 48, neck: 15, head: 10.5, upper: 27, fore: 25, thigh: 40, shin: 38, foot: 12 };
+export const FLOOR = 186, ANK = 180;                       // floor line; ankle height above it
+export const C = { bg: "#eef1f6", floor: "#d9dfea", near: "#2f3b5a", far: "#a3abbf", db: "#1d2230", dbBar: "#6b7280",
             door: "#e3e7ef", doorLine: "#c3cad8", sofa: "#c9bba8", sofaDark: "#b3a48f", wood: "#c8b08a" };
 
 const rad = d => d * Math.PI / 180;
@@ -24,7 +24,7 @@ function ik(root, target, a, b, bend) {
   return [joint, pt(joint, b, ang(joint, target))];
 }
 
-function solve(p) {
+export function solve(p) {
   const J = {};
   const s = p.scale || 1;
   const front = p.view === "front";
@@ -67,7 +67,7 @@ function dumbbell(at, deg, mode) {
   return line([a, b], C.dbBar, 5) + plate(a) + plate(b);
 }
 
-function prop(pr, J) {
+export function prop(pr, J) {
   // a point is a joint name, [["joint"], dx, dy] relative to a joint, or [x, y]
   const ref = t => typeof t === "string" ? J[t] : (Array.isArray(t[0]) ? [J[t[0][0]][0] + t[1], J[t[0][0]][1] + t[2]] : t);
   switch (pr.t) {
