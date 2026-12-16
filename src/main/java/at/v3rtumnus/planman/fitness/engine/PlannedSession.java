@@ -1,5 +1,7 @@
 package at.v3rtumnus.planman.fitness.engine;
 
+import lombok.With;
+
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Set;
@@ -8,6 +10,7 @@ import java.util.Set;
  * A generated session as served to the app (§ 5, {@code Session} in openapi.yaml), without names, images and cues:
  * the API layer adds those from the catalog. It is also the frozen snapshot the log is evaluated against.
  */
+@With
 public record PlannedSession(int sequenceNo, SessionKind kind, String templateCode, String titleDe,
                              LocalDate suggestedDate, Set<Modifier> modifiers, List<Notice> notices,
                              List<SetupItem> setup, Warmup warmup, List<Block> blocks, int estimatedMinutes) {

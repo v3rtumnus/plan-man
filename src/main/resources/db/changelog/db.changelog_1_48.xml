@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-3.8.xsd">
+
+    <!-- Fitness module, phase 1c: paired devices of the training app (doc/fitness/IMPLEMENTATION_PLAN.md § 6.4).
+         Tokens and pairing codes are stored as SHA-256 only. 1_47 (review) follows in phase 3. -->
+
+    <changeSet id="1_48_create_fitness_device" author="plan-man">
+        <createTable tableName="fitness_device">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true"/>
+            </column>
+            <column name="user_profile_id" type="VARCHAR(255)">
+                <constraints nullable="false" foreignKeyName="fitness_device_user_fk"
+                             referencedTableName="user_profile" referencedColumnNames="username"/>
+            </column>
+            <column name="name" type="VARCHAR(60)"><constraints nullable="false"/></column>
+            <column name="token_sha256" type="VARCHAR(64)">
+                <constraints nullable="false" unique="true" uniqueConstraintName="fitness_device_token_uq"/>
+            </column>
+            <column name="created_at" type="DATETIME"><constraints nullable="false"/></column>
+            <column name="last_seen_at" type="DATETIME"/>
+            <column name="last_app_version" type="VARCHAR(32)"/>
+            <column name="revoked_at" type="DATETIME"/>
+        </createTable>
+    </changeSet>
+
+    <changeSet id="1_48_create_fitness_pairing_code" author="plan-man">
+        <createTable tableName="fitness_pairing_code">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true"/>
+            </column>
+            <column name="user_profile_id" type="VARCHAR(255)">
+                <constraints nullable="false" foreignKeyName="fitness_pairing_user_fk"
+                             referencedTableName="user_profile" referencedColumnNames="username"/>
+            </column>
+            <column name="code_sha256" type="VARCHAR(64)">
+                <constraints nullable="false" unique="true" uniqueConstraintName="fitness_pairing_code_uq"/>
+            </column>
+            <column name="created_at" type="DATETIME"><constraints nullable="false"/></column>
+            <column name="expires_at" type="DATETIME"><constraints nullable="false"/></column>
+            <column name="used_at" type="DATETIME"/>
+        </createTable>
+    </changeSet>
+</databaseChangeLog>

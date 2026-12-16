@@ -21,4 +21,6 @@ public interface WorkoutRepository extends JpaRepository<Workout, Long> {
     List<Workout> findTop10ByUserUsernameOrderByDoneOnDescCreatedAtDesc(String username);
 
     Optional<Workout> findByIdAndUserUsername(Long id, String username);
+
+    Optional<Workout> findByFitnessSessionId(Long fitnessSessionId);
 }

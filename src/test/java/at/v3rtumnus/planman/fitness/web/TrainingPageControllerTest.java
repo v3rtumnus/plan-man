@@ -2,6 +2,8 @@ package at.v3rtumnus.planman.fitness.web;
 
 import at.v3rtumnus.planman.fitness.catalog.CatalogService;
 import at.v3rtumnus.planman.fitness.catalog.EquipmentService;
+import at.v3rtumnus.planman.fitness.device.DeviceService;
+import at.v3rtumnus.planman.fitness.device.entity.Device;
 import at.v3rtumnus.planman.fitness.catalog.dto.CatalogViews.Movement;
 import at.v3rtumnus.planman.fitness.catalog.dto.CatalogViews.Rung;
 import at.v3rtumnus.planman.fitness.catalog.dto.CatalogViews.SourceRow;
@@ -31,6 +33,8 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import javax.sql.DataSource;
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.List;
 import java.util.Map;
 
@@ -59,6 +63,8 @@ class TrainingPageControllerTest {
     private CatalogService catalogService;
     @MockitoBean
     private EquipmentService equipmentService;
+    @MockitoBean
+    private DeviceService deviceService;
     @MockitoBean
     private PlanManUserDetailsService userDetailsService;
     @MockitoBean
@@ -192,6 +198,49 @@ class TrainingPageControllerTest {
                 .andExpect(content().string(containsString("Stufen (1)")))
                 .andExpect(content().string(containsString("background:#2f9a4f")))
                 .andExpect(content().string(containsString("4,6")));
+    }
+
+    @Test
+    void settingsShowsDevicesAndAFreshPairingCode() throws Exception {
+        when(equipmentService.equipment("michael")).thenReturn(List.of());
+        when(equipmentService.ladder("michael")).thenReturn(List.of());
+        when(catalogService.exercisesNeeding()).thenReturn(Map.of());
+        Device active = new Device();
+        active.setId(3L);
+        active.setName("Pixel 8");
+        active.setLastAppVersion("1.0.0");
+        active.setLastSeenAt(LocalDateTime.of(2027, 3, 1, 18, 5));
+        Device revoked = new Device();
+        revoked.setId(2L);
+        revoked.setName("Altes Handy");
+        revoked.setRevokedAt(LocalDateTime.of(2027, 2, 1, 9, 0));
+        when(deviceService.devices("michael")).thenReturn(List.of(active, revoked));
+
+        mockMvc.perform(get("/training/settings").flashAttr("pairingCode", "K7F29QXM")
+                        .flashAttr("pairingExpires", LocalTime.of(18, 10)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("K7F29QXM")))
+                .andExpect(content().string(containsString("https://training.altenburger.io/#pair=K7F29QXM")))
+                .andExpect(content().string(containsString("gültig bis <span>18:10</span>")))
+                .andExpect(content().string(containsString("Pixel 8")))
+                .andExpect(content().string(containsString("01.03. 18:05")))
+                .andExpect(content().string(containsString("/training/settings/devices/3/revoke")))
+                .andExpect(content().string(not(containsString("/training/settings/devices/2/revoke"))))
+                .andExpect(content().string(containsString("widerrufen")));
+    }
+
+    @Test
+    void pairAndRevokeDevices() throws Exception {
+        when(deviceService.newCode("michael")).thenReturn(new DeviceService.NewCode("K7F29QXM",
+                LocalDateTime.of(2027, 3, 1, 18, 10, 30)));
+        mockMvc.perform(post("/training/settings/devices/pair"))
+                .andExpect(redirectedUrl("/training/settings"))
+                .andExpect(flash().attribute("pairingCode", "K7F29QXM"))
+                .andExpect(flash().attribute("pairingExpires", LocalTime.of(18, 10)));
+        mockMvc.perform(post("/training/settings/devices/3/revoke"))
+                .andExpect(redirectedUrl("/training/settings"))
+                .andExpect(flash().attribute("successMessage", "Gerät widerrufen"));
+        verify(deviceService).revoke("michael", 3L);
     }
 
     @Test

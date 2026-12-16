@@ -12,6 +12,8 @@ public enum WorkoutType {
     WALK("Spaziergang", 3.5, 3.5, 3.5),
     CYCLING("Radfahren", 6, 6, 6),
     /** MET from the model (one sentence) or typed in. */
+    /** Logged in the training app; intensity from the session's effort (≤ 4 light, 5–7 medium, ≥ 8 hard). */
+    STRENGTH("Krafttraining", 3.5, 5, 6),
     OTHER("Sonstiges", 0, 0, 0);
 
     private final String label;

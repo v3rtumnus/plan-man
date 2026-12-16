@@ -1,0 +1,379 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-3.8.xsd">
+
+    <!-- Fitness module, phase 1c: planning and logging (doc/fitness/IMPLEMENTATION_PLAN.md § 3.2).
+         Everything here belongs to a person (user_profile_id = username). Sessions keep the plan they were
+         served with as JSON (plan_json); logs keep the posted body (payload_json) and the answer (result_json),
+         so a repeated post with the same client_log_id gets the same answer. -->
+
+    <changeSet id="1_46_create_fitness_schedule_settings" author="plan-man">
+        <createTable tableName="fitness_schedule_settings">
+            <column name="user_profile_id" type="VARCHAR(255)">
+                <constraints primaryKey="true" foreignKeyName="fitness_settings_user_fk"
+                             referencedTableName="user_profile" referencedColumnNames="username"/>
+            </column>
+            <column name="target_per_week" type="INT"><constraints nullable="false"/></column>
+            <column name="min_per_week" type="INT"><constraints nullable="false"/></column>
+            <!-- comma-separated weekdays, e.g. WED,FRI,SUN -->
+            <column name="preferred_days" type="VARCHAR(32)"><constraints nullable="false"/></column>
+            <column name="session_minutes" type="INT"><constraints nullable="false"/></column>
+            <column name="football_enabled" type="BOOLEAN"><constraints nullable="false"/></column>
+            <column name="football_weekday" type="VARCHAR(3)"><constraints nullable="false"/></column>
+            <column name="reminder_time" type="TIME"/>
+            <column name="reminders_enabled" type="BOOLEAN" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+    </changeSet>
+
+    <!-- A row only for a week that differs from the default football weekday. -->
+    <changeSet id="1_46_create_fitness_football_week" author="plan-man">
+        <createTable tableName="fitness_football_week">
+            <column name="user_profile_id" type="VARCHAR(255)">
+                <constraints primaryKey="true" foreignKeyName="fitness_football_week_user_fk"
+                             referencedTableName="user_profile" referencedColumnNames="username"/>
+            </column>
+            <column name="iso_week" type="VARCHAR(8)"><constraints primaryKey="true"/></column>
+            <column name="planned" type="BOOLEAN"><constraints nullable="false"/></column>
+            <column name="weekday" type="VARCHAR(3)"/>
+        </createTable>
+    </changeSet>
+
+    <!-- Engine memory that is neither a block nor an exercise: the push-up test. -->
+    <changeSet id="1_46_create_fitness_profile" author="plan-man">
+        <createTable tableName="fitness_profile">
+            <column name="user_profile_id" type="VARCHAR(255)">
+                <constraints primaryKey="true" foreignKeyName="fitness_profile_user_fk"
+                             referencedTableName="user_profile" referencedColumnNames="username"/>
+            </column>
+            <column name="push_up_max" type="INT"/>
+            <column name="push_up_tested_on" type="DATE"/>
+        </createTable>
+    </changeSet>
+
+    <!-- Current rung of tracks without a template slot (push-up track, pulldown and rotation in the warm-up). -->
+    <changeSet id="1_46_create_fitness_track_state" author="plan-man">
+        <createTable tableName="fitness_track_state">
+            <column name="user_profile_id" type="VARCHAR(255)">
+                <constraints primaryKey="true" foreignKeyName="fitness_track_state_user_fk"
+                             referencedTableName="user_profile" referencedColumnNames="username"/>
+            </column>
+            <column name="track_code" type="VARCHAR(32)">
+                <constraints primaryKey="true" foreignKeyName="fitness_track_state_track_fk"
+                             referencedTableName="fitness_track" referencedColumnNames="code"/>
+            </column>
+            <column name="exercise_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fitness_track_state_exercise_fk"
+                             referencedTableName="fitness_exercise" referencedColumnNames="id"/>
+            </column>
+        </createTable>
+    </changeSet>
+
+    <!-- Rungs whose unlock rule held once (READY, § 4.6.2). -->
+    <changeSet id="1_46_create_fitness_unlocked_rung" author="plan-man">
+        <createTable tableName="fitness_unlocked_rung">
+            <column name="user_profile_id" type="VARCHAR(255)">
+                <constraints primaryKey="true" foreignKeyName="fitness_unlocked_user_fk"
+                             referencedTableName="user_profile" referencedColumnNames="username"/>
+            </column>
+            <column name="exercise_id" type="BIGINT">
+                <constraints primaryKey="true" foreignKeyName="fitness_unlocked_exercise_fk"
+                             referencedTableName="fitness_exercise" referencedColumnNames="id"/>
+            </column>
+            <column name="unlocked_on" type="DATE"><constraints nullable="false"/></column>
+        </createTable>
+    </changeSet>
+
+    <changeSet id="1_46_create_fitness_block" author="plan-man">
+        <createTable tableName="fitness_block">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true"/>
+            </column>
+            <column name="user_profile_id" type="VARCHAR(255)">
+                <constraints nullable="false" foreignKeyName="fitness_block_user_fk"
+                             referencedTableName="user_profile" referencedColumnNames="username"/>
+            </column>
+            <column name="number" type="INT"><constraints nullable="false"/></column>
+            <column name="starts_on" type="DATE"><constraints nullable="false"/></column>
+            <column name="weeks" type="INT"><constraints nullable="false"/></column>
+            <column name="deload_week" type="INT"><constraints nullable="false"/></column>
+            <column name="status" type="VARCHAR(16)"><constraints nullable="false"/></column>
+            <column name="origin" type="VARCHAR(16)"><constraints nullable="false"/></column>
+            <!-- fitness_review comes with changelog 1_47 (phase 3); the foreign key is added there -->
+            <column name="review_id" type="BIGINT"/>
+            <column name="created_at" type="DATETIME"><constraints nullable="false"/></column>
+        </createTable>
+        <addUniqueConstraint tableName="fitness_block" columnNames="user_profile_id, number"
+                             constraintName="fitness_block_number_uq"/>
+    </changeSet>
+
+    <changeSet id="1_46_create_fitness_template" author="plan-man">
+        <createTable tableName="fitness_template">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true"/>
+            </column>
+            <column name="block_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fitness_template_block_fk"
+                             referencedTableName="fitness_block" referencedColumnNames="id" deleteCascade="true"/>
+            </column>
+            <column name="code" type="VARCHAR(4)"><constraints nullable="false"/></column>
+            <column name="name_de" type="VARCHAR(64)"><constraints nullable="false"/></column>
+        </createTable>
+        <addUniqueConstraint tableName="fitness_template" columnNames="block_id, code"
+                             constraintName="fitness_template_code_uq"/>
+    </changeSet>
+
+    <changeSet id="1_46_create_fitness_template_slot" author="plan-man">
+        <createTable tableName="fitness_template_slot">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true"/>
+            </column>
+            <column name="template_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fitness_slot_template_fk"
+                             referencedTableName="fitness_template" referencedColumnNames="id" deleteCascade="true"/>
+            </column>
+            <column name="position" type="INT"><constraints nullable="false"/></column>
+            <column name="superset_group" type="INT"><constraints nullable="false"/></column>
+            <column name="pattern" type="VARCHAR(16)"><constraints nullable="false"/></column>
+            <column name="track_code" type="VARCHAR(32)">
+                <constraints foreignKeyName="fitness_slot_track_fk"
+                             referencedTableName="fitness_track" referencedColumnNames="code"/>
+            </column>
+            <column name="priority" type="VARCHAR(16)"><constraints nullable="false"/></column>
+            <column name="exercise_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fitness_slot_exercise_fk"
+                             referencedTableName="fitness_exercise" referencedColumnNames="id"/>
+            </column>
+            <column name="sets" type="INT"><constraints nullable="false"/></column>
+            <column name="rep_min" type="INT"/>
+            <column name="rep_max" type="INT"/>
+            <column name="rir_target" type="INT"><constraints nullable="false"/></column>
+            <column name="rest_seconds" type="INT"/>
+        </createTable>
+    </changeSet>
+
+    <changeSet id="1_46_create_fitness_exercise_state" author="plan-man">
+        <createTable tableName="fitness_exercise_state">
+            <column name="user_profile_id" type="VARCHAR(255)">
+                <constraints primaryKey="true" foreignKeyName="fitness_state_user_fk"
+                             referencedTableName="user_profile" referencedColumnNames="username"/>
+            </column>
+            <column name="exercise_id" type="BIGINT">
+                <constraints primaryKey="true" foreignKeyName="fitness_state_exercise_fk"
+                             referencedTableName="fitness_exercise" referencedColumnNames="id"/>
+            </column>
+            <column name="dumbbell_kg" type="DECIMAL(5,2)"/>
+            <!-- no foreign key: band levels are regenerated when bands change, the state keeps its number -->
+            <column name="band_level_id" type="BIGINT"/>
+            <column name="band_grip" type="INT"/>
+            <column name="variation_label" type="VARCHAR(64)"/>
+            <column name="target_reps" type="INT"/>
+            <column name="target_seconds" type="INT"/>
+            <column name="rep_min" type="INT"><constraints nullable="false"/></column>
+            <column name="rep_max" type="INT"><constraints nullable="false"/></column>
+            <column name="technique" type="VARCHAR(16)"><constraints nullable="false"/></column>
+            <column name="best_e1rm" type="DECIMAL(6,2)"/>
+            <column name="stall_count" type="INT"><constraints nullable="false"/></column>
+            <column name="miss_count" type="INT"><constraints nullable="false"/></column>
+            <column name="exposures" type="INT"><constraints nullable="false"/></column>
+            <column name="last_progress_on" type="DATE"/>
+            <column name="calibrating" type="BOOLEAN"><constraints nullable="false"/></column>
+        </createTable>
+    </changeSet>
+
+    <changeSet id="1_46_create_fitness_session" author="plan-man">
+        <createTable tableName="fitness_session">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true"/>
+            </column>
+            <column name="user_profile_id" type="VARCHAR(255)">
+                <constraints nullable="false" foreignKeyName="fitness_session_user_fk"
+                             referencedTableName="user_profile" referencedColumnNames="username"/>
+            </column>
+            <column name="block_id" type="BIGINT">
+                <constraints foreignKeyName="fitness_session_block_fk"
+                             referencedTableName="fitness_block" referencedColumnNames="id"/>
+            </column>
+            <column name="sequence_no" type="INT"><constraints nullable="false"/></column>
+            <column name="template_code" type="VARCHAR(4)"><constraints nullable="false"/></column>
+            <column name="kind" type="VARCHAR(16)"><constraints nullable="false"/></column>
+            <column name="status" type="VARCHAR(16)"><constraints nullable="false"/></column>
+            <column name="suggested_date" type="DATE"/>
+            <!-- set by "reschedule": wins over the engine's suggestion -->
+            <column name="fixed_date" type="DATE"/>
+            <column name="plan_version" type="INT"><constraints nullable="false"/></column>
+            <column name="plan_json" type="CLOB"><constraints nullable="false"/></column>
+            <column name="modifiers" type="VARCHAR(255)"/>
+            <column name="engine_version" type="VARCHAR(16)"><constraints nullable="false"/></column>
+            <column name="generated_at" type="DATETIME"><constraints nullable="false"/></column>
+            <column name="started_at" type="DATETIME"/>
+            <!-- date the session was played (log) or skipped -->
+            <column name="done_on" type="DATE"/>
+            <!-- last skip/reschedule request, for idempotent repeats -->
+            <column name="client_request_id" type="VARCHAR(36)"/>
+            <column name="skip_reason" type="VARCHAR(16)"/>
+        </createTable>
+        <addUniqueConstraint tableName="fitness_session" columnNames="user_profile_id, sequence_no"
+                             constraintName="fitness_session_sequence_uq"/>
+    </changeSet>
+
+    <changeSet id="1_46_create_fitness_session_log" author="plan-man">
+        <createTable tableName="fitness_session_log">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true"/>
+            </column>
+            <column name="session_id" type="BIGINT">
+                <constraints nullable="false" unique="true" uniqueConstraintName="fitness_log_session_uq"
+                             foreignKeyName="fitness_log_session_fk"
+                             referencedTableName="fitness_session" referencedColumnNames="id"/>
+            </column>
+            <column name="user_profile_id" type="VARCHAR(255)">
+                <constraints nullable="false" foreignKeyName="fitness_log_user_fk"
+                             referencedTableName="user_profile" referencedColumnNames="username"/>
+            </column>
+            <column name="client_log_id" type="VARCHAR(36)"><constraints nullable="false"/></column>
+            <!-- fitness_device comes with changelog 1_48; no foreign key, a revoked device keeps its logs -->
+            <column name="device_id" type="BIGINT"/>
+            <column name="started_at" type="DATETIME"><constraints nullable="false"/></column>
+            <column name="finished_at" type="DATETIME"><constraints nullable="false"/></column>
+            <column name="duration_min" type="INT"><constraints nullable="false"/></column>
+            <column name="effort" type="INT"><constraints nullable="false"/></column>
+            <column name="soreness" type="INT"><constraints nullable="false"/></column>
+            <column name="note" type="VARCHAR(500)"/>
+            <column name="app_version" type="VARCHAR(32)"/>
+            <column name="received_at" type="DATETIME"><constraints nullable="false"/></column>
+            <column name="payload_json" type="CLOB"><constraints nullable="false"/></column>
+            <column name="result_json" type="CLOB"><constraints nullable="false"/></column>
+        </createTable>
+        <addUniqueConstraint tableName="fitness_session_log" columnNames="user_profile_id, client_log_id"
+                             constraintName="fitness_log_client_uq"/>
+    </changeSet>
+
+    <changeSet id="1_46_create_fitness_set_log" author="plan-man">
+        <createTable tableName="fitness_set_log">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true"/>
+            </column>
+            <column name="log_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fitness_set_log_log_fk"
+                             referencedTableName="fitness_session_log" referencedColumnNames="id"
+                             deleteCascade="true"/>
+            </column>
+            <!-- the served slot id; assessment slots have no row in fitness_template_slot -->
+            <column name="slot_id" type="BIGINT"/>
+            <column name="exercise_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fitness_set_log_exercise_fk"
+                             referencedTableName="fitness_exercise" referencedColumnNames="id"/>
+            </column>
+            <column name="set_no" type="INT"><constraints nullable="false"/></column>
+            <column name="reps" type="INT"/>
+            <column name="seconds" type="INT"/>
+            <column name="dumbbell_kg" type="DECIMAL(5,2)"/>
+            <column name="band_level_id" type="BIGINT"/>
+            <column name="band_grip" type="INT"/>
+            <column name="rir" type="INT"/>
+            <column name="reserve_seconds" type="INT"/>
+            <column name="skipped" type="BOOLEAN" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+            <column name="assessment_step" type="INT"/>
+            <column name="completed_at" type="DATETIME"><constraints nullable="false"/></column>
+        </createTable>
+    </changeSet>
+
+    <changeSet id="1_46_create_fitness_pain_flag" author="plan-man">
+        <createTable tableName="fitness_pain_flag">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true"/>
+            </column>
+            <column name="log_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fitness_pain_log_fk"
+                             referencedTableName="fitness_session_log" referencedColumnNames="id"/>
+            </column>
+            <column name="user_profile_id" type="VARCHAR(255)">
+                <constraints nullable="false" foreignKeyName="fitness_pain_user_fk"
+                             referencedTableName="user_profile" referencedColumnNames="username"/>
+            </column>
+            <column name="location" type="VARCHAR(16)"><constraints nullable="false"/></column>
+            <column name="side" type="VARCHAR(8)"><constraints nullable="false"/></column>
+            <column name="severity" type="INT"><constraints nullable="false"/></column>
+            <column name="exercise_id" type="BIGINT">
+                <constraints foreignKeyName="fitness_pain_exercise_fk"
+                             referencedTableName="fitness_exercise" referencedColumnNames="id"/>
+            </column>
+            <column name="note" type="VARCHAR(200)"/>
+            <column name="since_date" type="DATE"><constraints nullable="false"/></column>
+            <column name="pain_free_sessions" type="INT"><constraints nullable="false"/></column>
+            <column name="resolved_on" type="DATE"/>
+        </createTable>
+    </changeSet>
+
+    <!-- Filled from phase 2 (PRs); created now with the rest of the logging tables. -->
+    <changeSet id="1_46_create_fitness_personal_record" author="plan-man">
+        <createTable tableName="fitness_personal_record">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true"/>
+            </column>
+            <column name="user_profile_id" type="VARCHAR(255)">
+                <constraints nullable="false" foreignKeyName="fitness_pr_user_fk"
+                             referencedTableName="user_profile" referencedColumnNames="username"/>
+            </column>
+            <column name="exercise_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fitness_pr_exercise_fk"
+                             referencedTableName="fitness_exercise" referencedColumnNames="id"/>
+            </column>
+            <column name="kind" type="VARCHAR(16)"><constraints nullable="false"/></column>
+            <column name="amount" type="DECIMAL(8,2)"><constraints nullable="false"/></column>
+            <column name="load_text" type="VARCHAR(64)"/>
+            <column name="set_log_id" type="BIGINT">
+                <constraints foreignKeyName="fitness_pr_set_log_fk"
+                             referencedTableName="fitness_set_log" referencedColumnNames="id"/>
+            </column>
+            <column name="achieved_on" type="DATE"><constraints nullable="false"/></column>
+        </createTable>
+    </changeSet>
+
+    <changeSet id="1_46_create_fitness_engine_event" author="plan-man">
+        <createTable tableName="fitness_engine_event">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true"/>
+            </column>
+            <column name="user_profile_id" type="VARCHAR(255)">
+                <constraints nullable="false" foreignKeyName="fitness_event_user_fk"
+                             referencedTableName="user_profile" referencedColumnNames="username"/>
+            </column>
+            <column name="at" type="DATETIME"><constraints nullable="false"/></column>
+            <column name="type" type="VARCHAR(32)"><constraints nullable="false"/></column>
+            <column name="exercise_id" type="BIGINT">
+                <constraints foreignKeyName="fitness_event_exercise_fk"
+                             referencedTableName="fitness_exercise" referencedColumnNames="id"/>
+            </column>
+            <column name="session_id" type="BIGINT">
+                <constraints foreignKeyName="fitness_event_session_fk"
+                             referencedTableName="fitness_session" referencedColumnNames="id"/>
+            </column>
+            <column name="details_json" type="CLOB"/>
+            <column name="message_de" type="VARCHAR(500)"><constraints nullable="false"/></column>
+        </createTable>
+        <createIndex tableName="fitness_engine_event" indexName="fitness_event_user_at_ix">
+            <column name="user_profile_id"/>
+            <column name="at"/>
+        </createIndex>
+    </changeSet>
+
+    <!-- Health: a finished session becomes a workout of type STRENGTH, once per session (§ 2.3). -->
+    <changeSet id="1_46_workout_fitness_session" author="plan-man">
+        <!-- the fitness tests on H2 have no workout table (Hibernate adds it later) -->
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="workout"/>
+        </preConditions>
+        <addColumn tableName="workout">
+            <column name="fitness_session_id" type="BIGINT"/>
+        </addColumn>
+        <addUniqueConstraint tableName="workout" columnNames="fitness_session_id"
+                             constraintName="workout_fitness_session_uq"/>
+    </changeSet>
+</databaseChangeLog>

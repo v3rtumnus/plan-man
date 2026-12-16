@@ -9,7 +9,9 @@ import at.v3rtumnus.planman.fitness.engine.BandHold;
 import at.v3rtumnus.planman.fitness.catalog.entity.Equipment;
 import at.v3rtumnus.planman.fitness.catalog.entity.EquipmentLoadModel;
 import at.v3rtumnus.planman.fitness.catalog.entity.Exercise;
+import at.v3rtumnus.planman.fitness.device.DeviceService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -36,6 +38,9 @@ public class TrainingPageController {
 
     private final CatalogService catalogService;
     private final EquipmentService equipmentService;
+    private final DeviceService deviceService;
+    @Value("${planman.fitness.app-url:https://training.altenburger.io}")
+    private String appUrl;
 
     @GetMapping
     public String index() {
@@ -90,7 +95,23 @@ public class TrainingPageController {
         mav.addObject("unlocks", catalogService.exercisesNeeding());
         mav.addObject("bandColours", bandSet == null ? Map.of() : bandSet.getBands().stream()
                 .collect(Collectors.toMap(b -> b.getId(), b -> b.getColourHex())));
+        mav.addObject("devices", deviceService.devices(user));
+        mav.addObject("appUrl", appUrl);
         return mav;
+    }
+
+    /** A one-time code for the training app, shown once (§ 6.4). */
+    @PostMapping("/settings/devices/pair")
+    public String pairDevice(RedirectAttributes redirect) {
+        DeviceService.NewCode code = deviceService.newCode(CurrentUser.require());
+        redirect.addFlashAttribute("pairingCode", code.code());
+        redirect.addFlashAttribute("pairingExpires", code.expiresAt().toLocalTime().withSecond(0).withNano(0));
+        return SETTINGS;
+    }
+
+    @PostMapping("/settings/devices/{id}/revoke")
+    public String revokeDevice(@PathVariable("id") long id, RedirectAttributes redirect) {
+        return done(redirect, SETTINGS, "Gerät widerrufen", () -> deviceService.revoke(CurrentUser.require(), id));
     }
 
     @PostMapping("/settings/steps")

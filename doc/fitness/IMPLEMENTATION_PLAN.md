@@ -2,12 +2,13 @@
 
 Status: final (2026-12-13); phase 0 done and deployed (2026-12-13); phase 1a deployed (2026-12-14, see *Phase 1a:
 as built*); phase 1b deployed (2026-12-14, see *Phase 1b: as built*); football prehab addendum built on branch
-`fitness-plan` (2026-12-14, see *Phase 1b addendum*).
+`fitness-plan` and deployed (2026-12-14, see *Phase 1b addendum*); phase 1c built on branch `fitness-plan`
+(2026-12-16, see *Phase 1c: as built*), not deployed.
 
 | File | Content |
 |---|---|
 | `doc/fitness/IMPLEMENTATION_PLAN.md` | this plan |
-| `doc/fitness/openapi.yaml` | API draft app ↔ plan-man (OpenAPI 3.1) |
+| `src/main/resources/static/fitness/openapi.yaml` | API contract app ↔ plan-man (OpenAPI 3.1), checked by the contract test |
 | `doc/fitness/prototypes/index.html` | entry point of the clickable prototypes (training app, plan-man pages, sources) |
 
 ---
@@ -98,6 +99,40 @@ when only 2 sessions happen (left to the block review). Built:
   HAMSTRINGS (kneeling), whatever the pattern. Exercises with a main leg muscle count as legs the day before football
   (−1 round, RIR 3, no progression).
 - **Figures:** 6 own figures and a `chair` prop in both renderers.
+
+### Phase 1c: as built (2026-12-16)
+
+API, devices and the planning/logging tables. `curl` with a device token plays a session end to end (smoke test on
+a scratch MariaDB 13.1.2 with the prod schema, changelog rows and catalog: pair → `/me` → next session → start →
+log 201 → same log 200 → week → upcoming; workout booked).
+
+- **Changelog 1_46** (15 tables + `workout.fitness_session_id`, unique) and **1_48** (`fitness_device`,
+  `fitness_pairing_code`). Additions to § 3: `fitness_profile` (push-up max), `fitness_track_state` (current rung per
+  track), `fitness_unlocked_rung`; session columns `fixed_date`, `started_at`, `done_on`, `client_request_id`,
+  `skip_reason`; log `result_json` (a repeated post gets the stored answer, T21); pain flag `since_date`; personal
+  record `amount` + `load_text` (`value` is an H2 keyword; no entity before phase 2). The `workout` change has a
+  `tableExists` precondition (MARK_RAN) because the fitness H2 tests build only the fitness tables.
+- **Planning** (`fitness.planning`): the engine runs on every read that needs the queue; sessions are upserted by
+  sequence number, `planVersion` rises only when the plan JSON changes, a started session keeps its plan. Skip and
+  reschedule work on the next session only (422: past date, > 60 days, or no rest day after the last session).
+  A football week equal to the default deletes its row.
+- **Devices** (`fitness.device`): 8-character codes (no 0/O/1/I), 10 minutes, one use; 32-byte token, only SHA-256
+  stored; last seen written at most hourly or on a new app version. Own security chain `@Order(0)` for
+  `/api/fitness/**`: stateless, pairing open, everything else `ROLE_FITNESS_DEVICE`; 401/403 as problem+json. The plan-man
+  login does not open the API, the token opens nothing else.
+- **Pairing UI** is a card *Training-App* on *Einstellungen* (code, link `…/#pair=CODE`, device list, *Widerrufen*),
+  not a separate page; the QR code comes with the app in 1d.
+- **Version check**: `X-Fitness-App-Version` missing → 400, older than `planman.fitness.min-app-version` → 426.
+- **Health bridge** (`service.health.FitnessHealthBridge`): `SessionCompleted` → one STRENGTH workout per session
+  (effort ≤ 4 LIGHT, 5–7 MEDIUM, ≥ 8 HARD; kcal from body weight); push-up test → `PUSH_UPS` measurement source
+  `FITNESS` unless the day has one; football and pause calendars for the engine. New `WorkoutType.STRENGTH`
+  (*Krafttraining*).
+- **Contract**: `openapi.yaml` moved to `src/main/resources/static/fitness/`; `networknt` validator instead of the
+  Atlassian one (Jackson 3, OpenAPI 3.1). `FitnessApiControllerTest` checks every response it produces and that
+  all 13 operations are mapped; `FitnessApiFlowTest` plays assessment → block → regular sessions on H2.
+- Reps and seconds of UNILATERAL and ALTERNATING exercises are per side (10 = 10 left + 10 right); the contract says so.
+- Not done here: Traefik routers and the Pi-hole entry for `training.altenburger.io` (§ 9.1) go live with the app
+  in 1e; the API is not reachable from outside plan-man until then.
 
 ### First use (end of phase 1e)
 
@@ -697,7 +732,7 @@ most one slot per template, no superset breaks the pairing rule.
 
 ## 5. API
 
-The full draft is **`doc/fitness/openapi.yaml`** (OpenAPI 3.1). Summary:
+The contract is **`src/main/resources/static/fitness/openapi.yaml`** (OpenAPI 3.1). Summary:
 
 | Method + path | Purpose |
 |---|---|
@@ -719,9 +754,8 @@ The full draft is **`doc/fitness/openapi.yaml`** (OpenAPI 3.1). Summary:
 Conventions: JSON, `application/problem+json` errors (RFC 9457), English identifiers, German display texts
 (`nameDe`, `cuesDe`, `text`), ISO dates, kg as decimals. Header `X-Fitness-App-Version`; plan-man answers **426**
 if the app is older than `minAppVersion`. Contract test in plan-man: `@WebMvcTest` responses validated against
-`openapi.yaml` (`com.atlassian.oai:swagger-request-validator-mockmvc`); the app generates its TypeScript types from
-the same file (`openapi-typescript`). The yaml lives in plan-man (`src/main/resources/static/fitness/openapi.yaml`
-after implementation) and is copied into the app repo by a script, pinned by hash.
+`openapi.yaml` (`com.networknt:json-schema-validator`, OpenAPI 3.1 dialect); the app generates its TypeScript types
+from the same file (`openapi-typescript`). The yaml is copied into the app repo by a script, pinned by hash.
 
 ---
 
@@ -1023,6 +1057,8 @@ remain. The raw model output stays in `output_json`; what was applied is the set
   - "traefik.http.routers.planman-fitness.middlewares=internal-only@file,strip-remote-headers@file,sts-header@file"
   - "traefik.http.routers.planman-fitness.service=planman"
   - "traefik.http.routers.planman-fitness-pair.rule=Host(`training.altenburger.io`) && Path(`/api/fitness/devices/pair`)"
+  - "traefik.http.routers.planman-fitness-pair.entrypoints=websecure"
+  - "traefik.http.routers.planman-fitness-pair.tls.certresolver=myresolver"
   - "traefik.http.routers.planman-fitness-pair.middlewares=internal-only@file,strip-remote-headers@file,ratelimit-auth@file,sts-header@file"
   - "traefik.http.routers.planman-fitness-pair.service=planman"
   ```

@@ -23,12 +23,17 @@ public final class Engine {
     /** Stored with every generated session. */
     public static final String VERSION = "1b";
     public static final int UPCOMING = 3;
+    /** Pause between the two exercises of a superset. */
+    public static final int TRANSITION_SECONDS = SessionGenerator.TRANSITION;
     static final int DEFAULT_RIR = 2;
 
-    /** Everything a log changes. {@code block} is set when a new block starts (after the assessment). */
+    /**
+     * Everything a log changes. {@code block} is set when a new block starts (after the assessment);
+     * {@code pushUpTested} is the push-up test result if this session ran the test.
+     */
     public record LogOutcome(Map<String, ExerciseState> states, Map<String, Template> templates,
                              List<PainFlag> painFlags, Set<String> unlocked, Map<String, String> trackRungs,
-                             Integer pushUpMax, TrainingBlock block, List<EngineEvent> events) {
+                             Integer pushUpMax, Integer pushUpTested, TrainingBlock block, List<EngineEvent> events) {
     }
 
     private Engine() {
@@ -88,7 +93,7 @@ public final class Engine {
         EngineInput after = withPushUps(in, pushUpMax, unlocked);
         unlock(after, log, tested != null, unlocked, events);
         List<PainFlag> flags = Pain.update(in, log, states, templates, events);
-        return new LogOutcome(states, templates, flags, unlocked, trackRungs, pushUpMax, block, events);
+        return new LogOutcome(states, templates, flags, unlocked, trackRungs, pushUpMax, tested, block, events);
     }
 
     private static EngineInput withPushUps(EngineInput in, Integer pushUpMax, Set<String> unlocked) {

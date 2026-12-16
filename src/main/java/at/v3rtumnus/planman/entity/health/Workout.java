@@ -58,6 +58,10 @@ public class Workout {
     @Column(name = "CREATED_AT")
     private LocalDateTime createdAt;
 
+    /** The training-app session this workout books; null for workouts entered here. */
+    @Column(name = "FITNESS_SESSION_ID")
+    private Long fitnessSessionId;
+
     /** "Mo", "Di", … */
     public String dayLabel() {
         return doneOn.getDayOfWeek().getDisplayName(TextStyle.SHORT, Locale.GERMAN).replace(".", "");

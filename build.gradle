@@ -64,6 +64,8 @@ dependencies {
 	testImplementation 'org.springframework.security:spring-security-test'
 	// Module boundaries of the fitness package (FitnessArchitectureTest)
 	testImplementation 'com.tngtech.archunit:archunit-junit5:1.5.1'
+	// Contract test of the fitness API: responses validated against openapi.yaml (OpenAPI 3.1 = JSON Schema 2020-12)
+	testImplementation 'com.networknt:json-schema-validator:3.0.9'
 	testImplementation('org.wiremock:wiremock-standalone:3.9.2') {
 		exclude group: 'ch.qos.logback'
 		exclude group: 'org.slf4j', module: 'slf4j-api'

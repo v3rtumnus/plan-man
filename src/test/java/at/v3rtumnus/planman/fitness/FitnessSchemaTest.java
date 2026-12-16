@@ -28,7 +28,7 @@ import java.util.stream.Collectors;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Pins the fitness entities to changelog 1_43 (memory: H2 with Hibernate's own schema hides column-name
+ * Pins the fitness entities to changelogs 1_43, 1_46 and 1_48 (memory: H2 with Hibernate's own schema hides column-name
  * mismatches such as modelB → "modelb"). Hibernate runs with {@code update} on top of Liquibase's tables, so
  * an entity column the changelog lacks shows up as an extra column here. Also checks the catalog seed.
  */
@@ -36,6 +36,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 class FitnessSchemaTest {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
+    /** Catalog (1a), planning and logging (1c), devices (1c). */
+    private static final List<String> CHANGELOGS = List.of("db.changelog_1_43.xml", "db.changelog_1_46.xml",
+            "db.changelog_1_48.xml");
 
     @MockitoBean
     private CacheManager cacheManager;
@@ -52,7 +55,7 @@ class FitnessSchemaTest {
     @Test
     void entityColumnsMatchTheChangelog() throws Exception {
         Map<String, Set<String>> changelog = changelogColumns();
-        assertThat(changelog).hasSize(13);
+        assertThat(changelog).hasSize(30);
         changelog.forEach((table, expected) -> {
             Set<String> actual = jdbc.queryForList(
                             "SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE LOWER(TABLE_NAME) = ?",
@@ -100,20 +103,22 @@ class FitnessSchemaTest {
         }
     }
 
-    /** Table → columns of every createTable in changelog 1_43. */
+    /** Table → columns of every createTable in the fitness changelogs. */
     private static Map<String, Set<String>> changelogColumns() throws Exception {
         Map<String, Set<String>> tables = new LinkedHashMap<>();
-        try (InputStream in = new ClassPathResource("db/changelog/db.changelog_1_43.xml").getInputStream()) {
-            NodeList creates = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(in)
-                    .getElementsByTagName("createTable");
-            for (int i = 0; i < creates.getLength(); i++) {
-                Element table = (Element) creates.item(i);
-                NodeList columns = table.getElementsByTagName("column");
-                Set<String> names = new TreeSet<>();
-                for (int c = 0; c < columns.getLength(); c++) {
-                    names.add(((Element) columns.item(c)).getAttribute("name"));
+        for (String changelog : CHANGELOGS) {
+            try (InputStream in = new ClassPathResource("db/changelog/" + changelog).getInputStream()) {
+                NodeList creates = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(in)
+                        .getElementsByTagName("createTable");
+                for (int i = 0; i < creates.getLength(); i++) {
+                    Element table = (Element) creates.item(i);
+                    NodeList columns = table.getElementsByTagName("column");
+                    Set<String> names = new TreeSet<>();
+                    for (int c = 0; c < columns.getLength(); c++) {
+                        names.add(((Element) columns.item(c)).getAttribute("name"));
+                    }
+                    tables.put(table.getAttribute("tableName"), names);
                 }
-                tables.put(table.getAttribute("tableName"), names);
             }
         }
         return tables;

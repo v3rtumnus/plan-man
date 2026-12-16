@@ -587,7 +587,7 @@ components:
         labelDe: { type: string, description: Position in the superset, examples: [A1] }
         nameDe: { type: string, examples: [Goblet Squat] }
         pattern: { $ref: '#/components/schemas/Pattern' }
-        laterality: { type: string, enum: [BILATERAL, UNILATERAL, ALTERNATING], description: 'UNILATERAL: target reps are per side' }
+        laterality: { type: string, enum: [BILATERAL, UNILATERAL, ALTERNATING], description: 'UNILATERAL and ALTERNATING: target reps and seconds are per side (10 = 10 left + 10 right); UNILATERAL does one side, then the other' }
         images:
           type: array
           description: Start and end position; the app alternates them every second
@@ -703,10 +703,10 @@ components:
       required: [setNo, targetRir]
       properties:
         setNo: { type: integer }
-        targetReps: { type: integer, description: Per side if UNILATERAL }
+        targetReps: { type: integer, description: Per side unless BILATERAL }
         repRangeMin: { type: integer }
         repRangeMax: { type: integer }
-        targetSeconds: { type: integer, description: For timed exercises (plank) }
+        targetSeconds: { type: integer, description: For timed exercises (plank); per side unless BILATERAL }
         targetRir: { type: integer, minimum: 0, maximum: 4 }
         restSeconds: { type: integer, description: Only for SINGLE blocks; supersets use restAfterRoundSeconds }
 

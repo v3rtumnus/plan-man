@@ -118,6 +118,41 @@
                 </div>
             </div>
         </div>
+        <div class="col-lg-6">
+            <div class="card">
+                <div class="card-body pt-3">
+                    <h5 class="card-title pt-0 pb-2">Training-App</h5>
+                    <div th:if="${pairingCode}" class="alert alert-success fit-pairing">
+                        <div>Code für die App (gültig bis <span th:text="${#temporals.format(pairingExpires, 'HH:mm')}">18:10</span>):</div>
+                        <div class="fs-3 font-monospace" th:text="${pairingCode}">K7F29QXM</div>
+                        <a th:href="${appUrl} + '/#pair=' + ${pairingCode}" th:text="${appUrl} + '/#pair=' + ${pairingCode}">Link</a>
+                    </div>
+                    <form method="post" th:action="@{/training/settings/devices/pair}" class="mb-3">
+                        <button type="submit" class="btn btn-primary btn-sm">Gerät koppeln</button>
+                    </form>
+                    <table class="table table-sm" th:if="${!#lists.isEmpty(devices)}">
+                        <thead><tr><th>Gerät</th><th>Zuletzt</th><th></th></tr></thead>
+                        <tbody>
+                        <tr th:each="d : ${devices}">
+                            <td>
+                                <span th:text="${d.name}">Pixel 8</span>
+                                <span class="text-muted small" th:if="${d.lastAppVersion}"
+                                      th:text="'· ' + ${d.lastAppVersion}">· 1.0.0</span>
+                            </td>
+                            <td th:text="${d.lastSeenAt == null ? '–' : #temporals.format(d.lastSeenAt, 'dd.MM. HH:mm')}">14.12. 18:00</td>
+                            <td>
+                                <span th:if="${d.revokedAt}" class="text-muted small">widerrufen</span>
+                                <form th:unless="${d.revokedAt}" method="post"
+                                      th:action="@{/training/settings/devices/{id}/revoke(id=${d.id})}">
+                                    <button type="submit" class="btn btn-outline-danger btn-sm">Widerrufen</button>
+                                </form>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
     </div>
 
 </main>

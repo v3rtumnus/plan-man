@@ -21,7 +21,7 @@ public final class Scheduler {
     /** Days without training after which plan-man suggests a re-assessment. */
     public static final int REASSESSMENT_DAYS = 21;
     /** Search horizon for suggestions; beyond it (e.g. a long pause) the queue stays unscheduled. */
-    static final int HORIZON_DAYS = 120;
+    public static final int HORIZON_DAYS = 120;
 
     public record Settings(int targetPerWeek, int minPerWeek, Set<DayOfWeek> preferredDays, int sessionMinutes) {
 

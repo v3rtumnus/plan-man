@@ -221,15 +221,21 @@ public class HealthService {
     }
 
     public WeightTrend weightTrend() {
+        return weightTrend(username());
+    }
+
+    /** Same as {@link #weightTrend()} without a login (fitness events). */
+    public WeightTrend weightTrend(String username) {
         LocalDate today = today();
         List<WeightPoint> points = measurementRepository
-                .findByUserUsernameAndTypeAndMeasuredOnBetweenOrderByMeasuredOnAsc(username(), MeasurementType.WEIGHT,
+                .findByUserUsernameAndTypeAndMeasuredOnBetweenOrderByMeasuredOnAsc(username, MeasurementType.WEIGHT,
                         today.minusDays(WeightTrendCalculator.RATE_WINDOW_DAYS), today)
                 .stream()
                 .map(m -> new WeightPoint(m.getMeasuredOn(), m.getMeasuredValue()))
                 .toList();
         if (points.isEmpty()) {
-            return latest(MeasurementType.WEIGHT)
+            return measurementRepository.findFirstByUserUsernameAndTypeOrderByMeasuredOnDesc(username,
+                            MeasurementType.WEIGHT)
                     .map(m -> new WeightTrend(null, null, m.getMeasuredValue(), m.getMeasuredOn()))
                     .orElse(WeightTrend.EMPTY);
         }

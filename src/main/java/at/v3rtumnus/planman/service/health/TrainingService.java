@@ -83,7 +83,12 @@ public class TrainingService {
 
     /** Weight trend, else the latest weight, else 83 kg. */
     public BigDecimal bodyWeightKg() {
-        WeightTrend trend = healthService.weightTrend();
+        return bodyWeightKg(username());
+    }
+
+    /** Same as {@link #bodyWeightKg()} without a login (fitness events). */
+    public BigDecimal bodyWeightKg(String username) {
+        WeightTrend trend = healthService.weightTrend(username);
         if (trend.trendKg() != null) {
             return trend.trendKg();
         }
