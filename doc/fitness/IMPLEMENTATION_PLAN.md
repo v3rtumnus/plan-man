@@ -3,8 +3,8 @@
 Status: final (2026-12-13); phase 0 done and deployed (2026-12-13); phase 1a deployed (2026-12-14, see *Phase 1a:
 as built*); phase 1b deployed (2026-12-14, see *Phase 1b: as built*); football prehab addendum built on branch
 `fitness-plan` and deployed (2026-12-14, see *Phase 1b addendum*); phase 1c deployed (2026-12-16, see
-*Phase 1c: as built*); phase 1d in progress (see *Phase 1d: as built so far*): app built, animated figures wait for
-the 3D/2D choice.
+*Phase 1c: as built*); phase 1d in progress (see *Phase 1d: as built so far*): app built, animated figures in 3D (§ 7.4)
+next.
 
 | File | Content |
 |---|---|
@@ -163,8 +163,8 @@ log 201 → same log 200 → week → upcoming; workout booked).
   it deadlocked against the shared locks of foreign-key inserts. `FitnessApiFlowTest.parallelFirstRequestsOfOneUser`.
 - **Animated figures**: 3D spike done (Blender 4.5 LTS headless in Docker, MakeHuman CC0 body and clothes via
   MPFB2, IK-posed, Cycles, WebM VP9 + poster; split squat and band external rotation, the Pallof press needs the
-  door anchor, D15). Clips are 15–25 kB at 720 × 480, rendering takes about 14 min per clip on the CPU. Waiting for
-  the user's choice between 3D and 2D; § 7.4 steps 2–6 follow it.
+  door anchor, D15). Clips are 15–25 kB at 720 × 480, rendering takes about 14 min per clip on the CPU. The user
+  picked 3D (2026-12-17, § 7.4); § 7.4 steps 2–6 are next.
 
 ### First use (end of phase 1e)
 
@@ -974,6 +974,17 @@ Steps in 1d:
    accepted the exercise keeps its current images. The free-exercise-db photos stay available as a second view.
 6. `fitness_media` gets `kind` (STILL, ANIMATION); the API's `images` gain an `animation` entry (contract change,
    minor version).
+
+**Decision (2026-12-17): 3D.** The user picked 3D after the spike. Posing rules from the spike review:
+
+- Every hand gets an explicit orientation (Copy Rotation from its IK target); left to IK, the wrist roll looks wrong.
+- Hands match the load: dumbbell exercises hold a dumbbell prop (size from the plan's load), band exercises a fist
+  around the band, bodyweight exercises open hands placed where the cue says (on the hips, on the floor, crossed).
+  Fists close joint by joint (about 60/95/55°, thumb over the fingers), not with one angle for all joints.
+- Joints that must stay still (elbows at the sides in rotations, knees in hinges) are computed exactly from the bone
+  lengths and the IK target sits at the real forearm or shin length; otherwise IK moves the "fixed" joint.
+- Camera per exercise: the moving part has to move across the picture, not towards the camera. Rotations and
+  pull-aparts are seen from the front, a little above and to the side; hinges, squats and lunges from the side.
 
 ---
 
