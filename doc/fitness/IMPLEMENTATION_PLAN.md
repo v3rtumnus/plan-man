@@ -4,7 +4,8 @@ Status: final (2026-12-13); phase 0 done and deployed (2026-12-13); phase 1a dep
 as built*); phase 1b deployed (2026-12-14, see *Phase 1b: as built*); football prehab addendum built on branch
 `fitness-plan` and deployed (2026-12-14, see *Phase 1b addendum*); phase 1c deployed (2026-12-16, see
 *Phase 1c: as built*); phase 1d in progress (see *Phase 1d: as built so far*): app built, 3D figures of all 45
-exercises rendered and wired in (§ 7.4), waiting for review.
+exercises rendered and wired in (§ 7.4), waiting for review; phase 1e: homelab parts live 2026-12-18 (app stack, Jenkins job,
+routers, DNS, probe), plan-man pages built (see *Phase 1e: as built so far*), waiting for the 1d + 1e deploy.
 
 | File | Content |
 |---|---|
@@ -178,6 +179,38 @@ log 201 → same log 200 → week → upcoming; workout booked).
 - **App for the figures**: `Media.svelte` plays the `ANIMATION` entry (muted loop, start still as poster, tap pauses);
   with `prefers-reduced-motion` start and end side by side. The service worker slices cached videos for range
   requests (`workbox-range-requests`; Safari plays only 206 responses).
+- **Clip review (2026-12-18)**, every clip checked frame by frame: all band clips had a still band, because an
+  animation render does not pass the `frame_change_post` band update to Cycles. `render.py` now renders frame by
+  frame (`frame_set` + still per frame, resumable). Step-up: the foot cut through the step edge (IK targets move in
+  straight lines between keys), now separate lift and trail poses. Band overhead pulldown ended behind the head, now
+  in front of the upper chest as the cue says. A black stripe on the door frame (coplanar faces, top bar
+  shortened). Incline push-up, bent-over row and Pallof press camera and pose fixes. 11 clips re-rendered.
+
+### Phase 1e: as built so far (2026-12-17)
+
+- ***Woche*** (`/training/week`, `TrainingWeekController`; `/training` opens it): the seven days from the API's week
+  (done, suggested, football with the played/cancelled answer, day before football hatched, Pause), *x von y*,
+  previous/next week. *Fußball diese Woche* switch and weekday (the same per-week override as the app). Next session
+  with notices, exercises (sets, load), *In der App starten*, **Verschieben** (date) and **Überspringen** (reason
+  OTHER), then the next three. ***Letzte Anpassungen***: the last 8 `fitness_engine_event` messages.
+- ***Zeitplan*** card on *Einstellungen*: sessions per week 2–4 (minimum follows as 2), 25–45 min, usual football
+  day or none, preferred days, reminder on/off and time. A changed usual football day leaves per-week overrides
+  alone.
+- **Reminder *Training heute*** (D10): rule type `HEALTH_TRAINING` (changelog 1_50, notification_rule row). It runs
+  in the hourly job: people with reminders on, no Pause, the next session suggested for today, after the reminder
+  time. It counts towards the two health pushes a day (`HEALTH_` prefix). Once the session is done the open
+  notification is marked read. Fitness exposes it through the port `fitness.events.TrainingReminders`; the
+  evaluator lives in `service.health`. The tap opens *Woche*.
+
+- **Homelab (2026-12-18, live):** stack `/opt/appl/fitness-app` (nginx-unprivileged, `./site` gitignored),
+  Forgejo `michael/fitness-app` (public on the internal Forgejo, like `kidslaptop`), Jenkins job `fitness-app`
+  (polls `main`; Jenkins has no Node, so `npm ci --ignore-scripts`, `check`, `test` and `build` run in a
+  digest-pinned `node:22-alpine` container that mounts the host path of the workspace; then `dist/` is copied
+  into `site/` and stale files removed). plan-man routers `planman-fitness` and `planman-fitness-pair` as in
+  § 9.1, the pair router with `priority=1000` (its rule is shorter, so without it pairing would bypass
+  `ratelimit-auth`). Pi-hole `dns.hosts` entry, blackbox probe `fitness-app:8080/healthz`, `tls-expiry`
+  target. The `fitness_review` job alert (§ 9.4) comes with phase 3. Renovate watches only the homelab repo:
+  the Node digest in the app's Jenkinsfile is updated by hand.
 
 ### First use (end of phase 1e)
 

@@ -1,0 +1,143 @@
+<!DOCTYPE HTML>
+<html lang="de" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <title>Woche · Training · Plan-Man</title>
+    <th:block th:replace="~{fragments/header :: header-css}"/>
+</head>
+<body>
+
+<div th:replace="~{fragments/header :: header}"/>
+
+<div th:replace="~{fragments/sidebar :: sidebar}"/>
+
+<main id="main" class="main" th:with="F=${T(at.v3rtumnus.planman.fitness.web.WeekFormat)}">
+
+    <div class="pagetitle">
+        <h1>Woche</h1>
+        <nav><ol class="breadcrumb"><li class="breadcrumb-item">Training</li>
+            <li class="breadcrumb-item active">Woche</li></ol></nav>
+    </div>
+
+    <div th:replace="~{fragments/training-tabs :: training-tabs}"></div>
+
+    <div class="alert alert-primary" role="alert" th:text="${successMessage}" th:if="${successMessage}"></div>
+    <div class="alert alert-danger" role="alert" th:text="${errorMessage}" th:if="${errorMessage}"></div>
+    <div class="alert alert-secondary" role="alert" th:if="${paused}">
+        Pause: es werden keine Einheiten vorgeschlagen, und nichts zählt als verpasst.
+    </div>
+
+    <div class="row">
+        <div class="col-lg-7">
+            <div class="card">
+                <div class="card-body pt-3">
+                    <div class="d-flex justify-content-between align-items-baseline gap-2">
+                        <h5 class="card-title pt-0 pb-2" th:text="${F.heading(monday)}">KW 51 · 15.–21. Dezember</h5>
+                        <span class="small text-muted" th:text="${week.done} + ' von ' + ${week.target}">1 von 3</span>
+                    </div>
+                    <div class="fit-week">
+                        <div th:each="d : ${week.days}" class="fit-day"
+                             th:classappend="${(d.date == today ? 'today ' : '') + (d.state == 'BLOCKED_BEFORE_FOOTBALL' ? 'blocked ' : '') + (d.state == 'PAUSED' ? 'paused' : '')}"
+                             th:title="${d.state == 'BLOCKED_BEFORE_FOOTBALL'} ? 'Tag vor dem Fußball: keine Einheit' : null">
+                            <div class="d" th:text="${F.weekday(d.date)}">Mi</div>
+                            <div class="n" th:text="${d.date.dayOfMonth}">17</div>
+                            <div class="s">
+                                <th:block th:switch="${d.state}">
+                                    <span th:case="'DONE'" th:title="${d.titleDe} + ' erledigt'"><i class="bi bi-check2-circle text-success" aria-hidden="true"></i>
+                                        <span class="d-block" th:text="${F.shortTitle(d.titleDe)}">A</span></span>
+                                    <span th:case="'SUGGESTED'" class="fit-pat" th:title="${d.titleDe}" th:text="${F.shortTitle(d.titleDe)}">A</span>
+                                    <span th:case="'FOOTBALL'">
+                                        <span aria-label="Fußball">⚽</span>
+                                        <i th:if="${week.football.actual == 'PLAYED' and d.date.dayOfWeek.name().startsWith(week.football.weekday)}"
+                                           class="bi bi-check2 text-success d-block" title="gespielt"></i>
+                                        <i th:if="${week.football.actual == 'CANCELLED' and d.date.dayOfWeek.name().startsWith(week.football.weekday)}"
+                                           class="bi bi-x text-muted d-block" title="ausgefallen"></i>
+                                    </span>
+                                    <span th:case="'PAUSED'" class="text-muted">Pause</span>
+                                </th:block>
+                            </div>
+                        </div>
+                    </div>
+                    <form method="post" th:action="@{/training/week/football}" class="d-flex flex-wrap gap-2 align-items-center mt-3">
+                        <input type="hidden" name="date" th:value="${monday}">
+                        <div class="form-check form-switch m-0">
+                            <input class="form-check-input" type="checkbox" id="football" name="planned" value="true"
+                                   th:checked="${week.football.planned}" data-autosubmit>
+                            <label class="form-check-label" for="football">Fußball diese Woche</label>
+                        </div>
+                        <select class="form-select form-select-sm w-auto" name="weekday" aria-label="Fußballtag"
+                                th:disabled="${!week.football.planned}" data-autosubmit>
+                            <option th:each="w : ${weekdays}" th:value="${w.code}" th:text="${w.labelDe}"
+                                    th:selected="${w.code == week.football.weekday}">Di</option>
+                        </select>
+                    </form>
+                    <div class="d-flex justify-content-between small mt-3">
+                        <a th:href="@{/training/week(date=${monday.minusDays(7)})}"><i class="bi bi-chevron-left"></i> Vorwoche</a>
+                        <a th:unless="${today >= monday and today <= sunday}" th:href="@{/training/week}">Diese Woche</a>
+                        <a th:href="@{/training/week(date=${monday.plusDays(7)})}">Nächste Woche <i class="bi bi-chevron-right"></i></a>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card" th:if="${next}">
+                <div class="card-body pt-3">
+                    <h5 class="card-title pt-0 pb-1"
+                        th:text="'Nächste Einheit · ' + ${next.titleDe} + ' · ≈ ' + ${next.estimatedMinutes} + ' min'">Nächste Einheit · Plan A · ≈ 30 min</h5>
+                    <div class="small text-muted mb-2">
+                        <span th:if="${next.suggestedDate}" th:text="${next.suggestedDate == today} ? 'heute' : ${F.day(next.suggestedDate)}">Fr 19.12.</span>
+                        <span th:if="${next.blockInfoDe}" th:text="' · ' + ${next.blockInfoDe}">· Block 1 · Woche 1 von 6</span>
+                    </div>
+                    <div class="alert alert-light border py-2 small" th:each="n : ${next.notices}" th:text="${n.textDe}">Morgen Fußball</div>
+                    <th:block th:each="b : ${next.blocks}">
+                        <div class="health-row" th:each="e : ${b.exercises}">
+                            <div>
+                                <span class="badge bg-light text-dark me-1" th:text="${e.labelDe}">A1</span>
+                                <b th:text="${e.nameDe}">Goblet Squat</b>
+                                <div class="small text-muted"
+                                     th:text="${F.sets(e.sets)} + (${e.load != null and e.load.textDe() != null} ? ' · ' + ${e.load.textDe()} : '')">3 × 10–12 · 16 kg</div>
+                            </div>
+                        </div>
+                    </th:block>
+                    <div class="d-flex flex-wrap gap-2 align-items-center mt-3" th:if="${next.status != 'DONE'}">
+                        <a class="btn btn-sm btn-primary" th:href="${appUrl}" target="_blank" rel="noopener">In der App starten</a>
+                        <form method="post" th:action="@{/training/week/session/{id}/reschedule(id=${next.id})}" class="d-flex gap-2 align-items-center">
+                            <input class="form-control form-control-sm w-auto" type="date" name="date" aria-label="Neues Datum"
+                                   th:min="${today}" required>
+                            <button class="btn btn-sm btn-outline-primary" type="submit">Verschieben</button>
+                        </form>
+                        <form method="post" th:action="@{/training/week/session/{id}/skip(id=${next.id})}"
+                              onsubmit="return confirm('Einheit überspringen? Als Nächstes kommt die folgende.')">
+                            <button class="btn btn-sm btn-outline-secondary" type="submit">Überspringen</button>
+                        </form>
+                    </div>
+                    <div class="small text-muted mt-2" th:if="${!#lists.isEmpty(later)}">
+                        Danach:
+                        <th:block th:each="s, it : ${later}"><span
+                                th:text="(${s.suggestedDate} ? ${F.weekday(s.suggestedDate)} + ' ' : '') + ${s.titleDe} + (${it.last} ? '' : ' · ')">Fr Plan B · </span></th:block>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-5">
+            <div class="card">
+                <div class="card-body pt-3">
+                    <h5 class="card-title pt-0 pb-2">Letzte Anpassungen</h5>
+                    <p class="text-muted small mb-0" th:if="${#lists.isEmpty(events)}">Noch keine. Nach jeder Einheit steht hier, was sich ändert.</p>
+                    <div class="fit-ev" th:each="e : ${events}">
+                        <i class="bi" th:classappend="${F.eventIcon(e.type)}" aria-hidden="true"></i>
+                        <div>
+                            <span th:text="${e.messageDe}">Goblet Squat: nächstes Mal 16 kg</span>
+                            <div class="small text-muted" th:text="${F.day(e.at.toLocalDate())}">So 14.12.</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+</main>
+
+<th:block th:replace="~{fragments/footer :: footer-js}"/>
+<script type="text/javascript" th:src="@{/resources/js/training.js}" src="/resources/js/training.js"></script>
+</body>
+</html>

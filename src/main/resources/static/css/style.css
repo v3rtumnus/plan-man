@@ -1598,3 +1598,16 @@ a.health-meal-row:hover {
 .fit-swatch { display: inline-block; width: 16px; height: 16px; border-radius: 50%; border: 2px solid rgba(0, 0, 0, .15);
   vertical-align: -3px; }
 .fit-kg-col { width: 110px; }
+
+/* Training → Woche */
+.fit-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.fit-day { border: 1px solid #e6eaf5; border-radius: 10px; padding: 8px 2px; text-align: center; min-height: 84px; background: #fff; }
+.fit-day .d { font-size: 12px; color: #899bbd; font-weight: 600; }
+.fit-day .n { font-weight: 700; color: #012970; }
+.fit-day .s { font-size: 12px; margin-top: 4px; overflow-wrap: anywhere; }
+.fit-day.today { border: 2px solid #4154f1; }
+.fit-day.blocked { background: repeating-linear-gradient(135deg, #fff, #fff 6px, #f3f5fa 6px, #f3f5fa 12px); }
+.fit-day.paused { background: #f6f7fb; }
+.fit-pat { display: inline-block; background: #eef0fe; color: #4154f1; border-radius: 6px; padding: 1px 4px; font-weight: 600; }
+.fit-ev { display: flex; gap: 10px; padding: 8px 0; border-top: 1px solid #eef1f7; }
+.fit-ev:first-of-type { border-top: 0; }

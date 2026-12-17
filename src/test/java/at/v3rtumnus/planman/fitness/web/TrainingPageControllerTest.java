@@ -3,6 +3,8 @@ package at.v3rtumnus.planman.fitness.web;
 import at.v3rtumnus.planman.fitness.catalog.CatalogService;
 import at.v3rtumnus.planman.fitness.catalog.EquipmentService;
 import at.v3rtumnus.planman.fitness.device.DeviceService;
+import at.v3rtumnus.planman.fitness.planning.PlanningService;
+import at.v3rtumnus.planman.fitness.planning.entity.ScheduleSettings;
 import at.v3rtumnus.planman.fitness.device.entity.Device;
 import at.v3rtumnus.planman.fitness.catalog.dto.CatalogViews.Movement;
 import at.v3rtumnus.planman.fitness.catalog.dto.CatalogViews.Rung;
@@ -23,6 +25,7 @@ import at.v3rtumnus.planman.fitness.catalog.entity.Media;
 import at.v3rtumnus.planman.fitness.catalog.entity.MediaSource;
 import at.v3rtumnus.planman.fitness.catalog.entity.Track;
 import at.v3rtumnus.planman.service.PlanManUserDetailsService;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -34,10 +37,12 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import javax.sql.DataSource;
 import java.math.BigDecimal;
+import java.time.DayOfWeek;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
@@ -67,15 +72,22 @@ class TrainingPageControllerTest {
     @MockitoBean
     private DeviceService deviceService;
     @MockitoBean
+    private PlanningService planning;
+    @MockitoBean
     private PlanManUserDetailsService userDetailsService;
     @MockitoBean
     private DataSource dataSource;
     @MockitoBean
     private CacheManager cacheManager;
 
+    @BeforeEach
+    void setUp() {
+        when(planning.settings("michael")).thenReturn(new ScheduleSettings());
+    }
+
     @Test
-    void indexRedirectsToProgram() throws Exception {
-        mockMvc.perform(get("/training")).andExpect(redirectedUrl("/training/program"));
+    void indexRedirectsToTheWeek() throws Exception {
+        mockMvc.perform(get("/training")).andExpect(redirectedUrl("/training/week"));
     }
 
     @Test
@@ -249,6 +261,45 @@ class TrainingPageControllerTest {
                 .andExpect(content().string(containsString("Stufen (1)")))
                 .andExpect(content().string(containsString("background:#2f9a4f")))
                 .andExpect(content().string(containsString("4,6")));
+    }
+
+    @Test
+    void settingsShowTheSchedule() throws Exception {
+        when(equipmentService.equipment("michael")).thenReturn(List.of());
+        ScheduleSettings schedule = new ScheduleSettings();
+        schedule.setTargetPerWeek(4);
+        schedule.setPreferredDays("MON,THU");
+        schedule.setRemindersEnabled(true);
+        schedule.setReminderTime(LocalTime.of(18, 15));
+        when(planning.settings("michael")).thenReturn(schedule);
+
+        mockMvc.perform(get("/training/settings"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Zeitplan")))
+                .andExpect(content().string(containsString("<option value=\"4\" selected=\"selected\">4</option>")))
+                .andExpect(content().string(containsString("<option value=\"30\" selected=\"selected\">30 min</option>")))
+                .andExpect(content().string(containsString("<option value=\"TUE\" selected=\"selected\">Di</option>")))
+                .andExpect(content().string(containsString("id=\"pdMON\" autocomplete=\"off\" checked=\"checked\"")))
+                .andExpect(content().string(containsString("id=\"pdWED\" autocomplete=\"off\">")))
+                .andExpect(content().string(containsString("value=\"18:15\"")));
+    }
+
+    @Test
+    void saveSchedule() throws Exception {
+        mockMvc.perform(post("/training/settings/schedule").param("targetPerWeek", "2")
+                        .param("sessionMinutes", "40").param("preferredDay", "MON", "THU").param("footballWeekday", "")
+                        .param("remindersEnabled", "true").param("reminderTime", "17:30"))
+                .andExpect(redirectedUrl("/training/settings"))
+                .andExpect(flash().attribute("successMessage", "Zeitplan gespeichert"));
+        verify(planning).saveSchedule("michael", new PlanningService.ScheduleForm(2, 40,
+                Set.of(DayOfWeek.MONDAY, DayOfWeek.THURSDAY), false, null, true, LocalTime.of(17, 30)));
+
+        doThrow(new IllegalArgumentException("Mindestens einen Tag wählen")).when(planning).saveSchedule(eq("michael"),
+                eq(new PlanningService.ScheduleForm(3, 30, Set.of(), true, DayOfWeek.TUESDAY, false, null)));
+        mockMvc.perform(post("/training/settings/schedule").param("targetPerWeek", "3")
+                        .param("sessionMinutes", "30").param("footballWeekday", "TUE"))
+                .andExpect(redirectedUrl("/training/settings"))
+                .andExpect(flash().attribute("errorMessage", "Mindestens einen Tag wählen"));
     }
 
     @Test

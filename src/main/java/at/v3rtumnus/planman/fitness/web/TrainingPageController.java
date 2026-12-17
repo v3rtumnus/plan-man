@@ -11,8 +11,12 @@ import at.v3rtumnus.planman.fitness.catalog.entity.EquipmentLoadModel;
 import at.v3rtumnus.planman.fitness.catalog.entity.Exercise;
 import at.v3rtumnus.planman.fitness.catalog.entity.FigureReview;
 import at.v3rtumnus.planman.fitness.device.DeviceService;
+import at.v3rtumnus.planman.fitness.planning.PlanningService;
+import at.v3rtumnus.planman.fitness.planning.Weekdays;
+import at.v3rtumnus.planman.fitness.planning.entity.ScheduleSettings;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -23,13 +27,16 @@ import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.math.BigDecimal;
+import java.time.DayOfWeek;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
-/** plan-man's Training section (D9): Programm, Einstellungen, Quellen. */
+/** plan-man's Training section (D9): Programm, Einstellungen, Quellen; Woche is {@link TrainingWeekController}. */
 @Controller
 @RequestMapping("/training")
 @RequiredArgsConstructor
@@ -40,12 +47,13 @@ public class TrainingPageController {
     private final CatalogService catalogService;
     private final EquipmentService equipmentService;
     private final DeviceService deviceService;
+    private final PlanningService planning;
     @Value("${planman.fitness.app-url:https://training.altenburger.io}")
     private String appUrl;
 
     @GetMapping
     public String index() {
-        return "redirect:/training/program";
+        return "redirect:/training/week";
     }
 
     @GetMapping("/program")
@@ -90,6 +98,26 @@ public class TrainingPageController {
                 () -> catalogService.reviewFigure(id, verdict));
     }
 
+    /** Zeitplan (§ 6.1): the queue follows on its next refresh. */
+    @PostMapping("/settings/schedule")
+    public String saveSchedule(@RequestParam("targetPerWeek") int targetPerWeek,
+                               @RequestParam("sessionMinutes") int sessionMinutes,
+                               @RequestParam(name = "preferredDay", required = false) List<String> preferredDays,
+                               @RequestParam(name = "footballWeekday", required = false) String footballWeekday,
+                               @RequestParam(name = "remindersEnabled", defaultValue = "false") boolean remindersEnabled,
+                               @RequestParam(name = "reminderTime", required = false)
+                               @DateTimeFormat(pattern = "HH:mm") LocalTime reminderTime,
+                               RedirectAttributes redirect) {
+        String user = CurrentUser.require();
+        return done(redirect, SETTINGS, "Zeitplan gespeichert", () -> {
+            boolean football = footballWeekday != null && !footballWeekday.isBlank();
+            Set<DayOfWeek> days = preferredDays == null ? Set.of() : preferredDays.stream().map(Weekdays::parse)
+                    .collect(Collectors.toSet());
+            planning.saveSchedule(user, new PlanningService.ScheduleForm(targetPerWeek, sessionMinutes, days, football,
+                    football ? Weekdays.parse(footballWeekday) : null, remindersEnabled, reminderTime));
+        });
+    }
+
     @GetMapping("/settings")
     public ModelAndView settings() {
         String user = CurrentUser.require();
@@ -106,6 +134,11 @@ public class TrainingPageController {
         mav.addObject("bandColours", bandSet == null ? Map.of() : bandSet.getBands().stream()
                 .collect(Collectors.toMap(b -> b.getId(), b -> b.getColourHex())));
         mav.addObject("devices", deviceService.devices(user));
+        ScheduleSettings schedule = planning.settings(user);
+        mav.addObject("schedule", schedule);
+        mav.addObject("preferred", Weekdays.parseList(schedule.getPreferredDays()).stream()
+                .map(Weekdays::code).toList());
+        mav.addObject("weekdays", TrainingWeekController.weekdays());
         mav.addObject("appUrl", appUrl);
         return mav;
     }

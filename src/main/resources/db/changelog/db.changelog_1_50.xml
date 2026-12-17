@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-3.8.xsd">
+
+    <!-- Fitness module, phase 1e: reminder rule "Training heute" (D10). It fires only for people who switched
+         reminders on (Training → Einstellungen) and counts towards the two health pushes a day. -->
+
+    <changeSet id="1_50_training_reminder_rule" author="plan-man">
+        <insert tableName="notification_rule">
+            <column name="name" value="Training heute"/>
+            <column name="rule_type" value="HEALTH_TRAINING"/>
+            <column name="parameters_json" value="{}"/>
+            <column name="targeting_mode" value="ALL_USERS"/>
+            <column name="enabled" valueBoolean="true"/>
+            <column name="created_at" valueComputed="NOW()"/>
+        </insert>
+    </changeSet>
+</databaseChangeLog>

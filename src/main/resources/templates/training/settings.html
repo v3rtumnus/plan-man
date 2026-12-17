@@ -25,6 +25,46 @@
 
     <div class="row">
         <div class="col-lg-6">
+            <div class="card" th:if="${schedule}">
+                <div class="card-body pt-3">
+                    <h5 class="card-title pt-0 pb-2">Zeitplan</h5>
+                    <form method="post" th:action="@{/training/settings/schedule}" class="row g-2 align-items-center">
+                        <div class="col-7"><label for="sPer">Einheiten pro Woche</label></div>
+                        <div class="col-5"><select class="form-select form-select-sm" id="sPer" name="targetPerWeek">
+                            <option th:each="n : ${#numbers.sequence(2, 4)}" th:value="${n}" th:text="${n}"
+                                    th:selected="${n == schedule.targetPerWeek}">3</option></select></div>
+                        <div class="col-7"><label for="sDur">Dauer</label></div>
+                        <div class="col-5"><select class="form-select form-select-sm" id="sDur" name="sessionMinutes">
+                            <option th:each="n : ${#numbers.sequence(25, 45, 5)}" th:value="${n}" th:text="${n} + ' min'"
+                                    th:selected="${n == schedule.sessionMinutes}">30 min</option></select></div>
+                        <div class="col-7"><label for="sFb">Fußball normalerweise</label></div>
+                        <div class="col-5"><select class="form-select form-select-sm" id="sFb" name="footballWeekday">
+                            <option value="" th:selected="${!schedule.footballEnabled}">kein</option>
+                            <option th:each="w : ${weekdays}" th:value="${w.code}" th:text="${w.labelDe}"
+                                    th:selected="${schedule.footballEnabled and w.code == schedule.footballWeekday}">Di</option></select></div>
+                        <div class="col-7">
+                            <div class="form-check form-switch m-0">
+                                <input class="form-check-input" type="checkbox" id="sRemOn" name="remindersEnabled" value="true"
+                                       th:checked="${schedule.remindersEnabled}">
+                                <label class="form-check-label" for="sRemOn">Erinnerung</label>
+                            </div>
+                        </div>
+                        <div class="col-5"><input class="form-control form-control-sm" type="time" id="sRem" name="reminderTime"
+                                                  aria-label="Uhrzeit der Erinnerung"
+                                                  th:value="${schedule.reminderTime != null ? #temporals.format(schedule.reminderTime, 'HH:mm') : '17:30'}"></div>
+                        <div class="col-12 mt-2">Bevorzugte Tage</div>
+                        <div class="col-12">
+                            <th:block th:each="w : ${weekdays}">
+                                <input type="checkbox" class="btn-check" name="preferredDay" th:value="${w.code}"
+                                       th:id="'pd' + ${w.code}" th:checked="${#lists.contains(preferred, w.code)}" autocomplete="off">
+                                <label class="btn btn-sm btn-outline-primary mb-1" th:for="'pd' + ${w.code}" th:text="${w.labelDe}">Mi</label>
+                            </th:block>
+                        </div>
+                        <div class="col-12"><button type="submit" class="btn btn-primary btn-sm">Speichern</button></div>
+                    </form>
+                </div>
+            </div>
+
             <div class="card" th:if="${dumbbells}">
                 <div class="card-body pt-3">
                     <h5 class="card-title pt-0 pb-2" th:text="'Kurzhanteln · ' + ${dumbbells.name}">Kurzhanteln</h5>

@@ -21,6 +21,8 @@ import at.v3rtumnus.planman.fitness.events.PushUpTestRecorded;
 import at.v3rtumnus.planman.fitness.events.SessionCompleted;
 import at.v3rtumnus.planman.fitness.logging.LogService;
 import at.v3rtumnus.planman.fitness.planning.PlanningService;
+import at.v3rtumnus.planman.fitness.planning.TrainingReminderService;
+import at.v3rtumnus.planman.fitness.events.TrainingReminders;
 import at.v3rtumnus.planman.fitness.planning.entity.SessionStatus;
 import at.v3rtumnus.planman.fitness.planning.repo.FitnessSessionRepository;
 import at.v3rtumnus.planman.fitness.planning.repo.PlanBlockRepository;
@@ -39,7 +41,9 @@ import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
@@ -62,7 +66,7 @@ import static org.mockito.Mockito.when;
 @FitnessJpaTest
 @RecordApplicationEvents
 @Import({PlanningService.class, EngineCatalogService.class, EquipmentService.class, LogService.class,
-        DeviceService.class, FitnessAppService.class, FitnessApiFlowTest.Config.class})
+        DeviceService.class, FitnessAppService.class, TrainingReminderService.class, FitnessApiFlowTest.Config.class})
 class FitnessApiFlowTest {
 
     static final String USER = "michael";
@@ -392,6 +396,73 @@ class FitnessApiFlowTest {
         assertThat(FitnessAppService.monday("2026-W53")).isEqualTo(LocalDate.of(2026, 12, 28));
         assertThatThrownBy(() -> FitnessAppService.monday("2027-9"))
                 .isInstanceOfSatisfying(FitnessProblem.class, p -> assertThat(p.status()).isEqualTo(400));
+    }
+
+    @Test
+    void scheduleSettingsChangeTheWeek() {
+        planning.saveSchedule(USER, new PlanningService.ScheduleForm(2, 40, Set.of(DayOfWeek.THURSDAY, DayOfWeek.MONDAY),
+                false, null, true, LocalTime.of(17, 30)));
+        Dto.Me me = service.me(USER, null);
+        assertThat(me.settings().targetPerWeek()).isEqualTo(2);
+        assertThat(me.settings().sessionMinutes()).isEqualTo(40);
+        assertThat(jdbc.queryForMap("SELECT preferred_days, min_per_week, football_enabled, football_weekday,"
+                + " reminders_enabled, reminder_time FROM fitness_schedule_settings")).containsEntry("PREFERRED_DAYS",
+                "MON,THU").containsEntry("MIN_PER_WEEK", 2).containsEntry("FOOTBALL_ENABLED", false)
+                .containsEntry("FOOTBALL_WEEKDAY", "TUE").containsEntry("REMINDERS_ENABLED", true);
+        Dto.Week week = service.week(USER, MONDAY);
+        assertThat(week.football().planned()).isFalse();
+        assertThat(week.days()).filteredOn(d -> "SUGGESTED".equals(d.state()))
+                .extracting(d -> d.date().getDayOfWeek()).isNotEmpty()
+                .isSubsetOf(DayOfWeek.MONDAY, DayOfWeek.THURSDAY);
+
+        planning.saveSchedule(USER, new PlanningService.ScheduleForm(3, 30, Set.of(DayOfWeek.WEDNESDAY), true,
+                DayOfWeek.FRIDAY, false, null));
+        assertThat(service.week(USER, MONDAY.plusDays(7)).football()).isEqualTo(new Dto.Football(true, "FRI", "UNKNOWN"));
+        // a missing time keeps the stored one
+        assertThat(jdbc.queryForObject("SELECT reminder_time FROM fitness_schedule_settings", LocalTime.class))
+                .isEqualTo(LocalTime.of(17, 30));
+
+        for (PlanningService.ScheduleForm bad : List.of(
+                new PlanningService.ScheduleForm(5, 30, Set.of(DayOfWeek.MONDAY), false, null, false, null),
+                new PlanningService.ScheduleForm(3, 50, Set.of(DayOfWeek.MONDAY), false, null, false, null),
+                new PlanningService.ScheduleForm(3, 30, Set.of(), false, null, false, null),
+                new PlanningService.ScheduleForm(3, 30, Set.of(DayOfWeek.MONDAY), true, null, false, null),
+                new PlanningService.ScheduleForm(3, 30, Set.of(DayOfWeek.MONDAY), false, null, true, null))) {
+            assertThatThrownBy(() -> planning.saveSchedule(USER, bad)).isInstanceOf(IllegalArgumentException.class);
+        }
+    }
+
+    @Test
+    void trainingRemindersOnTheSuggestedDay(@Autowired TrainingReminders reminders) {
+        assertThat(reminders.today()).isEmpty();
+        planning.saveSchedule(USER, new PlanningService.ScheduleForm(3, 30, Set.of(DayOfWeek.WEDNESDAY,
+                DayOfWeek.FRIDAY, DayOfWeek.SUNDAY), true, DayOfWeek.TUESDAY, true, LocalTime.of(17, 0)));
+        LocalDate first = service.next(USER).orElseThrow().suggestedDate();
+        assertThat(first).isAfter(MONDAY);
+        assertThat(reminders.today()).as("nothing suggested for today").isEmpty();
+
+        clock.set(first);
+        assertThat(reminders.today()).singleElement().satisfies(r -> {
+            assertThat(r.user()).isEqualTo(USER);
+            assertThat(r.date()).isEqualTo(first);
+            assertThat(r.titleDe()).isEqualTo(service.next(USER).orElseThrow().titleDe());
+            assertThat(r.minutes()).isPositive();
+            assertThat(r.done()).isFalse();
+            assertThat(r.timeReached()).isTrue();
+        });
+        planning.saveSchedule(USER, new PlanningService.ScheduleForm(3, 30, Set.of(DayOfWeek.WEDNESDAY,
+                DayOfWeek.FRIDAY, DayOfWeek.SUNDAY), true, DayOfWeek.TUESDAY, true, LocalTime.of(19, 0)));
+        assertThat(reminders.today()).singleElement().satisfies(r -> assertThat(r.timeReached()).isFalse());
+
+        when(pauseCalendar.paused(anyString(), any(), any())).thenReturn(Set.of(first));
+        assertThat(reminders.today()).isEmpty();
+        when(pauseCalendar.paused(anyString(), any(), any())).thenReturn(Set.of());
+
+        Dto.Session ea = service.next(USER).orElseThrow();
+        service.log(USER, null, ea.id(), playAll(ea, first, 3));
+        assertThat(reminders.today()).singleElement().satisfies(r -> assertThat(r.done()).isTrue());
+        assertThat(planning.recentEvents(USER, 2)).hasSize(2).extracting(e -> e.getId()).isSortedAccordingTo(
+                java.util.Comparator.reverseOrder());
     }
 
     @Test

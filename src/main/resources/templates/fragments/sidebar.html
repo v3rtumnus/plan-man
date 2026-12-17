@@ -122,6 +122,11 @@
           </a>
           <ul id="training-nav" th:class="${#strings.startsWith(currentPath, '/training')} ? 'nav-content collapse show' : 'nav-content collapse'" data-bs-parent="#sidebar-nav">
             <li>
+              <a th:href="@{/training/week}" th:class="${currentPath == '/training/week'} ? 'active' : ''">
+                <i class="bi bi-circle"></i><span>Woche</span>
+              </a>
+            </li>
+            <li>
               <a th:href="@{/training/program}" th:class="${#strings.startsWith(currentPath, '/training/program')} ? 'active' : ''">
                 <i class="bi bi-circle"></i><span>Programm</span>
               </a>

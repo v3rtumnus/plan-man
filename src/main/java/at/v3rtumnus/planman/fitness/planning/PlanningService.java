@@ -55,6 +55,7 @@ import java.time.Clock;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
 import java.util.EnumSet;
@@ -152,6 +153,53 @@ public class PlanningService {
             settings.setUserProfileId(user);
             return settingsRepository.save(settings);
         });
+    }
+
+    /** The schedule from *Einstellungen*; the queue follows on its next refresh. */
+    public record ScheduleForm(int targetPerWeek, int sessionMinutes, Set<DayOfWeek> preferredDays,
+                               boolean footballEnabled, DayOfWeek footballWeekday, boolean remindersEnabled,
+                               LocalTime reminderTime) {
+    }
+
+    static final Set<Integer> SESSION_MINUTES = Set.of(25, 30, 35, 40, 45);
+
+    @Transactional
+    public void saveSchedule(String user, ScheduleForm form) {
+        if (form.targetPerWeek() < 2 || form.targetPerWeek() > 4) {
+            throw new IllegalArgumentException("2 bis 4 Einheiten pro Woche");
+        }
+        if (!SESSION_MINUTES.contains(form.sessionMinutes())) {
+            throw new IllegalArgumentException("Dauer 25 bis 45 min");
+        }
+        if (form.preferredDays() == null || form.preferredDays().isEmpty()) {
+            throw new IllegalArgumentException("Mindestens einen Tag wählen");
+        }
+        if (form.footballEnabled() && form.footballWeekday() == null) {
+            throw new IllegalArgumentException("Fußballtag fehlt");
+        }
+        if (form.remindersEnabled() && form.reminderTime() == null) {
+            throw new IllegalArgumentException("Uhrzeit für die Erinnerung fehlt");
+        }
+        ScheduleSettings settings = settings(user);
+        settings.setTargetPerWeek(form.targetPerWeek());
+        settings.setMinPerWeek(Math.min(2, form.targetPerWeek()));
+        settings.setSessionMinutes(form.sessionMinutes());
+        settings.setPreferredDays(form.preferredDays().stream().sorted().map(Weekdays::code)
+                .collect(Collectors.joining(",")));
+        settings.setFootballEnabled(form.footballEnabled());
+        if (form.footballWeekday() != null) {
+            settings.setFootballWeekday(Weekdays.code(form.footballWeekday()));
+        }
+        settings.setRemindersEnabled(form.remindersEnabled());
+        if (form.reminderTime() != null) {
+            settings.setReminderTime(form.reminderTime());
+        }
+    }
+
+    /** The latest engine decisions, newest first (*Letzte Anpassungen*). */
+    @Transactional(readOnly = true)
+    public List<EngineEventEntity> recentEvents(String user, int limit) {
+        return eventRepository.findByUserProfileIdOrderByIdDesc(user, org.springframework.data.domain.Limit.of(limit));
     }
 
     @Transactional(readOnly = true)
