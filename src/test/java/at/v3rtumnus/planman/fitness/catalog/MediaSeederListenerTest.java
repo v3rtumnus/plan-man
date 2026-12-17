@@ -10,17 +10,15 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/** The listeners never let a failure out: it would stop plan-man at startup. */
+/** The listener never lets a failure out: it would stop plan-man at startup. */
 class MediaSeederListenerTest {
 
     private final ExerciseRepository exercises = mock(ExerciseRepository.class);
-    private final EquipmentService equipment = mock(EquipmentService.class);
     private final PlatformTransactionManager txManager = mock(PlatformTransactionManager.class);
-    private final MediaSeeder seeder = new MediaSeeder(exercises, mock(MediaStore.class), equipment, txManager);
+    private final MediaSeeder seeder = new MediaSeeder(exercises, mock(MediaStore.class), txManager);
 
     @Test
     void failuresAreLogged() {
@@ -28,7 +26,6 @@ class MediaSeederListenerTest {
         when(exercises.findAllByOrderById()).thenThrow(new IllegalStateException("db down"));
 
         assertThatCode(seeder::onStartup).doesNotThrowAnyException();
-        assertThatCode(() -> seeder.onBandsChanged(new BandsChanged("michael"))).doesNotThrowAnyException();
     }
 
     @Test
@@ -37,8 +34,7 @@ class MediaSeederListenerTest {
         when(exercises.findAllByOrderById()).thenReturn(List.of());
 
         seeder.onStartup();
-        seeder.onBandsChanged(new BandsChanged("michael"));
 
-        verify(exercises, times(2)).findAllByOrderById();
+        verify(exercises).findAllByOrderById();
     }
 }

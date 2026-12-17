@@ -177,6 +177,15 @@ class FitnessApiFlowTest {
                 + " CURRENT_TIMESTAMP), ('m2', ?, 'image/jpeg', 'b.jpg', 'FREE_EXERCISE_DB', 'X/1.jpg', 'Unlicense',"
                 + " CURRENT_TIMESTAMP)", "a".repeat(64), "b".repeat(64));
         jdbc.update("UPDATE fitness_exercise SET image_start_id = 'm1', image_end_id = 'm2'");
+        // the goblet squat's 3D figure is accepted: the app gets its stills and the animation
+        jdbc.update("INSERT INTO fitness_media (id, sha256, content_type, kind, file_name, source, source_ref, license,"
+                + " created_at) VALUES ('m3', ?, 'image/jpeg', 'STILL', 'c.jpg', 'OWN_FIGURE', 'animations/g-start.jpg',"
+                + " 'CC0', CURRENT_TIMESTAMP), ('m4', ?, 'video/webm', 'ANIMATION', 'd.webm', 'OWN_FIGURE',"
+                + " 'animations/g.webm', 'CC0', CURRENT_TIMESTAMP)", "c".repeat(64), "d".repeat(64));
+        jdbc.update("UPDATE fitness_exercise SET figure_start_id = 'm3', figure_end_id = 'm3', animation_id = 'm4',"
+                + " figure_review = 'ACCEPTED' WHERE slug = 'goblet-squat'");
+        jdbc.update("UPDATE fitness_exercise SET figure_start_id = 'm3', figure_end_id = 'm3', animation_id = 'm4',"
+                + " figure_review = 'PENDING' WHERE slug = 'one-arm-row'");
     }
 
     @Test
@@ -194,6 +203,16 @@ class FitnessApiFlowTest {
         assertThat(ea.kind()).isEqualTo("ASSESSMENT");
         assertThat(ea.blockInfoDe()).isEqualTo("Einstiegstest");
         assertThat(ea.blocks().getFirst().exercises().getFirst().assessment().ladder()).isNotEmpty();
+        Map<String, List<Dto.Image>> images = upcoming.sessions().stream().flatMap(x -> x.blocks().stream())
+                .flatMap(b -> b.exercises().stream()).collect(java.util.stream.Collectors.toMap(
+                        Dto.PlannedExercise::exerciseId, Dto.PlannedExercise::images, (a, b) -> a));
+        assertThat(images.get("goblet-squat")).extracting(Dto.Image::url, Dto.Image::position).containsExactly(
+                org.assertj.core.groups.Tuple.tuple("/media/fitness/c.jpg", "START"),
+                org.assertj.core.groups.Tuple.tuple("/media/fitness/c.jpg", "END"),
+                org.assertj.core.groups.Tuple.tuple("/media/fitness/d.webm", "ANIMATION"));
+        // not yet checked: the old images, no animation
+        assertThat(images.get("one-arm-row")).extracting(Dto.Image::url)
+                .containsExactly("/media/fitness/a.svg", "/media/fitness/b.jpg");
         // the same request again: nothing changed, same plan version
         assertThat(service.upcoming(USER, 3).sessions().getFirst().planVersion()).isEqualTo(ea.planVersion());
 
@@ -463,6 +482,9 @@ class FitnessApiFlowTest {
     void sourcesAndPairing() {
         List<Dto.MediaSource> sources = service.sources(USER);
         validResponse("/api/fitness/sources", "get", 200, sources);
+        assertThat(sources).noneMatch(m -> m.mediaUrl().endsWith(".webm"));
+        assertThat(sources).filteredOn(m -> m.mediaUrl().equals("/media/fitness/c.jpg")).hasSize(2)
+                .allSatisfy(m -> assertThat(m.license()).isEqualTo("CC0"));
 
         DeviceService.NewCode code = devices.newCode(USER);
         Dto.PairResponse paired = service.pair(new Dto.PairRequest(code.code(), "Pixel 8"), "1.0.0");

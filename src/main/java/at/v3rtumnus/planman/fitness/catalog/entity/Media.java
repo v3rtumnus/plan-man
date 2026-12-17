@@ -6,7 +6,7 @@ import lombok.Setter;
 
 import java.time.LocalDateTime;
 
-/** An exercise image; the file is {@code <sha256>.<ext>} on the media volume. */
+/** An exercise image or animation; the file is {@code <sha256>.<ext>} on the media volume. */
 @Entity
 @Table(name = "FITNESS_MEDIA")
 @Getter
@@ -19,6 +19,9 @@ public class Media {
     private String sha256;
 
     private String contentType;
+
+    @Enumerated(EnumType.STRING)
+    private MediaKind kind = MediaKind.STILL;
 
     private Integer width;
 

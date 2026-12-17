@@ -2,6 +2,7 @@ package at.v3rtumnus.planman.fitness.catalog;
 
 import at.v3rtumnus.planman.fitness.catalog.MediaStore.Origin;
 import at.v3rtumnus.planman.fitness.catalog.entity.Media;
+import at.v3rtumnus.planman.fitness.catalog.entity.MediaKind;
 import at.v3rtumnus.planman.fitness.catalog.entity.MediaSource;
 import at.v3rtumnus.planman.fitness.catalog.repo.MediaRepository;
 import org.junit.jupiter.api.Test;
@@ -39,12 +40,27 @@ class MediaStoreTest {
         String sha = MediaStore.sha256("<svg/>".getBytes());
         assertThat(media.getFileName()).isEqualTo(sha + ".svg");
         assertThat(media.getContentType()).isEqualTo("image/svg+xml");
+        assertThat(media.getKind()).isEqualTo(MediaKind.STILL);
         assertThat(media.url()).isEqualTo("/media/fitness/" + sha + ".svg");
         assertThat(Files.readString(dir.resolve("media").resolve(sha + ".svg"))).isEqualTo("<svg/>");
 
         when(repository.findBySha256(sha)).thenReturn(Optional.of(media));
         assertThat(store.store("<svg/>".getBytes(), "svg", 300, 200, FIGURE)).isSameAs(media);
         verify(repository).save(any());
+    }
+
+    @Test
+    void animationsAreVideos() {
+        MediaStore store = new MediaStore(repository, dir.resolve("media").toString());
+        when(repository.findBySha256(any())).thenReturn(Optional.empty());
+        when(repository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        Media media = store.store(new byte[]{0x1a, 0x45}, "webm", 720, 480, FIGURE);
+
+        assertThat(media.getContentType()).isEqualTo("video/webm");
+        assertThat(media.getKind()).isEqualTo(MediaKind.ANIMATION);
+        assertThat(store.file(media.getFileName())).isPresent();
+        assertThat(MediaStore.contentType(media.getFileName())).isEqualTo("video/webm");
     }
 
     @Test

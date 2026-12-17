@@ -12,8 +12,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cache.CacheManager;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
-import org.springframework.test.context.event.ApplicationEvents;
-import org.springframework.test.context.event.RecordApplicationEvents;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -23,7 +21,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @FitnessJpaTest
 @Import(EquipmentService.class)
-@RecordApplicationEvents
 class EquipmentServiceTest {
 
     @MockitoBean
@@ -32,8 +29,6 @@ class EquipmentServiceTest {
     @Autowired
     private EquipmentService service;
 
-    @Autowired
-    private ApplicationEvents events;
 
     @Test
     void defaultsOnFirstUse() {
@@ -106,9 +101,6 @@ class EquipmentServiceTest {
         assertThat(ladder).filteredOn(l -> l.getLabelDe().equals("Blau")).singleElement()
                 .satisfies(l -> assertThat(l.isActive()).isFalse());
         assertThat(EquipmentService.gripLabels(byName("TheraBand 3 m"))).containsExactly("normal", "kurz", "sehr kurz");
-        assertThat(events.stream(BandsChanged.class)).containsExactly(new BandsChanged("michael"));
-        assertThat(service.figureColours().apply(1)).isEqualTo("#00aa00");
-        assertThat(service.figureColours().apply(9)).isEqualTo("#888888");
     }
 
     @Test
@@ -124,11 +116,6 @@ class EquipmentServiceTest {
                 .hasMessage("Drei Griffstufen angeben");
         assertThatThrownBy(() -> service.toggleLevel("other", service.ladder("michael").getFirst().getId()))
                 .hasMessage("Unbekannte Stufe");
-    }
-
-    @Test
-    void figureColoursWithoutBands() {
-        assertThat(service.figureColours().apply(2)).isEqualTo("#3567d6");
     }
 
     private void save(BandInput input) {

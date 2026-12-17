@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: plan-man Fitness API
-  version: 0.1.0-draft
+  version: 0.2.0-draft
   description: |
     API between the training app (PWA, training.altenburger.io) and plan-man's fitness module.
     Draft 2026-12-12 (doc/fitness/IMPLEMENTATION_PLAN.md § 5). The app contains no training logic:
@@ -340,7 +340,7 @@ paths:
   /media/fitness/{mediaId}:
     get:
       tags: [media]
-      summary: Exercise image
+      summary: Exercise image or animation
       description: |
         Content-addressed (mediaId = sha256 of the file), so responses are `Cache-Control: public, max-age=31536000,
         immutable`. Not authenticated (public-domain photos, own figures and own photos; LAN/VPN only via `internal-only`).
@@ -350,14 +350,15 @@ paths:
         - name: mediaId
           in: path
           required: true
-          schema: { type: string, pattern: '^[a-f0-9]{64}\.(jpg|webp|png|svg)$' }
+          schema: { type: string, pattern: '^[a-f0-9]{64}\.(jpg|webp|png|svg|webm)$' }
       responses:
         '200':
-          description: The image
+          description: The image or animation
           content:
             image/jpeg: { schema: { type: string, format: binary } }
             image/webp: { schema: { type: string, format: binary } }
-            image/svg+xml: { schema: { type: string }, description: Own figures (rendered by plan-man, no scripts) }
+            image/svg+xml: { schema: { type: string }, description: Own 2D figures of exercises not yet switched to 3D }
+            video/webm: { schema: { type: string, format: binary }, description: Animation of one rep (3D figure) }
         '404':
           description: Unknown media id
 
@@ -590,9 +591,11 @@ components:
         laterality: { type: string, enum: [BILATERAL, UNILATERAL, ALTERNATING], description: 'UNILATERAL and ALTERNATING: target reps and seconds are per side (10 = 10 left + 10 right); UNILATERAL does one side, then the other' }
         images:
           type: array
-          description: Start and end position; the app alternates them every second
+          description: >-
+            Start and end position, plus the animation of one rep once the user accepted the 3D figure. The app plays
+            the animation; without one it alternates the stills every second.
           minItems: 1
-          maxItems: 2
+          maxItems: 3
           items: { $ref: '#/components/schemas/Image' }
         cuesDe:
           type: array
@@ -616,7 +619,12 @@ components:
       required: [url, position]
       properties:
         url: { type: string, examples: ['/media/fitness/3f2a…c1.jpg'] }
-        position: { type: string, enum: [START, END] }
+        position:
+          type: string
+          enum: [START, END, ANIMATION]
+          description: >-
+            ANIMATION (since 0.2.0): a looping WebM (VP9, 720 × 480, no sound) of one rep, present once the user
+            accepted the exercise's 3D figure; START is its poster frame. Holds have none.
         altDe: { type: string }
 
     Load:

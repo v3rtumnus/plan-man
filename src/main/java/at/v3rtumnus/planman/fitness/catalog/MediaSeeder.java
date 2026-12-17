@@ -2,9 +2,9 @@ package at.v3rtumnus.planman.fitness.catalog;
 
 import at.v3rtumnus.planman.fitness.catalog.MediaStore.Origin;
 import at.v3rtumnus.planman.fitness.catalog.entity.Exercise;
+import at.v3rtumnus.planman.fitness.catalog.entity.FigureReview;
 import at.v3rtumnus.planman.fitness.catalog.entity.Media;
 import at.v3rtumnus.planman.fitness.catalog.entity.MediaSource;
-import at.v3rtumnus.planman.fitness.catalog.figure.FigureRenderer;
 import at.v3rtumnus.planman.fitness.catalog.repo.ExerciseRepository;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
@@ -12,10 +12,7 @@ import org.springframework.context.event.EventListener;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.TransactionDefinition;
-import org.springframework.transaction.event.TransactionalEventListener;
 import org.springframework.transaction.support.TransactionTemplate;
-import tools.jackson.databind.json.JsonMapper;
 
 import javax.imageio.ImageIO;
 import javax.imageio.ImageReader;
@@ -27,15 +24,14 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.function.IntFunction;
 
 /**
- * Gives every exercise its start and end image (§ 7.1): a free-exercise-db photo committed in
- * {@code fitness-seed/photos/} or an own figure rendered from {@code figure_json} (seeded from
- * {@code fitness-seed/figures/}). Runs at startup and after band changes; idempotent by hash, so an unchanged
- * catalog writes nothing. Own photos are never replaced. A failure is logged and never stops the app.
+ * Gives every exercise its images (§ 7.1, § 7.4): the 3D figure from {@code fitness-seed/animations/} (start and end
+ * still, an animation of one rep) and, where one matches, a free-exercise-db photo from {@code fitness-seed/photos/}.
+ * Runs at startup; idempotent by hash, so an unchanged catalog writes nothing. A changed figure needs the user's
+ * check again. Own photos are never replaced. A failure is logged and never stops the app.
  */
 @Component
 @Slf4j
@@ -43,23 +39,16 @@ public class MediaSeeder {
 
     static final String FEDB_COMMIT = "c1909770434fa72c855a81faf0b5a65d6372da56";
     private static final String SEED = "fitness-seed/";
-    private static final JsonMapper JSON = JsonMapper.builder().build();
 
     private final ExerciseRepository exerciseRepository;
     private final MediaStore mediaStore;
-    private final EquipmentService equipmentService;
     private final TransactionTemplate tx;
-    private final TransactionTemplate newTx;
 
     public MediaSeeder(ExerciseRepository exerciseRepository, MediaStore mediaStore,
-                       EquipmentService equipmentService, PlatformTransactionManager transactionManager) {
+                       PlatformTransactionManager transactionManager) {
         this.exerciseRepository = exerciseRepository;
         this.mediaStore = mediaStore;
-        this.equipmentService = equipmentService;
         this.tx = new TransactionTemplate(transactionManager);
-        // after the band settings were committed, writing needs a transaction of its own
-        this.newTx = new TransactionTemplate(transactionManager);
-        this.newTx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
 
     @EventListener(ApplicationReadyEvent.class)
@@ -72,23 +61,14 @@ public class MediaSeeder {
         }
     }
 
-    @TransactionalEventListener
-    public void onBandsChanged(BandsChanged event) {
-        try {
-            newTx.executeWithoutResult(status -> seed());
-        } catch (RuntimeException e) {
-            log.error("Re-rendering fitness figures failed", e);
-        }
-    }
-
-    /** Returns the number of exercises whose images changed. */
+    /** Returns the number of exercises whose images or figure changed. */
     public int seed() {
         Integer changed = tx.execute(status -> {
             Map<String, String> photos = photoMapping();
-            IntFunction<String> colours = equipmentService.figureColours();
             int n = 0;
             for (Exercise exercise : exerciseRepository.findAllByOrderById()) {
-                if (seed(exercise, photos, colours)) {
+                boolean figure = seedFigure(exercise);
+                if (seedImages(exercise, photos) | figure) {
                     n++;
                 }
             }
@@ -97,19 +77,36 @@ public class MediaSeeder {
         return changed == null ? 0 : changed;
     }
 
-    private boolean seed(Exercise exercise, Map<String, String> photos, IntFunction<String> colours) {
-        if (exercise.getFigureJson() == null && !photos.containsKey(exercise.getSlug())) {
-            String figure = resource(SEED + "figures/" + exercise.getSlug() + ".json");
-            if (figure != null) {
-                exercise.setFigureJson(figure);
-            }
+    /** The 3D figure: {@code <slug>-start.jpg}, {@code <slug>-end.jpg} (not for holds), {@code <slug>.webm}. */
+    private boolean seedFigure(Exercise exercise) {
+        String base = "animations/" + exercise.getSlug();
+        if (!new ClassPathResource(SEED + base + "-start.jpg").exists()) {
+            return false;
         }
-        if (exercise.getFigureJson() != null) {
-            List<String> svgs = FigureRenderer.renderAll(JSON.readTree(exercise.getFigureJson()), colours);
-            return setImages(exercise, i -> mediaStore.store(svgs.get(i).getBytes(StandardCharsets.UTF_8), "svg",
-                    300, 200, new Origin(MediaSource.OWN_FIGURE, exercise.getSlug() + "/" + i + ".svg",
-                            "eigenes Werk", "plan-man", null)));
+        Media start = figureFile(base + "-start.jpg");
+        Media end = new ClassPathResource(SEED + base + "-end.jpg").exists() ? figureFile(base + "-end.jpg") : start;
+        Media animation = new ClassPathResource(SEED + base + ".webm").exists() ? figureFile(base + ".webm") : null;
+        if (same(start, exercise.getFigureStart()) && same(end, exercise.getFigureEnd())
+                && same(animation, exercise.getAnimation())) {
+            return false;
         }
+        exercise.setFigureStart(start);
+        exercise.setFigureEnd(end);
+        exercise.setAnimation(animation);
+        exercise.setFigureReview(FigureReview.PENDING);
+        return true;
+    }
+
+    private Media figureFile(String ref) {
+        byte[] bytes = bytes(SEED + ref);
+        String ext = ref.substring(ref.lastIndexOf('.') + 1);
+        int[] size = ext.equals("webm") ? new int[]{720, 480} : size(bytes);
+        return mediaStore.store(bytes, ext, size[0], size[1],
+                new Origin(MediaSource.OWN_FIGURE, ref, "CC0", "plan-man (MakeHuman CC0, Blender)", null));
+    }
+
+    /** Start and end image: the photo where one matches, else the 3D figure's stills when there is no image yet. */
+    private boolean seedImages(Exercise exercise, Map<String, String> photos) {
         String fedb = photos.get(exercise.getSlug());
         if (fedb != null) {
             return setImages(exercise, i -> {
@@ -120,6 +117,11 @@ public class MediaSeeder {
                         "Unlicense", "free-exercise-db (yuhonas)",
                         "https://github.com/yuhonas/free-exercise-db/blob/" + FEDB_COMMIT + "/exercises/" + ref));
             });
+        }
+        if (exercise.getImageStart() == null && exercise.getImageEnd() == null && exercise.getFigureStart() != null) {
+            exercise.setImageStart(exercise.getFigureStart());
+            exercise.setImageEnd(exercise.getFigureEnd());
+            return true;
         }
         return false;
     }
@@ -145,7 +147,7 @@ public class MediaSeeder {
     }
 
     private static boolean same(Media a, Media b) {
-        return b != null && a.getId().equals(b.getId());
+        return a == null ? b == null : b != null && a.getId().equals(b.getId());
     }
 
     /** slug → free-exercise-db id. */

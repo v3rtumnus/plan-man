@@ -18,6 +18,7 @@ import at.v3rtumnus.planman.fitness.catalog.entity.Equipment;
 import at.v3rtumnus.planman.fitness.catalog.entity.EquipmentLoadModel;
 import at.v3rtumnus.planman.fitness.catalog.entity.Exercise;
 import at.v3rtumnus.planman.fitness.engine.ExerciseLoadModel;
+import at.v3rtumnus.planman.fitness.catalog.entity.FigureReview;
 import at.v3rtumnus.planman.fitness.catalog.entity.Media;
 import at.v3rtumnus.planman.fitness.catalog.entity.MediaSource;
 import at.v3rtumnus.planman.fitness.catalog.entity.Track;
@@ -79,13 +80,13 @@ class TrainingPageControllerTest {
 
     @Test
     void program() throws Exception {
-        Rung squat = new Rung(2, "Goblet Squat", "/media/fitness/a.svg", "later", "ab 20 Wdh.", false);
-        Rung chin = new Rung(27, "Klimmzug Untergriff", null, "locked", "Klimmzugstange", true);
-        Rung step = new Rung(7, "Step-up (Treppe)", "/media/fitness/b.jpg", "alt", "Alternative", false);
+        Rung squat = new Rung(2, "Goblet Squat", "/media/fitness/a.svg", "later", "ab 20 Wdh.", false, true);
+        Rung chin = new Rung(27, "Klimmzug Untergriff", null, "locked", "Klimmzugstange", true, false);
+        Rung step = new Rung(7, "Step-up (Treppe)", "/media/fitness/b.jpg", "alt", "Alternative", false, false);
         when(catalogService.program("michael")).thenReturn(List.of(
                 new Movement("Knie", List.of(new TrackView("KNEE_BILATERAL", "beidbeinig", List.of(squat))), List.of(step)),
                 new Movement("Ziehen", List.of(new TrackView("PULLDOWN", "Latzug", List.of(chin))), List.of()),
-                new Movement("Aufwärmen", List.of(), List.of(new Rung(38, "Armkreisen", "/media/fitness/c.jpg", "alt", null, false)))));
+                new Movement("Aufwärmen", List.of(), List.of(new Rung(38, "Armkreisen", "/media/fitness/c.jpg", "alt", null, false, false)))));
 
         mockMvc.perform(get("/training/program"))
                 .andExpect(status().isOk())
@@ -94,6 +95,7 @@ class TrainingPageControllerTest {
                 .andExpect(content().string(containsString("href=\"/training/program/exercise/2\"")))
                 .andExpect(content().string(containsString("fit-rung locked")))
                 .andExpect(content().string(containsString("Bild fehlt")))
+                .andExpect(content().string(containsString("3D prüfen")))
                 .andExpect(content().string(containsString("Alternativen")))
                 .andExpect(content().string(containsString("Übungen")))
                 .andExpect(content().string(containsString("aria-current=\"page\">Programm")))
@@ -111,7 +113,8 @@ class TrainingPageControllerTest {
         mockMvc.perform(get("/training/program/exercise/29"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("value=\"Face Pull sitzend (Band)\"")))
-                .andExpect(content().string(containsString("Eigene Zeichnung")))
+                .andExpect(content().string(containsString("Eigene Figur")))
+                .andExpect(content().string(not(containsString("3D-Animation"))))
                 .andExpect(content().string(containsString("Band um die Füße")))
                 .andExpect(content().string(containsString("ab Blau")))
                 .andExpect(content().string(containsString("Bänder, Matte")))
@@ -149,6 +152,54 @@ class TrainingPageControllerTest {
         mockMvc.perform(get("/training/program/exercise/13"))
                 .andExpect(content().string(containsString("free-exercise-db · Unlicense")))
                 .andExpect(content().string(containsString("Zwei Kurzhanteln")));
+    }
+
+    @Test
+    void exercisePageWithAFigureToCheck() throws Exception {
+        Exercise ex = exercise(ExerciseLoadModel.BODYWEIGHT);
+        Media still = new Media();
+        still.setFileName("c.jpg");
+        Media animation = new Media();
+        animation.setFileName("d.webm");
+        ex.setFigureStart(still);
+        ex.setFigureEnd(still);
+        ex.setAnimation(animation);
+        ex.setFigureReview(FigureReview.PENDING);
+        when(catalogService.exercise(29)).thenReturn(ex);
+        when(catalogService.requirementLabels(ex)).thenReturn(List.of());
+
+        mockMvc.perform(get("/training/program/exercise/29"))
+                .andExpect(content().string(containsString("bitte prüfen")))
+                .andExpect(content().string(containsString("src=\"/media/fitness/d.webm\"")))
+                .andExpect(content().string(containsString("poster=\"/media/fitness/c.jpg\"")))
+                .andExpect(content().string(containsString("Erst mit „Passt“")))
+                .andExpect(content().string(containsString("action=\"/training/program/exercise/29/figure\"")));
+
+        ex.setFigureReview(FigureReview.ACCEPTED);
+        ex.setAnimation(null);
+        mockMvc.perform(get("/training/program/exercise/29"))
+                .andExpect(content().string(containsString("passt, in der App")))
+                .andExpect(content().string(containsString("alt=\"Haltung\"")))
+                .andExpect(content().string(not(containsString("Erst mit „Passt“"))));
+
+        ex.setFigureReview(FigureReview.UNCLEAR);
+        mockMvc.perform(get("/training/program/exercise/29"))
+                .andExpect(content().string(containsString("bg-secondary\">unklar")));
+    }
+
+    @Test
+    void reviewFigure() throws Exception {
+        mockMvc.perform(post("/training/program/exercise/29/figure").param("verdict", "ACCEPTED"))
+                .andExpect(redirectedUrl("/training/program/exercise/29"))
+                .andExpect(flash().attribute("successMessage", "Animation übernommen"));
+        verify(catalogService).reviewFigure(29L, FigureReview.ACCEPTED);
+
+        mockMvc.perform(post("/training/program/exercise/29/figure").param("verdict", "UNCLEAR"))
+                .andExpect(flash().attribute("successMessage", "Als unklar markiert"));
+
+        doThrow(new IllegalArgumentException("Keine 3D-Figur")).when(catalogService).reviewFigure(30L, FigureReview.ACCEPTED);
+        mockMvc.perform(post("/training/program/exercise/30/figure").param("verdict", "ACCEPTED"))
+                .andExpect(flash().attribute("errorMessage", "Keine 3D-Figur"));
     }
 
     @Test

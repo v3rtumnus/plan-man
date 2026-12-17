@@ -72,9 +72,21 @@ public class Exercise {
     @JoinColumn(name = "IMAGE_END_ID")
     private Media imageEnd;
 
-    /** Pose definition of the own figure (FigureRenderer); null when a photo is used. */
-    @Column(columnDefinition = "TEXT")
-    private String figureJson;
+    /** The 3D figure (§ 7.4): start and end still and the animation of one rep (null for holds). */
+    @ManyToOne
+    @JoinColumn(name = "FIGURE_START_ID")
+    private Media figureStart;
+
+    @ManyToOne
+    @JoinColumn(name = "FIGURE_END_ID")
+    private Media figureEnd;
+
+    @ManyToOne
+    @JoinColumn(name = "ANIMATION_ID")
+    private Media animation;
+
+    @Enumerated(EnumType.STRING)
+    private FigureReview figureReview;
 
     @ManyToOne
     @JoinColumn(name = "TRACK_CODE")
@@ -101,6 +113,25 @@ public class Exercise {
     /** An exercise is used in a plan only with both images (§ 7). */
     public boolean hasImages() {
         return imageStart != null && imageEnd != null;
+    }
+
+    /** The user accepted the 3D figure: the app shows it instead of the images. */
+    public boolean figureAccepted() {
+        return figureReview == FigureReview.ACCEPTED && figureStart != null && figureEnd != null;
+    }
+
+    /** Start image as the app shows it: the accepted 3D figure, else the image. */
+    public Media appStart() {
+        return figureAccepted() ? figureStart : imageStart;
+    }
+
+    public Media appEnd() {
+        return figureAccepted() ? figureEnd : imageEnd;
+    }
+
+    /** The animation the app plays; null until the figure is accepted, and for holds. */
+    public Media appAnimation() {
+        return figureAccepted() ? animation : null;
     }
 
     public boolean timed() {

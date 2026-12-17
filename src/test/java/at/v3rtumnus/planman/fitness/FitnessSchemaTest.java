@@ -1,6 +1,5 @@
 package at.v3rtumnus.planman.fitness;
 
-import at.v3rtumnus.planman.fitness.catalog.MediaSeeder;
 import at.v3rtumnus.planman.fitness.catalog.entity.Exercise;
 import at.v3rtumnus.planman.fitness.catalog.repo.ExerciseRepository;
 import at.v3rtumnus.planman.fitness.catalog.repo.VariationRepository;
@@ -28,7 +27,7 @@ import java.util.stream.Collectors;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Pins the fitness entities to changelogs 1_43, 1_46 and 1_48 (memory: H2 with Hibernate's own schema hides column-name
+ * Pins the fitness entities to changelogs 1_43, 1_46, 1_48 and 1_49 (memory: H2 with Hibernate's own schema hides column-name
  * mismatches such as modelB → "modelb"). Hibernate runs with {@code update} on top of Liquibase's tables, so
  * an entity column the changelog lacks shows up as an extra column here. Also checks the catalog seed.
  */
@@ -36,9 +35,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 class FitnessSchemaTest {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
-    /** Catalog (1a), planning and logging (1c), devices (1c). */
+    /** Catalog (1a), planning and logging (1c), devices (1c), 3D figures (1d). */
     private static final List<String> CHANGELOGS = List.of("db.changelog_1_43.xml", "db.changelog_1_46.xml",
-            "db.changelog_1_48.xml");
+            "db.changelog_1_48.xml", "db.changelog_1_49.xml");
 
     @MockitoBean
     private CacheManager cacheManager;
@@ -97,27 +96,39 @@ class FitnessSchemaTest {
             if (e.getTrack() != null) {
                 assertThat(e.getTrackRank()).as(e.getSlug()).isNotNull();
             }
-            boolean photo = MediaSeeder.photoMapping().containsKey(e.getSlug());
-            boolean figure = new ClassPathResource("fitness-seed/figures/" + e.getSlug() + ".json").exists();
-            assertThat(photo ^ figure).as(e.getSlug() + ": exactly one image source").isTrue();
+            String figure = "fitness-seed/animations/" + e.getSlug();
+            assertThat(new ClassPathResource(figure + "-start.jpg").exists()).as(e.getSlug() + ": 3D figure").isTrue();
+            // a hold is one still; everything else moves
+            assertThat(new ClassPathResource(figure + ".webm").exists()).as(e.getSlug() + ": animation")
+                    .isEqualTo(new ClassPathResource(figure + "-end.jpg").exists());
         }
     }
 
-    /** Table → columns of every createTable in the fitness changelogs. */
+    /** Table → columns after every createTable, addColumn and dropColumn in the fitness changelogs. */
     private static Map<String, Set<String>> changelogColumns() throws Exception {
         Map<String, Set<String>> tables = new LinkedHashMap<>();
         for (String changelog : CHANGELOGS) {
             try (InputStream in = new ClassPathResource("db/changelog/" + changelog).getInputStream()) {
-                NodeList creates = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(in)
-                        .getElementsByTagName("createTable");
-                for (int i = 0; i < creates.getLength(); i++) {
-                    Element table = (Element) creates.item(i);
-                    NodeList columns = table.getElementsByTagName("column");
-                    Set<String> names = new TreeSet<>();
-                    for (int c = 0; c < columns.getLength(); c++) {
-                        names.add(((Element) columns.item(c)).getAttribute("name"));
+                NodeList changes = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(in)
+                        .getElementsByTagName("*");
+                for (int i = 0; i < changes.getLength(); i++) {
+                    Element change = (Element) changes.item(i);
+                    String table = change.getAttribute("tableName");
+                    if (!table.startsWith("fitness_")) {
+                        continue;
                     }
-                    tables.put(table.getAttribute("tableName"), names);
+                    switch (change.getTagName()) {
+                        case "createTable", "addColumn" -> {
+                            NodeList columns = change.getElementsByTagName("column");
+                            Set<String> names = tables.computeIfAbsent(table, t -> new TreeSet<>());
+                            for (int c = 0; c < columns.getLength(); c++) {
+                                names.add(((Element) columns.item(c)).getAttribute("name"));
+                            }
+                        }
+                        case "dropColumn" -> tables.get(table).remove(change.getAttribute("columnName"));
+                        default -> {
+                        }
+                    }
                 }
             }
         }

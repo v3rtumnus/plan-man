@@ -364,7 +364,8 @@ public class FitnessAppService {
     public List<Dto.MediaSource> sources(String user) {
         List<Dto.MediaSource> sources = new ArrayList<>();
         for (Exercise exercise : catalog.snapshot(user).bySlug().values()) {
-            for (Media media : new Media[]{exercise.getImageStart(), exercise.getImageEnd()}) {
+            // the animation comes from the same figure as the stills, so the stills name its source
+            for (Media media : new Media[]{exercise.appStart(), exercise.appEnd()}) {
                 if (media != null) {
                     sources.add(new Dto.MediaSource(media.url(), exercise.getNameDe(), media.getSource().name(),
                             media.getSourceRef(), media.getLicense(), media.getAuthor(), media.getSourceUrl()));

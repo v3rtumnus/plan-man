@@ -110,15 +110,20 @@ final class SessionMapper {
                         protocol.restSeconds()));
     }
 
+    /** Start and end still and, once the user accepted the 3D figure, its animation (START is its poster). */
     static List<Dto.Image> images(Exercise exercise) {
         List<Dto.Image> images = new ArrayList<>();
-        Media start = exercise.getImageStart();
-        Media end = exercise.getImageEnd();
+        Media start = exercise.appStart();
+        Media end = exercise.appEnd();
+        Media animation = exercise.appAnimation();
         if (start != null) {
             images.add(new Dto.Image(start.url(), "START", exercise.getNameDe() + " – Start"));
         }
         if (end != null) {
             images.add(new Dto.Image(end.url(), "END", exercise.getNameDe() + " – Ende"));
+        }
+        if (animation != null) {
+            images.add(new Dto.Image(animation.url(), "ANIMATION", exercise.getNameDe() + " – Bewegung"));
         }
         return images;
     }

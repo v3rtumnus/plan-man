@@ -1,6 +1,7 @@
 package at.v3rtumnus.planman.fitness.catalog;
 
 import at.v3rtumnus.planman.fitness.catalog.entity.Media;
+import at.v3rtumnus.planman.fitness.catalog.entity.MediaKind;
 import at.v3rtumnus.planman.fitness.catalog.entity.MediaSource;
 import at.v3rtumnus.planman.fitness.catalog.repo.MediaRepository;
 import org.springframework.beans.factory.annotation.Value;
@@ -21,15 +22,15 @@ import java.util.UUID;
 import java.util.regex.Pattern;
 
 /**
- * Exercise images on the media volume, content-addressed: the file is {@code <sha256>.<ext>}, its metadata a
+ * Exercise images and animations on the media volume, content-addressed: the file is {@code <sha256>.<ext>}, its metadata a
  * {@code fitness_media} row. Storing the same bytes twice returns the existing row and rewrites a missing file.
  */
 @Service
 public class MediaStore {
 
-    private static final Pattern FILE_NAME = Pattern.compile("^[a-f0-9]{64}\\.(jpg|webp|png|svg)$");
+    private static final Pattern FILE_NAME = Pattern.compile("^[a-f0-9]{64}\\.(jpg|webp|png|svg|webm)$");
     private static final Map<String, String> CONTENT_TYPES = Map.of("jpg", "image/jpeg", "webp", "image/webp",
-            "png", "image/png", "svg", "image/svg+xml");
+            "png", "image/png", "svg", "image/svg+xml", "webm", "video/webm");
 
     /** Who made it, for the sources page. */
     public record Origin(MediaSource source, String sourceRef, String license, String author, String sourceUrl) {
@@ -48,7 +49,7 @@ public class MediaStore {
     public Media store(byte[] bytes, String ext, Integer width, Integer height, Origin origin) {
         String type = CONTENT_TYPES.get(ext);
         if (type == null) {
-            throw new IllegalArgumentException("Unsupported image type: " + ext);
+            throw new IllegalArgumentException("Unsupported media type: " + ext);
         }
         String sha = sha256(bytes);
         String fileName = sha + "." + ext;
@@ -58,6 +59,7 @@ public class MediaStore {
             media.setId(UUID.randomUUID().toString());
             media.setSha256(sha);
             media.setContentType(type);
+            media.setKind(type.startsWith("video/") ? MediaKind.ANIMATION : MediaKind.STILL);
             media.setWidth(width);
             media.setHeight(height);
             media.setFileName(fileName);

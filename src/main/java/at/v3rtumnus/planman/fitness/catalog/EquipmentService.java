@@ -10,7 +10,6 @@ import at.v3rtumnus.planman.fitness.catalog.repo.BandLevelRepository;
 import at.v3rtumnus.planman.fitness.catalog.repo.EquipmentRepository;
 import at.v3rtumnus.planman.fitness.engine.BandLadder;
 import lombok.RequiredArgsConstructor;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.core.type.TypeReference;
@@ -24,7 +23,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.IntFunction;
 import java.util.regex.Pattern;
 
 /**
@@ -58,7 +56,6 @@ public class EquipmentService {
 
     private final EquipmentRepository equipmentRepository;
     private final BandLevelRepository bandLevelRepository;
-    private final ApplicationEventPublisher events;
 
     /** All equipment of the person, created with the defaults on first use. */
     @Transactional
@@ -150,7 +147,6 @@ public class EquipmentService {
             bandSet.setGripLabelsDe(JSON.writeValueAsString(grips));
         }
         regenerateLadder(user);
-        events.publishEvent(new BandsChanged(user));
     }
 
     @Transactional
@@ -168,21 +164,6 @@ public class EquipmentService {
         }
         return JSON.readValue(bandSet.getGripLabelsDe(), new TypeReference<List<String>>() {
         });
-    }
-
-    /**
-     * Colours for the shared exercise figures: band n = the n-th band (by sort) of the oldest band set,
-     * the defaults when nobody has bands yet.
-     */
-    @Transactional(readOnly = true)
-    public IntFunction<String> figureColours() {
-        Map<Integer, String> colours = new HashMap<>();
-        for (int i = 0; i < DEFAULT_BANDS.size(); i++) {
-            colours.put(i + 1, DEFAULT_BANDS.get(i)[1]);
-        }
-        equipmentRepository.findFirstByLoadModelOrderById(EquipmentLoadModel.BAND_LEVELS)
-                .ifPresent(e -> e.getBands().forEach(b -> colours.put(b.getSort(), b.getColourHex())));
-        return n -> colours.getOrDefault(n, "#888888");
     }
 
     /** Rebuilds the person's band ladder from the bands; a level with the same bands keeps its switch. */

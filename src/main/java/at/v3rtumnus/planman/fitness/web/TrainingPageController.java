@@ -9,6 +9,7 @@ import at.v3rtumnus.planman.fitness.engine.BandHold;
 import at.v3rtumnus.planman.fitness.catalog.entity.Equipment;
 import at.v3rtumnus.planman.fitness.catalog.entity.EquipmentLoadModel;
 import at.v3rtumnus.planman.fitness.catalog.entity.Exercise;
+import at.v3rtumnus.planman.fitness.catalog.entity.FigureReview;
 import at.v3rtumnus.planman.fitness.device.DeviceService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
@@ -78,6 +79,15 @@ public class TrainingPageController {
         String back = "redirect:/training/program/exercise/" + id;
         return done(redirect, back, "Gespeichert", () -> catalogService.update(id,
                 new ExerciseForm(nameDe, rangeMin, rangeMax, bandHold, setupDe, cues, active)));
+    }
+
+    /** passt / unklar for the 3D figure (§ 7.4 step 5). */
+    @PostMapping("/program/exercise/{id}/figure")
+    public String reviewFigure(@PathVariable("id") long id, @RequestParam("verdict") FigureReview verdict,
+                               RedirectAttributes redirect) {
+        String back = "redirect:/training/program/exercise/" + id;
+        return done(redirect, back, verdict == FigureReview.ACCEPTED ? "Animation übernommen" : "Als unklar markiert",
+                () -> catalogService.reviewFigure(id, verdict));
     }
 
     @GetMapping("/settings")

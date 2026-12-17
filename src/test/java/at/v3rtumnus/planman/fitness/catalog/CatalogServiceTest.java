@@ -9,6 +9,9 @@ import at.v3rtumnus.planman.fitness.catalog.dto.ExerciseForm;
 import at.v3rtumnus.planman.fitness.engine.BandHold;
 import at.v3rtumnus.planman.fitness.catalog.entity.Equipment;
 import at.v3rtumnus.planman.fitness.catalog.entity.Exercise;
+import at.v3rtumnus.planman.fitness.catalog.entity.FigureReview;
+import at.v3rtumnus.planman.fitness.catalog.entity.Media;
+import at.v3rtumnus.planman.fitness.catalog.entity.MediaSource;
 import at.v3rtumnus.planman.fitness.engine.ExerciseLoadModel;
 import at.v3rtumnus.planman.fitness.engine.Laterality;
 import at.v3rtumnus.planman.fitness.engine.MovementPattern;
@@ -46,6 +49,9 @@ class CatalogServiceTest {
 
     @Autowired
     private MediaSeeder mediaSeeder;
+
+    @Autowired
+    private MediaStore mediaStore;
 
     @Test
     void programGroupsTracksByMovement() {
@@ -103,7 +109,8 @@ class CatalogServiceTest {
 
         Map<String, Rung> rungs = rungs(service.program("michael"));
         assertThat(rungs.values()).noneMatch(Rung::missingImages);
-        assertThat(rungs.get("Goblet Squat").imageUrl()).matches("/media/fitness/[a-f0-9]{64}\\.svg");
+        assertThat(rungs.values()).allMatch(Rung::figureCheck);
+        assertThat(rungs.get("Goblet Squat").imageUrl()).matches("/media/fitness/[a-f0-9]{64}\\.jpg");
 
         List<SourceRow> sources = service.sources();
         assertThat(sources).hasSize(45);
@@ -115,7 +122,43 @@ class CatalogServiceTest {
                     assertThat(r.endUrl()).endsWith(".jpg");
                 });
         assertThat(sources).filteredOn(r -> r.exerciseName().equals("Bird Dog")).singleElement()
-                .satisfies(r -> assertThat(r.source()).isEqualTo("Eigene Zeichnung"));
+                .satisfies(r -> assertThat(r.source()).isEqualTo("Eigene Figur"));
+    }
+
+    @Test
+    void acceptedFigureReplacesAnOwn2dFigureButNotAPhoto() {
+        Exercise bird = exerciseRepository.findBySlug("bird-dog").orElseThrow();
+        Media svg = mediaStore.store("<svg/>".getBytes(), "svg", 300, 200,
+                new MediaStore.Origin(MediaSource.OWN_FIGURE, "bird-dog/0.svg", "eigenes Werk", "plan-man", null));
+        bird.setImageStart(svg);
+        bird.setImageEnd(svg);
+        Exercise pushUp = exerciseRepository.findBySlug("push-up").orElseThrow();
+        Media photo = pushUp.getImageStart();
+
+        service.reviewFigure(bird.getId(), FigureReview.ACCEPTED);
+        service.reviewFigure(pushUp.getId(), FigureReview.ACCEPTED);
+
+        assertThat(bird.getImageStart()).isSameAs(bird.getFigureStart());
+        assertThat(bird.getImageEnd()).isSameAs(bird.getFigureEnd());
+        assertThat(bird.appAnimation()).isSameAs(bird.getAnimation()).isNotNull();
+        assertThat(pushUp.getImageStart()).isSameAs(photo);
+        assertThat(pushUp.appStart()).isSameAs(pushUp.getFigureStart());
+        assertThat(rungs(service.program("michael")).get("Bird Dog").figureCheck()).isFalse();
+    }
+
+    @Test
+    void unclearFigureKeepsTheImages() {
+        Exercise pushUp = exerciseRepository.findBySlug("push-up").orElseThrow();
+        Media photo = pushUp.getImageStart();
+
+        service.reviewFigure(pushUp.getId(), FigureReview.UNCLEAR);
+
+        assertThat(pushUp.getFigureReview()).isEqualTo(FigureReview.UNCLEAR);
+        assertThat(pushUp.appStart()).isSameAs(photo);
+        assertThat(pushUp.appAnimation()).isNull();
+        assertThatThrownBy(() -> service.reviewFigure(pushUp.getId(), FigureReview.PENDING))
+                .hasMessage("Keine 3D-Figur");
+        assertThatThrownBy(() -> service.reviewFigure(-1, FigureReview.ACCEPTED)).hasMessage("Unbekannte Übung");
     }
 
     @Test

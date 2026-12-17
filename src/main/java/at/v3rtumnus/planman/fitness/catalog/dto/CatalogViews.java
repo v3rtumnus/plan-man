@@ -12,7 +12,9 @@ public final class CatalogViews {
      * One exercise card. status: locked (missing equipment), inactive, alt (alternative), later; note: what
      * unlocks it or which equipment is missing.
      */
-    public record Rung(long id, String name, String imageUrl, String status, String note, boolean missingImages) {
+    /** {@code figureCheck}: the 3D figure waits for the user's check. */
+    public record Rung(long id, String name, String imageUrl, String status, String note, boolean missingImages,
+                       boolean figureCheck) {
     }
 
     public record TrackView(String code, String label, List<Rung> rungs) {

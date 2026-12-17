@@ -67,6 +67,22 @@ class FitnessMediaControllerTest {
                 .andExpect(header().doesNotExist("Content-Security-Policy"));
     }
 
+    /** Browsers fetch videos in ranges (Safari needs 206). */
+    @Test
+    void animationSupportsRanges() throws Exception {
+        String webm = "c".repeat(64) + ".webm";
+        Path file = Files.write(dir.resolve(webm), new byte[]{1, 2, 3, 4, 5});
+        when(mediaStore.file(webm)).thenReturn(Optional.of(file));
+
+        mockMvc.perform(get("/media/fitness/" + webm))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType("video/webm"));
+        mockMvc.perform(get("/media/fitness/" + webm).header("Range", "bytes=1-2"))
+                .andExpect(status().isPartialContent())
+                .andExpect(header().string("Content-Range", "bytes 1-2/5"))
+                .andExpect(content().bytes(new byte[]{2, 3}));
+    }
+
     @Test
     void unknown() throws Exception {
         when(mediaStore.file("nope.jpg")).thenReturn(Optional.empty());

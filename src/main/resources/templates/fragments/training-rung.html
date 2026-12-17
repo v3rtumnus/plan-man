@@ -10,6 +10,7 @@
         <i th:if="${r.status == 'locked'}" class="bi bi-lock" aria-label="gesperrt"></i>
         <span th:text="${r.note}">ab 20 Wdh.</span>
         <span th:if="${r.missingImages}" class="badge bg-warning text-dark">Bild fehlt</span>
+        <span th:if="${r.figureCheck}" class="badge bg-info text-dark">3D prüfen</span>
     </div>
 </a>
 </body>

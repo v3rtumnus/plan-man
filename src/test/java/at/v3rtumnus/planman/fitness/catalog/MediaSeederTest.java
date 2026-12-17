@@ -1,10 +1,10 @@
 package at.v3rtumnus.planman.fitness.catalog;
 
 import at.v3rtumnus.planman.fitness.FitnessJpaTest;
-import at.v3rtumnus.planman.fitness.catalog.EquipmentService.BandInput;
-import at.v3rtumnus.planman.fitness.catalog.entity.Band;
 import at.v3rtumnus.planman.fitness.catalog.entity.Exercise;
+import at.v3rtumnus.planman.fitness.catalog.entity.FigureReview;
 import at.v3rtumnus.planman.fitness.catalog.entity.Media;
+import at.v3rtumnus.planman.fitness.catalog.entity.MediaKind;
 import at.v3rtumnus.planman.fitness.catalog.entity.MediaSource;
 import at.v3rtumnus.planman.fitness.catalog.repo.ExerciseRepository;
 import at.v3rtumnus.planman.fitness.catalog.repo.MediaRepository;
@@ -14,14 +14,13 @@ import org.springframework.cache.CacheManager;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
-import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 @FitnessJpaTest
-@Import({MediaSeeder.class, MediaStore.class, EquipmentService.class})
+@Import({MediaSeeder.class, MediaStore.class})
 class MediaSeederTest {
 
     @MockitoBean
@@ -39,20 +38,22 @@ class MediaSeederTest {
     @Autowired
     private MediaRepository mediaRepository;
 
-    @Autowired
-    private EquipmentService equipmentService;
-
     /** The seeder ran at context start (ApplicationReadyEvent), like in production. */
     @Test
-    void everyExerciseGetsBothImages() {
+    void everyExerciseGetsImagesAndA3dFigure() {
         assertThat(seeder.seed()).isZero();
 
         List<Exercise> all = exerciseRepository.findAllByOrderById();
         assertThat(all).allMatch(Exercise::hasImages);
-        // 45 exercises × 2, minus two identical poses stored once (Nordic upright, Copenhagen hips down)
-        assertThat(mediaRepository.findAll()).hasSize(88);
-        assertThat(exerciseRepository.findBySlug("nordic-curl").orElseThrow().getImageStart().getId())
-                .isEqualTo(exerciseRepository.findBySlug("nordic-curl-full").orElseThrow().getImageEnd().getId());
+        assertThat(all).allSatisfy(e -> {
+            assertThat(e.getFigureStart()).as(e.getSlug()).isNotNull();
+            assertThat(e.getFigureEnd()).as(e.getSlug()).isNotNull();
+            assertThat(e.getFigureReview()).as(e.getSlug()).isEqualTo(FigureReview.PENDING);
+            // holds are a single still
+            assertThat(e.getAnimation() == null).as(e.getSlug()).isEqualTo(e.getFigureStart() == e.getFigureEnd());
+        });
+        long media = mediaRepository.count();
+
         Exercise pushUp = exerciseRepository.findBySlug("push-up").orElseThrow();
         Media start = pushUp.getImageStart();
         assertThat(start.getSource()).isEqualTo(MediaSource.FREE_EXERCISE_DB);
@@ -61,31 +62,53 @@ class MediaSeederTest {
         assertThat(start.getHeight()).isEqualTo(567);
         assertThat(start.getSourceUrl()).contains(MediaSeeder.FEDB_COMMIT).endsWith("exercises/Pushups/0.jpg");
         assertThat(store.file(start.getFileName())).isPresent();
+        Media animation = pushUp.getAnimation();
+        assertThat(animation.getKind()).isEqualTo(MediaKind.ANIMATION);
+        assertThat(animation.getContentType()).isEqualTo("video/webm");
+        assertThat(animation.getSourceRef()).isEqualTo("animations/push-up.webm");
+        assertThat(animation.getLicense()).isEqualTo("CC0");
+        assertThat(pushUp.getFigureStart().getWidth()).isEqualTo(720);
+        assertThat(pushUp.getFigureStart().getKind()).isEqualTo(MediaKind.STILL);
+        // no photo: the figure's stills are the images
         Exercise bird = exerciseRepository.findBySlug("bird-dog").orElseThrow();
-        assertThat(bird.getFigureJson()).startsWith("{\"props\"");
-        assertThat(bird.getImageEnd().getSource()).isEqualTo(MediaSource.OWN_FIGURE);
-        assertThat(bird.getImageEnd().getContentType()).isEqualTo("image/svg+xml");
-        assertThat(pushUp.getFigureJson()).isNull();
+        assertThat(bird.getImageStart()).isSameAs(bird.getFigureStart());
+        assertThat(bird.getImageEnd()).isSameAs(bird.getFigureEnd());
+        Exercise plank = exerciseRepository.findBySlug("plank").orElseThrow();
+        assertThat(plank.getAnimation()).isNull();
 
         // idempotent: nothing changes the second time
         assertThat(seeder.seed()).isZero();
-        assertThat(mediaRepository.findAll()).hasSize(88);
+        assertThat(mediaRepository.count()).isEqualTo(media);
     }
 
     @Test
-    void bandColourChangeRendersBandFiguresOnly() {
-        seeder.seed();
-        List<Band> bands = equipmentService.equipment("michael").get(1).getBands();
-        Band green = bands.getFirst();
-        Media pullApartPhoto = exerciseRepository.findBySlug("band-pull-apart").orElseThrow().getImageStart();
+    void aChangedFigureNeedsANewCheck() {
+        Exercise bird = exerciseRepository.findBySlug("bird-dog").orElseThrow();
+        Media seeded = bird.getFigureStart();
+        Media old = store.store(new byte[]{9}, "jpg", 10, 10,
+                new MediaStore.Origin(MediaSource.OWN_FIGURE, "animations/bird-dog-start.jpg", "CC0", "plan-man", null));
+        bird.setFigureStart(old);
+        bird.setFigureReview(FigureReview.ACCEPTED);
 
-        equipmentService.saveBands("michael", List.of(new BandInput(green.getId(), "#ff0000", "Grün",
-                new BigDecimal("2.3"))), null);
+        assertThat(seeder.seed()).isEqualTo(1);
 
-        // green figures: overhead pulldown, face pull, external rotation, chest press
-        assertThat(seeder.seed()).isEqualTo(4);
-        assertThat(exerciseRepository.findBySlug("band-pull-apart").orElseThrow().getImageStart().getId())
-                .isEqualTo(pullApartPhoto.getId());
+        assertThat(bird.getFigureStart().getId()).isEqualTo(seeded.getId());
+        assertThat(bird.getFigureReview()).isEqualTo(FigureReview.PENDING);
+    }
+
+    @Test
+    void anOld2dFigureStaysUntilTheCheck() {
+        Exercise bird = exerciseRepository.findBySlug("bird-dog").orElseThrow();
+        Media svg = store.store("<svg/>".getBytes(), "svg", 300, 200,
+                new MediaStore.Origin(MediaSource.OWN_FIGURE, "bird-dog/0.svg", "eigenes Werk", "plan-man", null));
+        bird.setImageStart(svg);
+        bird.setImageEnd(svg);
+
+        assertThat(seeder.seed()).isZero();
+
+        assertThat(bird.getImageStart()).isSameAs(svg);
+        assertThat(bird.appStart()).isSameAs(svg);
+        assertThat(bird.appAnimation()).isNull();
     }
 
     @Test
@@ -98,6 +121,7 @@ class MediaSeederTest {
         seeder.seed();
 
         assertThat(squat.getImageStart().getId()).isEqualTo(own.getId());
+        assertThat(squat.appStart().getId()).isEqualTo(own.getId());
         assertThat(squat.getImageEnd().getSource()).isEqualTo(MediaSource.FREE_EXERCISE_DB);
     }
 

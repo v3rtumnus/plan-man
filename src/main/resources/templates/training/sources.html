@@ -28,7 +28,8 @@
                 <tbody>
                 <tr><td><a href="https://github.com/yuhonas/free-exercise-db" rel="noopener">free-exercise-db</a>
                     <code>c190977</code></td><td>Unlicense (Public Domain)</td><td>Fotos, wenn Bewegung und Gerät passen</td></tr>
-                <tr><td>Eigene Zeichnung (plan-man)</td><td>eigenes Werk</td><td>alle übrigen Übungen</td></tr>
+                <tr><td>Eigene 3D-Figur (plan-man; Blender, <a href="https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html" rel="noopener">MakeHuman-Assets</a>)</td>
+                    <td>CC0</td><td>Animation jeder Übung; Bilder, wo kein Foto passt</td></tr>
                 <tr><td>Eigenes Foto</td><td>eigenes Werk</td><td>ersetzt jedes Bild</td></tr>
                 </tbody>
             </table>
@@ -46,7 +47,7 @@
                         <td><img th:if="${r.startUrl}" th:src="${r.startUrl}" class="fit-thumb" alt="" loading="lazy"></td>
                         <td><img th:if="${r.endUrl}" th:src="${r.endUrl}" class="fit-thumb" alt="" loading="lazy"></td>
                         <td th:text="${r.exerciseName}">Goblet Squat</td>
-                        <td><span th:text="${r.source} ?: 'Bild fehlt'">Eigene Zeichnung</span>
+                        <td><span th:text="${r.source} ?: 'Bild fehlt'">Eigene Figur</span>
                             <code th:if="${r.sourceRef}" th:text="${r.sourceRef}">Pushups</code></td>
                     </tr>
                     </tbody>

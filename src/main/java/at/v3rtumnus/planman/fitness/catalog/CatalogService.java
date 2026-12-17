@@ -10,6 +10,7 @@ import at.v3rtumnus.planman.fitness.catalog.entity.Capability;
 import at.v3rtumnus.planman.fitness.catalog.entity.Equipment;
 import at.v3rtumnus.planman.fitness.catalog.entity.EquipmentLoadModel;
 import at.v3rtumnus.planman.fitness.catalog.entity.Exercise;
+import at.v3rtumnus.planman.fitness.catalog.entity.FigureReview;
 import at.v3rtumnus.planman.fitness.engine.ExerciseLoadModel;
 import at.v3rtumnus.planman.fitness.catalog.entity.Media;
 import at.v3rtumnus.planman.fitness.catalog.entity.MediaSource;
@@ -49,7 +50,7 @@ public class CatalogService {
             "Drücken über Kopf", MovementPattern.H_PULL, "Ziehen", MovementPattern.V_PULL, "Ziehen",
             MovementPattern.PREHAB, "Schulter", MovementPattern.CORE, "Rumpf", MovementPattern.WARMUP, "Aufwärmen");
     static final Map<String, String> SOURCE_LABEL = Map.of(MediaSource.FREE_EXERCISE_DB.name(), "free-exercise-db",
-            MediaSource.OWN_FIGURE.name(), "Eigene Zeichnung", MediaSource.OWN_PHOTO.name(), "Eigenes Foto");
+            MediaSource.OWN_FIGURE.name(), "Eigene Figur", MediaSource.OWN_PHOTO.name(), "Eigenes Foto");
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final int MAX_CUES = 3;
 
@@ -117,6 +118,32 @@ public class CatalogService {
         }
         return JSON.readValue(exercise.getCuesDe(), new TypeReference<List<String>>() {
         });
+    }
+
+    /**
+     * The user's check of the 3D figure (§ 7.4 step 5). Accepted, the app shows it, and it replaces an own 2D figure
+     * as the image; photos stay as the second view.
+     */
+    @Transactional
+    public void reviewFigure(long id, FigureReview verdict) {
+        Exercise exercise = exerciseRepository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Unbekannte Übung"));
+        if (exercise.getFigureStart() == null || verdict == FigureReview.PENDING) {
+            throw new IllegalArgumentException("Keine 3D-Figur");
+        }
+        exercise.setFigureReview(verdict);
+        if (verdict == FigureReview.ACCEPTED) {
+            if (ownFigure(exercise.getImageStart())) {
+                exercise.setImageStart(exercise.getFigureStart());
+            }
+            if (ownFigure(exercise.getImageEnd())) {
+                exercise.setImageEnd(exercise.getFigureEnd());
+            }
+        }
+    }
+
+    private static boolean ownFigure(Media image) {
+        return image == null || image.getSource() == MediaSource.OWN_FIGURE;
     }
 
     @Transactional
@@ -204,8 +231,8 @@ public class CatalogService {
             status = "later";
             note = rules.text(e.getUnlockRuleJson());
         }
-        return new Rung(e.getId(), e.getNameDe(), e.getImageStart() == null ? null : e.getImageStart().url(),
-                status, note, !e.hasImages());
+        return new Rung(e.getId(), e.getNameDe(), e.appStart() == null ? null : e.appStart().url(),
+                status, note, !e.hasImages(), e.getFigureReview() == FigureReview.PENDING);
     }
 
     private Map<String, String> capabilityLabels() {

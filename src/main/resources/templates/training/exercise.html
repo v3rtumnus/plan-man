@@ -43,10 +43,33 @@
                     <div class="small text-muted mt-2" th:if="${exercise.imageStart}">
                         <span th:switch="${exercise.imageStart.source.name()}">
                             <span th:case="'FREE_EXERCISE_DB'" th:text="'free-exercise-db · ' + ${exercise.imageStart.license}">free-exercise-db · Unlicense</span>
-                            <span th:case="'OWN_FIGURE'">Eigene Zeichnung</span>
+                            <span th:case="'OWN_FIGURE'">Eigene Figur</span>
                             <span th:case="*">Eigenes Foto</span>
                         </span>
                         · <a th:href="@{/training/sources}">Quellen</a>
+                    </div>
+                    <div class="fit-figure mt-3" th:if="${exercise.figureStart}">
+                        <h6 class="mb-2">3D-Animation
+                            <span th:switch="${exercise.figureReview?.name()}">
+                                <span th:case="'ACCEPTED'" class="badge bg-success">passt, in der App</span>
+                                <span th:case="'UNCLEAR'" class="badge bg-secondary">unklar</span>
+                                <span th:case="*" class="badge bg-warning text-dark">bitte prüfen</span>
+                            </span>
+                        </h6>
+                        <video th:if="${exercise.animation}" th:src="${exercise.animation.url()}"
+                               th:poster="${exercise.figureStart.url()}" class="img-fluid rounded border"
+                               autoplay loop muted playsinline controls aria-label="Bewegung als Animation"></video>
+                        <img th:unless="${exercise.animation}" th:src="${exercise.figureStart.url()}"
+                             class="img-fluid rounded border" alt="Haltung">
+                        <div class="small text-muted mt-1" th:unless="${exercise.figureReview?.name() == 'ACCEPTED'}">
+                            Ist die Bewegung klar? Erst mit „Passt“ zeigt die App die Animation.</div>
+                        <form method="post" class="d-flex gap-2 mt-2"
+                              th:action="@{/training/program/exercise/{id}/figure(id=${exercise.id})}">
+                            <button type="submit" name="verdict" value="ACCEPTED" class="btn btn-sm btn-success"
+                                    th:disabled="${exercise.figureReview?.name() == 'ACCEPTED'}">Passt</button>
+                            <button type="submit" name="verdict" value="UNCLEAR" class="btn btn-sm btn-outline-secondary"
+                                    th:disabled="${exercise.figureReview?.name() == 'UNCLEAR'}">Unklar</button>
+                        </form>
                     </div>
                     <div class="health-row mt-2"><span>Belastung</span>
                         <span th:switch="${exercise.loadModel.name()}">

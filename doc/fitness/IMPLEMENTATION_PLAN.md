@@ -3,8 +3,8 @@
 Status: final (2026-12-13); phase 0 done and deployed (2026-12-13); phase 1a deployed (2026-12-14, see *Phase 1a:
 as built*); phase 1b deployed (2026-12-14, see *Phase 1b: as built*); football prehab addendum built on branch
 `fitness-plan` and deployed (2026-12-14, see *Phase 1b addendum*); phase 1c deployed (2026-12-16, see
-*Phase 1c: as built*); phase 1d in progress (see *Phase 1d: as built so far*): app built, animated figures in 3D (§ 7.4)
-next.
+*Phase 1c: as built*); phase 1d in progress (see *Phase 1d: as built so far*): app built, 3D figures of all 45
+exercises rendered and wired in (§ 7.4), waiting for review.
 
 | File | Content |
 |---|---|
@@ -44,7 +44,8 @@ Differences from this plan, decided while building:
   (1 = single, 2 = doubled); surrogate `id` on `fitness_dumbbell_step` and `fitness_variation`.
 - **Long text** (`cues_de`, `figure_json`, `unlock_rule_json`) is `CLOB` in the changelog (LONGTEXT on MariaDB).
 - **Bulgarian split squat unlock** follows T27 (11.5 kg, one dumbbell, 12 reps, RIR ≥ 1), not the prototype.
-- **Band colour edits** re-render only the band figures (`BandsChanged` → `MediaSeeder`, after commit).
+- **Band colour edits** re-rendered only the band figures (`BandsChanged` → `MediaSeeder`); gone with the 2D figures
+  in 1d.
 - **Not built yet**: A/B cards and track progress bars on *Programm* (need blocks and exercise state, 1b/1e);
   *+ Übung* and own photo upload (later, when wanted).
 - `free-exercise-db` *Split_Squats* is a jumping split squat in the photos; kept, replace with an own photo if it
@@ -135,7 +136,7 @@ log 201 → same log 200 → week → upcoming; workout booked).
 - Not done here: Traefik routers and the Pi-hole entry for `training.altenburger.io` (§ 9.1) go live with the app
   in 1e; the API is not reachable from outside plan-man until then.
 
-### Phase 1d: as built so far (2026-12-16)
+### Phase 1d: as built so far (2026-12-17)
 
 - **App** (`~/src/fitness-app`, git, no remote until 1e): Svelte 5 + Vite 8 + TypeScript, vite-plugin-pwa
   (injectManifest, own `sw.ts`, classic-script service worker), `idb`. Dependencies pinned, at least 14 days old,
@@ -161,10 +162,22 @@ log 201 → same log 200 → week → upcoming; workout booked).
   schedule settings (duplicate key, 500). `PlanningService.lockUser` (`SELECT … FROM user_profile … FOR UPDATE`) is
   now the first statement of every write path (`FitnessAppService` methods, `context()`, `settings()`); taken later
   it deadlocked against the shared locks of foreign-key inserts. `FitnessApiFlowTest.parallelFirstRequestsOfOneUser`.
-- **Animated figures**: 3D spike done (Blender 4.5 LTS headless in Docker, MakeHuman CC0 body and clothes via
-  MPFB2, IK-posed, Cycles, WebM VP9 + poster; split squat and band external rotation, the Pallof press needs the
-  door anchor, D15). Clips are 15–25 kB at 720 × 480, rendering takes about 14 min per clip on the CPU. The user
-  picked 3D (2026-12-17, § 7.4); § 7.4 steps 2–6 are next.
+- **Animated figures** (§ 7.4, the user picked 3D on 2026-12-17): renderer in `tools/figures3d/` (Blender 4.5 LTS
+  headless in Docker, MakeHuman CC0 body and clothes via MPFB2, IK-posed, Cycles CPU, see its README). All 45
+  exercises: 40 animations (WebM VP9, 720 × 480, 30–150 kB) with start and end still, 5 holds as one still. A full
+  render takes 5–6 h on 4 CPUs (4 s a frame with the fast denoiser), run detached and resumable. Output committed in
+  `fitness-seed/animations/`.
+- **plan-man for the figures**: changelog 1_49 (`fitness_media.kind` STILL/ANIMATION; `fitness_exercise`
+  `figure_start_id`, `figure_end_id`, `animation_id`, `figure_review` PENDING/ACCEPTED/UNCLEAR; `figure_json`
+  dropped). `MediaSeeder` stores the figure set; a changed file sets the review back to PENDING. *Programm → Übung*
+  plays the animation with **Passt / Unklar**; *Programm* marks unchecked ones (*3D prüfen*). Until *Passt* the app
+  gets the old images; after it the figure stills and the animation, and the stills replace an own 2D figure (photos
+  stay as the second view). An exercise without any image gets the figure stills at once (new installs). Java
+  `FigureRenderer`, the 2D pose JSONs, `BandsChanged` and `figureColours` are gone. API contract 0.2.0:
+  `images[].position` gains `ANIMATION` (at most 3 entries); `/media/fitness/` serves `.webm` with range requests.
+- **App for the figures**: `Media.svelte` plays the `ANIMATION` entry (muted loop, start still as poster, tap pauses);
+  with `prefers-reduced-motion` start and end side by side. The service worker slices cached videos for range
+  requests (`workbox-range-requests`; Safari plays only 206 responses).
 
 ### First use (end of phase 1e)
 
@@ -407,12 +420,12 @@ Global catalog rows have `USER_PROFILE_ID` null (shared); per-person data always
 | `fitness_band` | `id`, `equipment_id`, `colour_hex`, `label_de`, `nominal_kg`, `sort` | 3 bands (single or doubled); values editable after delivery |
 | `fitness_band_level` | `id`, `user_profile_id`, `rank`, `label_de`, `total_kg`, `active` | Generated ladder of distinct combinations (§ 4.3) |
 | `fitness_band_level_member` | `level_id`, `band_id` | |
-| `fitness_exercise` | `id`, `slug` (stable, English), `name_de`, `pattern` (`KNEE` · `HIP` · `H_PUSH` · `H_PULL` · `V_PULL` · `V_PUSH` · `PREHAB` · `CORE` · `WARMUP`), `load_model` (`DUMBBELL` · `BAND` · `BODYWEIGHT` · `TIMED`), `dumbbells` (0/1/2), `laterality` (`BILATERAL` · `UNILATERAL` · `ALTERNATING`), `band_hold` (`UNDER_FEET` · `AROUND_FEET` · `AROUND_BACK` · `HANDS` · `DOOR_ANCHOR` · null; shown as the badge *Band um die Füße* etc.), `difficulty` 1–5, `rep_min`, `rep_max`, `seconds_min`, `seconds_max`, `tempo`, `cues_de` (JSON array, 2–3), `setup_de`, `image_start_id`, `image_end_id`, `figure_json` (pose definition for the own figure, § 7.1, null if a photo is used), `track_code`, `track_rank` (position easy → hard), `unlock_rule_json` (§ 4.6.2), `active`, `user_profile_id` (null = shared) | Exercise names/cues German (shown to the user), identifiers English |
+| `fitness_exercise` | `id`, `slug` (stable, English), `name_de`, `pattern` (`KNEE` · `HIP` · `H_PUSH` · `H_PULL` · `V_PULL` · `V_PUSH` · `PREHAB` · `CORE` · `WARMUP`), `load_model` (`DUMBBELL` · `BAND` · `BODYWEIGHT` · `TIMED`), `dumbbells` (0/1/2), `laterality` (`BILATERAL` · `UNILATERAL` · `ALTERNATING`), `band_hold` (`UNDER_FEET` · `AROUND_FEET` · `AROUND_BACK` · `HANDS` · `DOOR_ANCHOR` · null; shown as the badge *Band um die Füße* etc.), `difficulty` 1–5, `rep_min`, `rep_max`, `seconds_min`, `seconds_max`, `tempo`, `cues_de` (JSON array, 2–3), `setup_de`, `image_start_id`, `image_end_id`, `figure_start_id`, `figure_end_id`, `animation_id`, `figure_review` (3D figure and the user's check, § 7.4; 1_49 replaced `figure_json`), `track_code`, `track_rank` (position easy → hard), `unlock_rule_json` (§ 4.6.2), `active`, `user_profile_id` (null = shared) | Exercise names/cues German (shown to the user), identifiers English |
 | `fitness_track` | `code` PK (`KNEE_BILATERAL`, `KNEE_UNILATERAL`, `HIP_BRIDGE`, `HIP_HINGE`, `PUSH_DB`, `PUSH_UP`, `OHP_DB`, `OHP_BW`, `ROW`, `PULLDOWN`, `SHOULDER_REAR`, `SHOULDER_ROTATION`, `CORE_PLANK`, `CORE_ANTI_ROTATION`), `movement` (display group *Knie*, *Hüfte*, …), `label_de`, `sort` | Alternatives (step-up, band chest press, band pull-apart) have `track_code` null and an `ALTERNATIVE` edge |
 | `fitness_exercise_requirement` | `exercise_id`, `capability_code` | Exercise eligible ⇔ all capabilities owned and active |
 | `fitness_exercise_muscle` | `exercise_id`, `muscle_group` (`CHEST`, `LATS`, `UPPER_BACK`, `FRONT_DELTS`, `SIDE_REAR_DELTS`, `ROTATOR_CUFF`, `TRICEPS`, `BICEPS`, `QUADS`, `GLUTES`, `HAMSTRINGS`, `ADDUCTORS`, `CALVES`, `CORE`), `factor` (1.0 primary, 0.5 secondary) | Weekly volume = Σ hard sets × factor |
 | `fitness_variation` | `from_exercise_id`, `to_exercise_id`, `kind` (`HARDER` · `EASIER` · `ALTERNATIVE`), `load_factor` (start load of `to` ≈ factor × load of `from`), `relieves` (body locations it spares, JSON) | Drives stall, ceiling, pain regressions |
-| `fitness_media` | `id` (UUID), `sha256`, `content_type`, `width`, `height`, `file_name`, `source` (`FREE_EXERCISE_DB` · `OWN_FIGURE` · `OWN_PHOTO`), `source_ref`, `license`, `author`, `source_url`, `created_at` | Files on the media volume, served by hash; **no BLOBs in the DB** (memory: insurance BLOB OOM) |
+| `fitness_media` | `id` (UUID), `sha256`, `content_type`, `kind` (`STILL` · `ANIMATION`, 1_49), `width`, `height`, `file_name`, `source` (`FREE_EXERCISE_DB` · `OWN_FIGURE` · `OWN_PHOTO`), `source_ref`, `license`, `author`, `source_url`, `created_at` | Files on the media volume, served by hash; **no BLOBs in the DB** (memory: insurance BLOB OOM) |
 
 **Planning and logging (changelog 1_46)**
 
@@ -900,11 +913,9 @@ engine never schedules an exercise without both). Images show the movement **wit
   `c1909770434fa72c855a81faf0b5a65d6372da56`; `exercises/<id>/0.jpg` (start), `1.jpg` (end). Used **only if movement and
   equipment match** (a bench instead of a chair or a box instead of a stair step is fine; cable instead of band,
   barbell or kettlebell instead of dumbbell is not).
-- **Own figures** (`OWN_FIGURE`) for everything else: plan-man renders two SVGs (start/end, 300 × 200, 3:2 like the
-  photos) from `fitness_exercise.figure_json`: a few joint angles plus hand/foot targets (2-joint IK) and props drawn
-  from the user's equipment (dumbbell, band in its configured colour and where it is held, sofa, stair). Prototype
-  renderer and all 15 pose definitions: `prototypes/tools/figures.mjs`. Changing a band colour in *Einstellungen*
-  re-renders the affected figures.
+- **Own figures** (`OWN_FIGURE`): a 3D figure for every exercise (§ 7.4), rendered outside plan-man by
+  `tools/figures3d/` and committed: start and end still (720 × 480 JPEG) and an animation of one rep (WebM). Until
+  1d they were 2D SVGs rendered by plan-man from pose JSON (prototype: `prototypes/tools/figures.mjs`).
 - **Own photo** (`OWN_PHOTO`, optional): upload start/end in plan-man (*Programm → Übung → Eigenes Foto*), resized
   to 1024 px; replaces the photo or figure.
 - **wger: dropped.** Checked 2026-12-13: the candidates (bird dog, pike push-up, dumbbell hip thrust, band face pull)
@@ -912,8 +923,9 @@ engine never schedules an exercise without both). Images show the movement **wit
   illustrations, and the origin of several is unclear despite the CC BY-SA tag.
 - **Storage:** files on `/opt/appl/plan-man/data/fitness-media/<sha256>.<ext>` (read-write volume, backed up with
   `/opt/appl`), metadata in `fitness_media`. Seed photos are committed to plan-man (`src/main/resources/fitness-seed/`,
-  ≈ 50 files, ≈ 3 MB) and copied to the volume on startup if missing (`MediaSeeder`, idempotent by hash); figures are
-  rendered on startup and on equipment changes. Nothing is downloaded at runtime; the app never loads third-party URLs.
+  ≈ 50 files, ≈ 3 MB), like the figures (`fitness-seed/animations/`, 125 files), and copied to the volume on startup
+  if missing (`MediaSeeder`, idempotent by hash). Nothing is downloaded at runtime; the app never loads third-party
+  URLs.
 - **Sources page:** plan-man and the app (`GET /api/fitness/sources`).
 
 ### 7.2 Mapping (39 exercises incl. warm-up, all covered)
@@ -985,6 +997,17 @@ Steps in 1d:
   lengths and the IK target sits at the real forearm or shin length; otherwise IK moves the "fixed" joint.
 - Camera per exercise: the moving part has to move across the picture, not towards the camera. Rotations and
   pull-aparts are seen from the front, a little above and to the side; hinges, squats and lunges from the side.
+
+**As built (2026-12-17)**, differences from steps 2–6:
+
+- **One band colour** (neutral orange) instead of one file per colour: the user has 3 bands and 8 levels including
+  combinations, which would multiply the clips; the band level stays a chip next to the load in the app.
+- **720 × 480** instead of 480 × 320 (sharp on the phone at 30–150 kB). Holds are one still, no video.
+- Alternating exercises (bird dog, dead bug, reverse lunge, step-up) show one side in the end still; the clip plays
+  both sides. Paths that are not a straight blend get extra keys in the exercise function (step-up, Nordic curl
+  catch, arm circles).
+- The 2D prototype script `prototypes/tools/anim.mjs` is removed (its input, the pose JSONs, went with the Java
+  renderer).
 
 ---
 
