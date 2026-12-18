@@ -3,9 +3,8 @@
 Status: final (2026-12-13); phase 0 done and deployed (2026-12-13); phase 1a deployed (2026-12-14, see *Phase 1a:
 as built*); phase 1b deployed (2026-12-14, see *Phase 1b: as built*); football prehab addendum built on branch
 `fitness-plan` and deployed (2026-12-14, see *Phase 1b addendum*); phase 1c deployed (2026-12-16, see
-*Phase 1c: as built*); phase 1d in progress (see *Phase 1d: as built so far*): app built, 3D figures of all 45
-exercises rendered and wired in (§ 7.4), waiting for review; phase 1e: homelab parts live 2026-12-18 (app stack, Jenkins job,
-routers, DNS, probe), plan-man pages built (see *Phase 1e: as built so far*), waiting for the 1d + 1e deploy.
+*Phase 1c: as built*); phases 1d and 1e deployed (2026-12-18, Jenkins #76; see *Phase 1d: as built so far* and *Phase 1e: as
+built so far*); next: first use and M1.
 
 | File | Content |
 |---|---|
