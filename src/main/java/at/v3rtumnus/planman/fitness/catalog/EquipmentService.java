@@ -190,6 +190,9 @@ public class EquipmentService {
             bandLevelRepository.save(level);
         }
         bandLevelRepository.deleteAll(existing.values());
+        // The defaults are created on first use, also inside read-only transactions (Programm page), which never
+        // flush on their own: the levels' rows are written at once (IDENTITY), their member rows only on flush.
+        bandLevelRepository.flush();
     }
 
     private static BandLevel newLevel(String user, BandLadder.Level generated) {

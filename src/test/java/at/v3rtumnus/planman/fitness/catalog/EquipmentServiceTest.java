@@ -7,6 +7,12 @@ import at.v3rtumnus.planman.fitness.catalog.entity.BandLevel;
 import at.v3rtumnus.planman.fitness.catalog.entity.DumbbellStep;
 import at.v3rtumnus.planman.fitness.catalog.entity.Equipment;
 import at.v3rtumnus.planman.fitness.catalog.entity.EquipmentLoadModel;
+import org.junit.jupiter.api.DisplayName;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cache.CacheManager;
@@ -29,6 +35,12 @@ class EquipmentServiceTest {
     @Autowired
     private EquipmentService service;
 
+    @Autowired
+    private PlatformTransactionManager transactionManager;
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
 
     @Test
     void defaultsOnFirstUse() {
@@ -47,6 +59,27 @@ class EquipmentServiceTest {
         assertThat(ladder.getLast().isActive()).isFalse();
         assertThat(EquipmentService.gripLabels(all.get(1))).containsExactly("Griff normal", "Griff kurz", "Griff sehr kurz");
         assertThat(service.equipment("other")).hasSize(9);
+    }
+
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    @DisplayName("Defaults created inside a read-only transaction (Programm page on first use) keep the band ladder's bands")
+    void defaultsInReadOnlyTransaction() {
+        TransactionTemplate readOnly = new TransactionTemplate(transactionManager);
+        readOnly.setReadOnly(true);
+        try {
+            readOnly.executeWithoutResult(t -> service.capabilities("other"));
+
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM fitness_band_level WHERE user_profile_id = 'other'",
+                    Integer.class)).isEqualTo(9);
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM fitness_band_level_member m JOIN fitness_band_level l"
+                    + " ON l.id = m.level_id WHERE l.user_profile_id = 'other'", Integer.class)).isEqualTo(13);
+        } finally {
+            new TransactionTemplate(transactionManager).executeWithoutResult(t -> {
+                jdbc.update("DELETE FROM fitness_band_level WHERE user_profile_id = 'other'");
+                jdbc.update("DELETE FROM fitness_equipment WHERE user_profile_id = 'other'");
+            });
+        }
     }
 
     @Test
