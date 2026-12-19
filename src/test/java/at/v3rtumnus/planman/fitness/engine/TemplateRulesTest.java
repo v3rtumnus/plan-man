@@ -62,18 +62,20 @@ class TemplateRulesTest {
         noSofaNoChair.removeAll(Set.of("SOFA_EDGE", "CHAIR"));
         Map<String, Template> reduced = TemplateRules.defaults(CATALOG, noSofaNoChair, 2);
         // hip thrust → glute bridge; row → seated band row; Bulgarian → reverse lunge (pairs with the band row);
-        // seated shoulder press needs the chair, Nordic and Copenhagen the sofa: no rung below them
+        // seated shoulder press and Copenhagen need the chair: no rung below them; the sliding leg curl needs the floor
         assertThat(exercises(reduced.get("A"))).containsExactly("goblet-squat", "band-row-seated", "floor-press",
                 "face-pull-seated", "glute-bridge");
         assertThat(exercises(reduced.get("B"))).containsExactly("romanian-deadlift", "dead-bug",
-                "reverse-lunge", "band-row-seated");
+                "sliding-leg-curl-eccentric", "reverse-lunge", "band-row-seated");
         reduced.values().forEach(t -> assertThat(TemplateRules.validate(t, CATALOG)).isEmpty());
 
         Set<String> chairNoSofa = new HashSet<>(HOME);
         chairNoSofa.remove("SOFA_EDGE");
-        // Bulgarian → reverse lunge (two dumbbells) would break the pair with the one-arm row: split squat
-        assertThat(exercises(TemplateRules.defaults(CATALOG, chairNoSofa, 2).get("B")))
-                .contains("split-squat", "one-arm-row");
+        // D18: only the hip thrust needs the sofa; Bulgarian and Copenhagen work on the chair
+        Map<String, Template> chair = TemplateRules.defaults(CATALOG, chairNoSofa, 2);
+        assertThat(exercises(chair.get("A"))).contains("glute-bridge", "copenhagen-plank-short")
+                .doesNotContain("hip-thrust-sofa");
+        assertThat(exercises(chair.get("B"))).contains("bulgarian-split-squat", "one-arm-row");
     }
 
     @Test
@@ -85,6 +87,6 @@ class TemplateRulesTest {
         assertThat(exercises(a.replacing("goblet-squat", "bulgarian-split-squat")).getFirst())
                 .isEqualTo("bulgarian-split-squat");
         assertThat(a.groups()).hasSize(3);
-        assertThat(TemplateRules.DEFAULT_EXERCISES).contains("dead-bug", "nordic-curl-partial", "copenhagen-plank-short").doesNotHaveDuplicates();
+        assertThat(TemplateRules.DEFAULT_EXERCISES).contains("dead-bug", "sliding-leg-curl-eccentric", "copenhagen-plank-short").doesNotHaveDuplicates();
     }
 }

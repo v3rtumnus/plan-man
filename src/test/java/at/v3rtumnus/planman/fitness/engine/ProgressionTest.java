@@ -274,20 +274,24 @@ class ProgressionTest {
     }
 
     @Test
-    @DisplayName("Nordic curl: at the top of the range straight to the next rung, no technique ladder")
-    void nordicNextRung() {
-        Progression.Result r = evaluate(bodyweight("nordic-curl-partial", 8),
-                sets("nordic-curl-partial", Load.NONE, 1, 8, 8, 8));
+    @DisplayName("Sliding leg curl: at the top of the range straight to the next rung; never to the switched-off Nordic")
+    void hamstringNextRung() {
+        Progression.Result r = evaluate(bodyweight("sliding-leg-curl-eccentric", 8),
+                sets("sliding-leg-curl-eccentric", Load.NONE, 1, 8, 8, 8));
 
         assertThat(r.state().technique()).isEqualTo(Technique.NORMAL);
         assertThat(r.switched()).extracting(ExerciseState::exercise, ExerciseState::targetReps,
-                ExerciseState::calibrating).containsExactly("nordic-curl", 3, true);
+                ExerciseState::calibrating).containsExactly("sliding-leg-curl", 6, true);
         assertThat(r.events()).extracting(EngineEvent::type).containsExactly(Type.VARIATION_SWITCH);
 
-        Progression.Result below = evaluate(bodyweight("nordic-curl-partial", 6),
-                sets("nordic-curl-partial", Load.NONE, 2, 6, 6, 6));
+        Progression.Result below = evaluate(bodyweight("sliding-leg-curl-eccentric", 6),
+                sets("sliding-leg-curl-eccentric", Load.NONE, 2, 6, 6, 6));
         assertThat(below.state().targetReps()).isEqualTo(7);
         assertThat(below.switched()).isNull();
+
+        Progression.Result last = evaluate(bodyweight("sliding-leg-curl-single", 8),
+                sets("sliding-leg-curl-single", Load.NONE, 1, 8, 8, 8));
+        assertThat(last.switched()).isNull();
     }
 
     @Test

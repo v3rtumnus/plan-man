@@ -504,6 +504,23 @@ class Band:
             self.sp.points[i].co = (*q, 1)
 
 
+class Follow:
+    """A prop that follows a point (a function returning a world position) every frame in x and y; z stays."""
+
+    def __init__(self, obj, point, offset=(0.0, 0.0)):
+        self.o, self.point, self.off = obj, point, offset
+        bpy.app.handlers.frame_change_post.append(self.update)
+
+    def update(self, *_):
+        p = self.point()
+        self.o.location.x, self.o.location.y = p.x + self.off[0], p.y + self.off[1]
+
+
+def towel(size=(0.42, 0.26)):
+    """A folded towel lying on the floor."""
+    return box("towel", (size[0], size[1], 0.012), (0, 0, 0.006), material("towel", "#5f93ad", 0.95), 0.004)
+
+
 def fist(fig, s):
     """World position of the inside of the fist (where a band runs through)."""
     return fig.world(f"hand_{s}").lerp(fig.world(f"middle_01_{s}"), 0.65)

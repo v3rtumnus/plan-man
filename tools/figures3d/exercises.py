@@ -54,6 +54,12 @@ def hold(fig, pose):
 
 # ---- building blocks ----
 PELVIS_STAND = 0.952
+CHAIR_UP = 0.04          # the chair seat (0.46 m) is 4 cm higher than the sofa seat (0.42 m)
+
+
+def chair_edge(y, rot=0.0, back=True):
+    """A chair whose seat front edge is at y (facing -Y, or +Y with rot 180), like a sofa placed at y."""
+    return F.chair((0, y + 0.21 if rot == 0 else y - 0.21, 0), rot=rot, back=back)
 
 
 def standing(fig, z=PELVIS_STAND, y=0.0, lean=0.0, spine=0.0, stance=0.12, turn=8.0, feet_y=(0.0, 0.0), **kw):
@@ -265,21 +271,21 @@ def reverse_lunge(fig):
 
 @ex("bulgarian-split-squat", azimuth=66, elevation=8)
 def bulgarian_split_squat(fig):
-    F.sofa((0, 0.60, 0))
+    chair_edge(0.60)
     goblet_prop(fig, 8)
     def p(depth):
         q = fig.pose().body(pelvis=(0, 0.04 + depth * 0.04, 0.88 - depth), rot=(8 + depth * 25, 0, 0))
         q.stand("l", 0.11, -0.42, 6)
-        q.foot("r", (-0.11, 0.70, 0.49), toes=(0, 1, -0.35), sole=(0, 0.35, 1), knee=(0, -0.4, -1))
+        q.foot("r", (-0.11, 0.70, 0.49 + CHAIR_UP), toes=(0, 1, -0.35), sole=(0, 0.35, 1), knee=(0, -0.4, -1))
         return goblet(q).done()
     return {"marks": rep(fig, p(0), p(0.34)), "extra": []}
 
 
 @ex("single-leg-box-squat", azimuth=70, elevation=8)
 def single_leg_box_squat(fig):
-    F.sofa((0, 0.36, 0))
+    chair_edge(0.36)
     def p(depth):
-        q = fig.pose().body(pelvis=(0, 0.02 + 0.30 * depth, PELVIS_STAND - 0.43 * depth), rot=(38 * depth, 0, 0))
+        q = fig.pose().body(pelvis=(0, 0.02 + 0.30 * depth, PELVIS_STAND - (0.43 - CHAIR_UP) * depth), rot=(38 * depth, 0, 0))
         q.foot("l", (0.10, -0.02, fig.ankle_z), toes=(0.1, -1, 0), sole=(0, 0, -1), knee=(0.15, -1, 0))
         free = q.hip("r") + V(-0.02, -0.55 - 0.35 * depth, -0.8 + 0.6 * depth).normalized() * (fig.thigh + fig.shin) * 0.97
         q.foot("r", free, toes=(0, -0.6, 0.8), sole=(0, 0.8, 0.6), knee=(0, -0.2, 1))
@@ -424,17 +430,17 @@ def floor_press(fig):
 
 @ex("incline-push-up", azimuth=74, elevation=10)
 def incline_push_up(fig):
-    F.sofa((0, -0.60, 0), rot=180)
+    chair_edge(-0.60, rot=180, back=False)
     hy = -0.64                      # hands on the front edge: the chest stops at the edge, the head stays clear
-    top, ay = prone_from(fig, hy, 0.97, 0.115)
+    top, ay = prone_from(fig, hy, 0.97 + CHAIR_UP, 0.115)
     def p(sh_z):
         L = fig.thigh + fig.shin + 0.005 + L_TORSO
         q = prone_line(fig, ay, 0.115, sh_z)
         for s, x in F.SIDES:
-            q.hand(s, (0.27 * x, hy, 0.45), fingers=(0.15 * x, -1, 0), palm=(0, 0, -1), grip="flat",
+            q.hand(s, (0.19 * x, hy, 0.45 + CHAIR_UP + 0.01), fingers=(0.1 * x, -1, 0), palm=(0, 0, -1), grip="flat",
                    elbow=(0.55 * x, 0.65, 0.5))
         return q.done()
-    return {"marks": rep(fig, p(0.97), p(0.70))}
+    return {"marks": rep(fig, p(0.97 + CHAIR_UP), p(0.70 + CHAIR_UP))}
 
 
 @ex("feet-elevated-push-up", azimuth=72, elevation=10)
@@ -476,8 +482,8 @@ def pike_push_up(fig):
 @ex("pike-push-up-elevated", azimuth=74, elevation=8)
 def pike_push_up_elevated(fig):
     F.mat_floor((0, -0.3), size=(0.62, 0.9))
-    F.sofa((0, 0.55, 0))
-    hands, ankles = (-0.40, 0.03), (0.66, 0.53)
+    chair_edge(0.55)
+    hands, ankles = (-0.40, 0.03), (0.66, 0.53 + CHAIR_UP)
     return {"marks": rep(fig, pike(fig, (-0.176, 0.51), 65, hands, ankles), pike(fig, (-0.30, 0.27), 72, hands, ankles))}
 
 
@@ -765,24 +771,24 @@ def side_plank(fig):
 
 
 def copenhagen_setup(fig, knee_on_sofa):
-    F.sofa((0, 0.42 if knee_on_sofa else 0.78, 0))
+    chair_edge(0.42 if knee_on_sofa else 0.78)
     F.mat_floor((0, -0.35), size=(0.62, 1.0))
 
 
 def copenhagen(fig, knee_on_sofa, hips_up=True):
-    """Side plank on the left forearm; the top (right) knee or foot on the sofa edge; the bottom leg hangs."""
+    """Side plank on the left forearm; the top (right) knee or foot on the chair seat; the bottom leg hangs."""
     sofa_y = 0.42 if knee_on_sofa else 0.78
-    pel = V(0, 0.0, 0.50 if hips_up else 0.26)
-    sh = V(0, -L_TORSO, 0.50)
+    pel = V(0, 0.0, (0.50 if hips_up else 0.26) + CHAIR_UP / 2)
+    sh = V(0, -L_TORSO, 0.50 + CHAIR_UP / 2)
     q = fig.pose().body(pelvis=pel, rot=F.body_axes(sh - pel, (-1, 0, 0)))
     forearm_support(q)
     top_hand_on_hip(q)
     if knee_on_sofa:
-        knee = V(0, sofa_y + 0.06, 0.47)
+        knee = V(0, sofa_y + 0.06, 0.47 + CHAIR_UP)
         hip = q.hip("r")
         q.foot("r", knee + V(0, 0.42, -0.02), toes=(0, 1, -0.2), sole=(0, 0.2, 1), knee=(0, 0.2, -1))
     else:
-        q.foot("r", (0, sofa_y + 0.07, 0.42 + 0.06), toes=q.dir(0, -1, 0), sole=(0, 0, -1), knee=q.dir(0, -1, 0))
+        q.foot("r", (0, sofa_y + 0.07, 0.42 + 0.06 + CHAIR_UP), toes=q.dir(0, -1, 0), sole=(0, 0, -1), knee=q.dir(0, -1, 0))
     hip_l = q.hip("l")
     hang = hip_l + V(0, 0.38, -0.30) if hips_up else hip_l + V(0, 0.55, -0.12)
     q.foot("l", (0, hang.y + 0.25, max(0.07, hang.z - 0.25)), toes=q.dir(0, -1, 0), sole=q.dir(0, 0, -1),
@@ -807,6 +813,58 @@ def copenhagen_adduction(fig):
     copenhagen_setup(fig, False)
     up, down = copenhagen(fig, False, True), copenhagen(fig, False, False)
     return {"marks": rep(fig, up, down, to_end=2.0, back=1.0)}
+
+
+# ---- injury prevention: sliding leg curl (replaces the Nordic curl, D18) ----
+def slide_setup(fig, legs=("l", "r")):
+    """Back on the mat, heels on a towel on the bare floor; the towel follows the heels."""
+    F.mat_floor((0, 0.50), size=(0.62, 1.1))
+    t = F.towel((0.42 if len(legs) == 2 else 0.30, 0.26))
+    F.Follow(t, lambda: sum((fig.world(f"foot_{s}") for s in legs), V(0, 0, 0)) / len(legs), offset=(0, 0.02))
+
+
+def slide(fig, extend, hips_up, legs=("l", "r")):
+    """Supine, heels on the towel: `extend` 0 = knees bent, feet near the seat; 1 = legs almost straight."""
+    pz = (0.30 - 0.12 * extend) if hips_up else 0.115
+    q = supine(fig, 0.0, pz)
+    L = (fig.thigh + fig.shin) * 0.95
+    az = fig.ankle_z + 0.012
+    for s, x in F.SIDES:
+        hip = q.hip(s)
+        if s in legs:
+            near = hip.y - 0.40                                  # feet under the knees, like a glute bridge
+            far = hip.y - math.sqrt(max(L * L - (hip.z - az) ** 2, 0.01))
+            y = near + (far - near) * extend
+            t = (0.08 * x, -0.45 + 0.25 * extend, 0.9 - 0.15 * extend)
+            q.foot(s, (0.13 * x, y, az), toes=t, sole=(0, -t[2], t[1]), knee=(0.1 * x, -0.4 + 0.4 * extend, 1))
+        else:                                                    # free leg straight up and a little forward
+            q.foot(s, hip + V(0.02 * x, -0.35, 0.94).normalized() * (fig.thigh + fig.shin) * 0.96,
+                   toes=(0, -0.95, -0.3), sole=(0, -0.3, 0.95), knee=(0, -1, 0.3))
+    return arms_on_floor_supine(q).done()
+
+
+@ex("sliding-leg-curl-eccentric", azimuth=70, elevation=12)
+def sliding_leg_curl_eccentric(fig):
+    slide_setup(fig)
+    start, end = slide(fig, 0, True), slide(fig, 1, True)
+    fig.key(start, 0, 0.5)
+    fig.key(end, 3.0, 0.3); e = fig.keys[-2][0]               # out slowly with the hips up
+    fig.key(slide(fig, 1, False), 0.6)                         # hips down
+    fig.key(slide(fig, 0, False), 1.0)                         # heels back without load
+    fig.key(start, 0.6)
+    return {"marks": {"start": 1, "end": e}}
+
+
+@ex("sliding-leg-curl", azimuth=70, elevation=12)
+def sliding_leg_curl(fig):
+    slide_setup(fig)
+    return {"marks": rep(fig, slide(fig, 0, True), slide(fig, 1, True), to_end=2.5, back=1.5)}
+
+
+@ex("sliding-leg-curl-single", azimuth=70, elevation=12)
+def sliding_leg_curl_single(fig):
+    slide_setup(fig, legs=("l",))
+    return {"marks": rep(fig, slide(fig, 0, True, ("l",)), slide(fig, 1, True, ("l",)), to_end=2.5, back=1.5)}
 
 
 # ---- football prehab: Nordic curl ----

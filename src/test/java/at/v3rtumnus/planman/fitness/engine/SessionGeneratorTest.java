@@ -60,7 +60,7 @@ class SessionGeneratorTest {
                 .containsExactly("Hantel 1: 16 kg", "Hantel 2: 13,5 kg", "Band: Grün", "Matte, Stuhl, Sofa");
         assertThat(a.setup().get(2).colours()).containsExactly("#2f9a4f");
         assertThat(changeovers(a)).containsExactly(null, "Beide Hanteln auf 10 kg stellen · Platz: Matte",
-                "Hantel 1 zurück auf 16 kg stellen · Platz: Matte, Sofa");
+                "Hantel 1 zurück auf 16 kg stellen · Platz: Matte, Stuhl, Sofa");
         assertThat(a.blocks()).extracting(Block::rounds).containsExactly(3, 3, 2);
         assertThat(a.blocks()).extracting(Block::labelDe).containsExactly("Supersatz 1", "Supersatz 2", "Supersatz 3");
         assertThat(a.blocks()).extracting(Block::restAfterRoundSeconds).containsExactly(75, 75, 60);
@@ -88,8 +88,8 @@ class SessionGeneratorTest {
         assertThat(b.blocks()).extracting(bl -> bl.exercises().getFirst().exercise())
                 .containsExactly("romanian-deadlift", "seated-shoulder-press", "bulgarian-split-squat");
         assertThat(b.setup()).extracting(SetupItem::textDe).first().isEqualTo("Beide Hanteln: 13,5 kg");
-        assertThat(changeovers(b)).containsExactly(null, "Beide Hanteln auf 8 kg stellen · Platz: Matte, Stuhl, Sofa",
-                "Hantel 1 auf 11,5 kg stellen · Hantel 2 zurück auf 13,5 kg stellen · Platz: Stuhl, Sofa");
+        assertThat(changeovers(b)).containsExactly(null, "Beide Hanteln auf 8 kg stellen · Platz: Matte, Stuhl",
+                "Hantel 1 auf 11,5 kg stellen · Hantel 2 zurück auf 13,5 kg stellen · Platz: Stuhl");
         assertThat(SessionGenerator.cost(CATALOG, List.of())).isZero();
     }
 
@@ -172,15 +172,15 @@ class SessionGeneratorTest {
     }
 
     @Test
-    @DisplayName("Day before football: Nordic and Copenhagen count as legs")
+    @DisplayName("Day before football: sliding leg curl and Copenhagen count as legs")
     void footballTomorrowPrehab() {
         In in = new In();
         in.calendar = new Calendar(Set.of(), new Football(true, DayOfWeek.THURSDAY, Map.of(), Map.of()));
 
         PlannedSession b = planB(in);
 
-        assertThat(exercise(b, "nordic-curl-partial").sets()).hasSize(2).allMatch(s -> s.targetRir() == 3);
-        assertThat(exercise(b, "nordic-curl-partial").progression()).isFalse();
+        assertThat(exercise(b, "sliding-leg-curl-eccentric").sets()).hasSize(2).allMatch(s -> s.targetRir() == 3);
+        assertThat(exercise(b, "sliding-leg-curl-eccentric").progression()).isFalse();
         assertThat(exercise(b, "seated-shoulder-press").sets()).hasSize(3);
 
         in.history = new Scheduler.History(List.of(WEDNESDAY.minusDays(2)), 21, "B", 2);
@@ -190,29 +190,29 @@ class SessionGeneratorTest {
     }
 
     @Test
-    @DisplayName("Knee or hip pain: Nordic → glute bridge, Copenhagen → side plank; severity 3 drops both")
+    @DisplayName("Knee or hip pain: sliding leg curl → glute bridge, Copenhagen → side plank; severity 3 drops both")
     void footballPrehabPain() {
         In knee = new In();
         knee.painFlags.add(new PainFlag(1, PainLocation.KNEE, PainSide.LEFT, 2, null, WEDNESDAY, 0, null));
         PlannedSession b = planB(knee);
         assertThat(b.blocks().get(1).exercises()).extracting(PlannedExercise::exercise, PlannedExercise::replaces)
-                .contains(org.assertj.core.groups.Tuple.tuple("glute-bridge", "nordic-curl-partial"));
+                .contains(org.assertj.core.groups.Tuple.tuple("glute-bridge", "sliding-leg-curl-eccentric"));
         assertThat(b.notices()).extracting(Notice::textDe)
-                .contains("Knie links: Glute Bridge statt Nordic Curl, halbe Strecke.");
+                .contains("Knie links: Glute Bridge statt Gleit-Beincurl, nur ausrollen.");
 
         In hip = new In();
         hip.painFlags.add(new PainFlag(2, PainLocation.HIP, PainSide.RIGHT, 2, null, WEDNESDAY, 0, null));
         PlannedSession a = first(hip);
         assertThat(exercise(a, "side-plank").replaces()).isEqualTo("copenhagen-plank-short");
         assertThat(exercise(a, "side-plank").sets().getFirst().targetSeconds()).isEqualTo(20);
-        assertThat(exercise(planB(hip), "nordic-curl-partial").sets().getFirst().targetReps()).isEqualTo(4);
+        assertThat(exercise(planB(hip), "sliding-leg-curl-eccentric").sets().getFirst().targetReps()).isEqualTo(5);
 
         In severe = new In();
         severe.painFlags.add(new PainFlag(3, PainLocation.HIP, PainSide.BOTH, 3, null, WEDNESDAY, 0, null));
         assertThat(first(severe).exercises()).extracting(PlannedExercise::exercise)
                 .doesNotContain("copenhagen-plank-short", "hip-thrust-sofa");
         assertThat(planB(severe).exercises()).extracting(PlannedExercise::exercise)
-                .doesNotContain("nordic-curl-partial", "romanian-deadlift");
+                .doesNotContain("sliding-leg-curl-eccentric", "romanian-deadlift");
     }
 
     @Test
@@ -267,7 +267,7 @@ class SessionGeneratorTest {
         assertThat(press.load()).isEqualTo(Load.dumbbell("6.5"));
         assertThat(press.loadTextDe()).isEqualTo("6,5 kg");
         assertThat(press.progression()).isFalse();
-        assertThat(exercise(b, "nordic-curl-partial").progression()).isTrue();
+        assertThat(exercise(b, "sliding-leg-curl-eccentric").progression()).isTrue();
         assertThat(exercise(b, "one-arm-row").progression()).isTrue();
         assertThat(b.notices()).extracting(Notice::textDe)
                 .containsExactly("Schulter rechts: Schulterdrücken einarmig statt Schulterdrücken sitzend.");

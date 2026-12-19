@@ -211,6 +211,18 @@ log 201 → same log 200 → week → upcoming; workout booked).
   target. The `fitness_review` job alert (§ 9.4) comes with phase 3. Renovate watches only the homelab repo:
   the Node digest in the app's Jenkinsfile is updated by hand.
 
+### Phase 1d follow-up: as built (D18)
+
+- Changelog 1_51 with its own seed folder `fitness/1_51`: exercise and track rows are upserted (`loadUpdateData`; columns
+  missing from the CSV, such as the figure review and the image links, stay), the requirements of the listed
+  exercises are deleted and loaded again as a set, muscles and variations are added. `EngineFixture` merges later seed
+  folders the same way (a later row replaces the earlier rows with the same key).
+- Renderer: `chair_edge()` places the chair where the sofa edge was (seat 4 cm higher, 44 cm wide: hands closer
+  together on the incline push-up); `Follow` moves a prop with a point every frame (the towel under the heels).
+  Re-rendered: the 7 chair exercises and the 3 sliding leg curls. A changed clip sets the exercise's review back to
+  unchecked (*3D prüfen*): until *Passt* the app shows the plain images (`image_start`, `image_end`) and no
+  animation.
+
 ### First use (end of phase 1e)
 
 1. Equipment delivered: enter band colours and values, check the dumbbell steps and *Zu Hause* (*Einstellungen*).
@@ -245,6 +257,7 @@ log 201 → same log 200 → week → upcoming; workout booked).
 | D15 | Bands without anchor | **No door anchor.** Every band exercise is held by the body: band under or around the feet, around the back, or between the hands. Exercises that need an anchor (Pallof press) stay in the catalog, locked behind capability `DOOR_ANCHOR`. A band load is level + grip step (§ 4.3). |
 | D16 | Pulling | **One-arm dumbbell row (on the chair) is the main pull in Plan A and Plan B.** Bands are too light for a main pull; they do prehab (face pull, external rotation), the warm-up (pull-apart, overhead pulldown) and lighter rungs. A real vertical pull waits for a pull-up bar (chin-up rungs locked, unlocked by adding the capability). |
 | D17 | Football prehab | **Nordic curl in Plan B (its prehab slot, next to the shoulder press) and Copenhagen plank in Plan A (core slot, next to the hip thrust)**, added 2026-12-14 after a literature check: the Nordic hamstring exercise has the strongest injury-prevention evidence in football (up to 51 % fewer hamstring injuries with good adherence), the Copenhagen adductor programme reduces groin injuries (lower-quality evidence). Each has a 3-rung track; the band external rotation moves to the warm-up. Both count as leg work the day before football. |
+| D18 | Chair, hamstrings | Decided 2026-12-19 after first use of the equipment. **Seven sofa exercises use the chair** (Bulgarian split squat, single-leg box squat, incline push-up, pike push-up feet elevated, the three Copenhagen rungs; chair against the wall): the user finds the chair easier. The hip thrusts stay on the sofa (a chair tips or slides backwards under the shoulders and is too high). **The Nordic curl does not work on the user's sofa:** three sliding leg curls (heels on a towel on a smooth floor: lowering only, full, single-leg) are ranks 1–3 of the hamstring track; the Nordic curls are ranks 4–6, switched off, and can be switched on again under *Programm → Übung*. Plan B starts on the first slider rung. The two prevention tracks are grouped as *Verletzungsschutz* instead of *Fußball*. The 3D figures stay barefoot; their feet (soles not flat, toes never bent) get fixed only when all clips are re-rendered for another reason. |
 
 Relation to earlier decisions (`/opt/appl/plans/DISMISSED.md`, `plans/health.md`):
 

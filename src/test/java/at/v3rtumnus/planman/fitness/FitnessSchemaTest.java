@@ -3,6 +3,7 @@ package at.v3rtumnus.planman.fitness;
 import at.v3rtumnus.planman.fitness.catalog.entity.Exercise;
 import at.v3rtumnus.planman.fitness.catalog.repo.ExerciseRepository;
 import at.v3rtumnus.planman.fitness.catalog.repo.VariationRepository;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cache.CacheManager;
@@ -16,6 +17,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 import javax.xml.parsers.DocumentBuilderFactory;
 import java.io.InputStream;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -67,7 +69,7 @@ class FitnessSchemaTest {
     @Test
     void seedCatalog() {
         List<Exercise> all = exerciseRepository.findAllByOrderById();
-        assertThat(all).hasSize(45);
+        assertThat(all).hasSize(48);
         assertThat(all.stream().filter(e -> e.getPattern().name().equals("WARMUP"))).hasSize(2);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM fitness_track", Integer.class)).isEqualTo(16);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM fitness_capability", Integer.class)).isEqualTo(9);
@@ -75,7 +77,28 @@ class FitnessSchemaTest {
         Set<String> owned = Set.of("DUMBBELL", "BAND", "FLOOR", "CHAIR", "SOFA_EDGE", "STAIR_STEP");
         assertThat(all.stream().filter(e -> !owned.containsAll(e.getRequirements())).map(Exercise::getSlug))
                 .containsExactlyInAnyOrder("chin-up", "pull-up", "pallof-press");
-        assertThat(variationRepository.findAllByOrderById()).hasSize(64);
+        assertThat(variationRepository.findAllByOrderById()).hasSize(73);
+    }
+
+    @Test
+    @DisplayName("1_51: seven exercises on the chair, sliding leg curls before the switched-off Nordic curls")
+    void chairAndSlidingLegCurl() {
+        Map<String, Exercise> bySlug = new HashMap<>();
+        exerciseRepository.findAllByOrderById().forEach(e -> bySlug.put(e.getSlug(), e));
+        for (String slug : List.of("bulgarian-split-squat", "single-leg-box-squat", "incline-push-up",
+                "pike-push-up-elevated", "copenhagen-plank-short", "copenhagen-plank", "copenhagen-adduction")) {
+            assertThat(bySlug.get(slug).getRequirements()).as(slug).contains("CHAIR").doesNotContain("SOFA_EDGE");
+        }
+        assertThat(bySlug.get("hip-thrust-sofa").getRequirements()).contains("SOFA_EDGE");
+        assertThat(bySlug.get("single-leg-box-squat").getNameDe()).isEqualTo("Einbeinige Kniebeuge zum Stuhl");
+        assertThat(List.of("sliding-leg-curl-eccentric", "sliding-leg-curl", "sliding-leg-curl-single", "nordic-curl-partial",
+                "nordic-curl", "nordic-curl-full")).extracting(s -> bySlug.get(s).getTrackRank())
+                .containsExactly(1, 2, 3, 4, 5, 6);
+        assertThat(List.of("nordic-curl-partial", "nordic-curl", "nordic-curl-full"))
+                .allMatch(s -> !bySlug.get(s).isActive());
+        assertThat(bySlug.get("sliding-leg-curl-eccentric").isActive()).isTrue();
+        assertThat(jdbc.queryForList("SELECT DISTINCT movement FROM fitness_track WHERE code IN ('NORDIC', 'ADDUCTOR')",
+                String.class)).containsExactly("Verletzungsschutz");
     }
 
     @Test

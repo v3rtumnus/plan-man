@@ -58,7 +58,7 @@ class CatalogServiceTest {
         List<Movement> program = service.program("michael");
 
         assertThat(program).extracting(Movement::label).containsExactly("Knie", "Hüfte", "Drücken",
-                "Drücken über Kopf", "Ziehen", "Schulter", "Rumpf", "Fußball", "Aufwärmen");
+                "Drücken über Kopf", "Ziehen", "Schulter", "Rumpf", "Verletzungsschutz", "Aufwärmen");
         Movement pull = program.get(4);
         assertThat(pull.tracks()).extracting(TrackView::label).containsExactly("Rudern", "Latzug");
         assertThat(pull.tracks().get(1).rungs()).extracting(Rung::name).containsExactly("Latzug über Kopf (Band)",
@@ -77,12 +77,14 @@ class CatalogServiceTest {
         assertThat(rungs.get("Pallof Press (Band)").note()).isEqualTo("Türanker");
         assertThat(rungs.get("Kniebeuge").note()).isNull();
         assertThat(rungs.get("Goblet Squat").note()).isEqualTo("ab 20 Wdh.");
-        assertThat(rungs.get("Einbeinige Kniebeuge zum Sofa").note()).isEqualTo("ab 11,5 kg × 12");
+        assertThat(rungs.get("Einbeinige Kniebeuge zum Stuhl").note()).isEqualTo("ab 11,5 kg × 12");
         assertThat(rungs.get("Einbeiniges Kreuzheben").note()).isEqualTo("ab 2 × 18 kg × 12");
         assertThat(rungs.get("Liegestütze Füße erhöht").note()).isEqualTo("ab 25 im Liegestütz-Test");
         assertThat(rungs.get("Reverse Flys").note()).isEqualTo("ab Blau · Griff sehr kurz");
         assertThat(rungs.get("Einarmiger Latzug (Band)").note()).isEqualTo("ab Schwarz");
         assertThat(rungs.get("Seitstütz").note()).isEqualTo("ab 60 s");
+        assertThat(rungs.get("Gleit-Beincurl").note()).isEqualTo("ab 8 Wdh.");
+        assertThat(rungs.get("Nordic Curl").note()).isEqualTo("inaktiv");
         assertThat(rungs.get("Step-up (Treppe)").status()).isEqualTo("alt");
         assertThat(rungs.get("Step-up (Treppe)").note()).isEqualTo("Alternative");
     }
@@ -113,7 +115,7 @@ class CatalogServiceTest {
         assertThat(rungs.get("Goblet Squat").imageUrl()).matches("/media/fitness/[a-f0-9]{64}\\.jpg");
 
         List<SourceRow> sources = service.sources();
-        assertThat(sources).hasSize(45);
+        assertThat(sources).hasSize(48);
         assertThat(sources).filteredOn(r -> r.exerciseName().equals("Liegestütze")).singleElement()
                 .satisfies(r -> {
                     assertThat(r.source()).isEqualTo("free-exercise-db");

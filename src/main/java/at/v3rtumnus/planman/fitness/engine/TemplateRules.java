@@ -30,7 +30,7 @@ public final class TemplateRules {
                     new Spec(1, 1, Priority.MAIN, "HIP_HINGE", "romanian-deadlift", 3),
                     new Spec(1, 2, Priority.MAIN, "CORE_ANTI_ROTATION", "dead-bug", 3),
                     new Spec(2, 1, Priority.MAIN, "OHP_DB", "seated-shoulder-press", 3),
-                    new Spec(2, 2, Priority.MAIN, "NORDIC", "nordic-curl-partial", 3),
+                    new Spec(2, 2, Priority.MAIN, "NORDIC", "sliding-leg-curl-eccentric", 3),
                     new Spec(3, 1, Priority.SECONDARY, "KNEE_UNILATERAL", "bulgarian-split-squat", 2),
                     new Spec(3, 2, Priority.SECONDARY, "ROW", "one-arm-row", 2)));
 

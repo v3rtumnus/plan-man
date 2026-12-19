@@ -29,8 +29,11 @@ import java.util.stream.IntStream;
 final class EngineFixture {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
-    /** Changesets after 1_43 that add catalog rows in their own folder. */
-    private static final List<String> LATER_SEEDS = List.of("1_45/");
+    /** Changesets after 1_43 that add or replace catalog rows in their own folder. */
+    private static final List<String> LATER_SEEDS = List.of("1_45/", "1_51/");
+    /** Key per file: a later row replaces the earlier rows with the same key (requirements: all of the exercise). */
+    private static final Map<String, String> KEYS = Map.of("exercise.csv", "id", "track.csv", "code",
+            "capability.csv", "code", "exercise_requirement.csv", "exercise_id");
     static final Catalog CATALOG = loadCatalog();
     static final List<String> STEPS = List.of("2.5", "3.5", "4.5", "5.5", "6.5", "8", "9", "10", "11.5", "13.5", "16",
             "18", "20.5", "22.5", "24");
@@ -93,7 +96,7 @@ final class EngineFixture {
                 db("hip-thrust-sofa", "16", 12), hold("plank", 45), db("romanian-deadlift", "13.5", 10),
                 bodyweight("dead-bug", 8), db("seated-shoulder-press", "8", 10),
                 bandState("band-external-rotation", "Grün", 1, 15), db("bulgarian-split-squat", "11.5", 8),
-                hold("copenhagen-plank-short", 20), bodyweight("nordic-curl-partial", 6))) {
+                hold("copenhagen-plank-short", 20), bodyweight("sliding-leg-curl-eccentric", 6))) {
             states.put(s.exercise(), s);
         }
         return states;
@@ -222,12 +225,19 @@ final class EngineFixture {
     }
 
     /** Minimal CSV reader: quoted fields with doubled quotes, no line breaks inside fields; NULL → null. */
-    /** Rows of a seed CSV plus the same file of every later seed changeset. */
+    /** Rows of a seed CSV merged with the same file of every later seed changeset, as the changelogs apply them. */
     static List<Map<String, String>> csv(String file) {
         List<Map<String, String>> rows = new ArrayList<>(readCsv(file));
         for (String folder : LATER_SEEDS) {
             if (EngineFixture.class.getResource("/db/changelog/fitness/" + folder + file) != null) {
-                rows.addAll(readCsv(folder + file));
+                List<Map<String, String>> later = readCsv(folder + file);
+                String key = KEYS.get(file);
+                if (key != null) {
+                    Set<String> replaced = new HashSet<>();
+                    later.forEach(r -> replaced.add(r.get(key)));
+                    rows.removeIf(r -> replaced.contains(r.get(key)));
+                }
+                rows.addAll(later);
             }
         }
         return rows;

@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-3.8.xsd">
+
+    <!-- Fitness, 1d follow-up (D18): seven sofa exercises move to the chair, three sliding leg curls become ranks 1-3
+         of the hamstring track and the Nordic curls (ranks 4-6) are switched off, the two prevention tracks are
+         grouped as "Verletzungsschutz". Rows of fitness/1_51 replace the rows with the same key: exercises and tracks
+         are upserted (columns not in the CSV, such as the figure review, stay), the requirements of each listed
+         exercise are replaced as a set. -->
+    <changeSet id="1_51_fitness_chair_and_sliding_leg_curl" author="plan-man">
+        <loadUpdateData tableName="fitness_track" file="fitness/1_51/track.csv" relativeToChangelogFile="true"
+                        encoding="UTF-8" primaryKey="code">
+            <column name="code" type="STRING"/>
+            <column name="movement" type="STRING"/>
+            <column name="label_de" type="STRING"/>
+            <column name="sort" type="NUMERIC"/>
+        </loadUpdateData>
+        <loadUpdateData tableName="fitness_exercise" file="fitness/1_51/exercise.csv" relativeToChangelogFile="true"
+                        encoding="UTF-8" primaryKey="id">
+            <column name="id" type="NUMERIC"/>
+            <column name="slug" type="STRING"/>
+            <column name="name_de" type="STRING"/>
+            <column name="pattern" type="STRING"/>
+            <column name="load_model" type="STRING"/>
+            <column name="dumbbells" type="NUMERIC"/>
+            <column name="laterality" type="STRING"/>
+            <column name="band_hold" type="STRING"/>
+            <column name="difficulty" type="NUMERIC"/>
+            <column name="rep_min" type="NUMERIC"/>
+            <column name="rep_max" type="NUMERIC"/>
+            <column name="seconds_min" type="NUMERIC"/>
+            <column name="seconds_max" type="NUMERIC"/>
+            <column name="cues_de" type="STRING"/>
+            <column name="setup_de" type="STRING"/>
+            <column name="track_code" type="STRING"/>
+            <column name="track_rank" type="NUMERIC"/>
+            <column name="unlock_rule_json" type="STRING"/>
+            <column name="active" type="BOOLEAN"/>
+        </loadUpdateData>
+        <delete tableName="fitness_exercise_requirement">
+            <where>exercise_id IN (5, 6, 14, 21, 43, 44, 45)</where>
+        </delete>
+        <loadData tableName="fitness_exercise_requirement" file="fitness/1_51/exercise_requirement.csv"
+                  relativeToChangelogFile="true" encoding="UTF-8">
+            <column name="exercise_id" type="NUMERIC"/>
+            <column name="capability_code" type="STRING"/>
+        </loadData>
+        <loadData tableName="fitness_exercise_muscle" file="fitness/1_51/exercise_muscle.csv" relativeToChangelogFile="true"
+                  encoding="UTF-8">
+            <column name="exercise_id" type="NUMERIC"/>
+            <column name="muscle_group" type="STRING"/>
+            <column name="factor" type="NUMERIC"/>
+        </loadData>
+        <loadData tableName="fitness_variation" file="fitness/1_51/variation.csv" relativeToChangelogFile="true"
+                  encoding="UTF-8">
+            <column name="id" type="NUMERIC"/>
+            <column name="from_exercise_id" type="NUMERIC"/>
+            <column name="to_exercise_id" type="NUMERIC"/>
+            <column name="kind" type="STRING"/>
+            <column name="load_factor" type="NUMERIC"/>
+            <column name="relieves" type="STRING"/>
+        </loadData>
+    </changeSet>
+</databaseChangeLog>

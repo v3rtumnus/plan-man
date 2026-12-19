@@ -42,11 +42,11 @@ class EngineTest {
 
         assertThat(outcome.unlocked()).containsExactly("single-leg-box-squat");
         assertThat(outcome.events()).filteredOn(e -> e.type() == Type.UNLOCKED).singleElement()
-                .extracting(EngineEvent::messageDe).isEqualTo("Einbeinige Kniebeuge zum Sofa: freigeschaltet.");
+                .extracting(EngineEvent::messageDe).isEqualTo("Einbeinige Kniebeuge zum Stuhl: freigeschaltet.");
         assertThat(outcome.templates()).isEqualTo(input.templates());
         in.unlocked.addAll(outcome.unlocked());
         Tracks.TrackView track = Tracks.track(in.build(), "KNEE_UNILATERAL");
-        assertThat(track.progress()).isEqualTo(new Tracks.Progress(1, "Einbeinige Kniebeuge zum Sofa bereit"));
+        assertThat(track.progress()).isEqualTo(new Tracks.Progress(1, "Einbeinige Kniebeuge zum Stuhl bereit"));
 
         LogOutcome again = Engine.applyLog(in.build(), served, log(WEDNESDAY,
                 sets("bulgarian-split-squat", Load.dumbbell("11.5"), 1, 12, 12)));

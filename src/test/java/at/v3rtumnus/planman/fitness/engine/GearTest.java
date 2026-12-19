@@ -59,7 +59,7 @@ class GearTest {
         assertThat(CATALOG.find("nope")).isEmpty();
         assertThat(CATALOG.capabilityLabel("NOPE")).isEqualTo("NOPE");
         assertThat(CATALOG.capabilityLabel("PULLUP_BAR")).isEqualTo("Klimmzugstange");
-        assertThat(CATALOG.exercises()).hasSize(45);
+        assertThat(CATALOG.exercises()).hasSize(48);
         assertThat(CATALOG.tracks()).hasSize(16).first().extracting(Catalog.Track::code).isEqualTo("KNEE_BILATERAL");
         assertThat(CATALOG.rungs("KNEE_UNILATERAL")).extracting(Catalog.Exercise::slug).containsExactly("split-squat",
                 "reverse-lunge", "bulgarian-split-squat", "single-leg-box-squat");
