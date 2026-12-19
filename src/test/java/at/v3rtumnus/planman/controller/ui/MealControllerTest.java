@@ -80,7 +80,7 @@ class MealControllerTest {
                 .andExpect(content().string(containsString("31× gegessen · 460 kcal")))
                 .andExpect(content().string(containsString("Wie gestern Mittag")))
                 .andExpect(content().string(containsString("Erkennen")))
-                .andExpect(content().string(containsString("health-meal.js")));
+                .andExpect(content().string(containsString("/resources/js/health-meal")));
     }
 
     @Test

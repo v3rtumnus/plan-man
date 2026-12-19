@@ -173,7 +173,7 @@ class HealthControllerTest {
         mockMvc.perform(get("/health/goal"))
                 .andExpect(content().string(containsString("id=\"chart-weight\"")))
                 .andExpect(content().string(containsString("\"targetKg\":77.0")))
-                .andExpect(content().string(containsString("health-charts.js")));
+                .andExpect(content().string(containsString("/resources/js/health-charts")));
     }
 
     @Test

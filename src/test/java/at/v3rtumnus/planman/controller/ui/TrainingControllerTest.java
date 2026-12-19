@@ -82,7 +82,7 @@ class TrainingControllerTest {
                 .andExpect(content().string(containsString("Freeletics · 35 min · mittel")))
                 .andExpect(content().string(containsString("+290 kcal")))
                 .andExpect(content().string(containsString(">Mo<")))
-                .andExpect(content().string(containsString("health-training.js")))
+                .andExpect(content().string(containsString("/resources/js/health-training")))
                 .andExpect(content().string(containsString("aria-current=\"page\">Training")));
     }
 
