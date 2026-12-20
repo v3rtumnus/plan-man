@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-3.8.xsd">
+
+    <!-- Fitness, D20: earlier versions of a planned session (a log is judged against the version the app played),
+         and when a logged session was booked as a workout (failed bookings are retried). -->
+    <changeSet id="1_55_fitness_plan_versions_booking" author="plan-man">
+        <createTable tableName="fitness_session_plan">
+            <column name="session_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fitness_session_plan_session_fk"
+                             referencedTableName="fitness_session" referencedColumnNames="id"/>
+            </column>
+            <column name="plan_version" type="INT"><constraints nullable="false"/></column>
+            <column name="plan_json" type="CLOB"><constraints nullable="false"/></column>
+            <column name="generated_at" type="DATETIME"/>
+        </createTable>
+        <addPrimaryKey tableName="fitness_session_plan" columnNames="session_id, plan_version"
+                       constraintName="fitness_session_plan_pk"/>
+        <addColumn tableName="fitness_session_log">
+            <column name="booked_at" type="DATETIME"/>
+        </addColumn>
+    </changeSet>
+
+    <!-- Logs whose workout exists count as booked; the others are booked by the retry job. -->
+    <changeSet id="1_55_fitness_booked_backfill" author="plan-man">
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="workout"/>
+        </preConditions>
+        <sql>UPDATE fitness_session_log SET booked_at = received_at
+             WHERE session_id IN (SELECT fitness_session_id FROM workout WHERE fitness_session_id IS NOT NULL)</sql>
+    </changeSet>
+
+    <!-- Health, D20: the weekly review counts training-app sessions; the Freeletics count is no longer written. -->
+    <changeSet id="1_55_weekly_review_training_sessions" author="plan-man">
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="weekly_review"/>
+        </preConditions>
+        <addColumn tableName="weekly_review">
+            <column name="training_sessions" type="INT" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+        <addDefaultValue tableName="weekly_review" columnName="freeletics_sessions" defaultValueNumeric="0"/>
+    </changeSet>
+</databaseChangeLog>

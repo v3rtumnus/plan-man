@@ -9,8 +9,10 @@ import at.v3rtumnus.planman.fitness.logging.repo.SetLogRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -54,7 +56,22 @@ public class LogService {
         return setRepository.findByLogIdOrderById(logId);
     }
 
-    /** Health books it after the commit. */
+    /** Logs received between {@code from} and {@code to} that are not booked as a workout yet. */
+    @Transactional(readOnly = true)
+    public List<SessionLogEntity> unbooked(LocalDateTime from, LocalDateTime to) {
+        return logRepository.findByBookedAtIsNullAndReceivedAtBetweenOrderById(from, to);
+    }
+
+    /** Own transaction: called after the log transaction committed. */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void markBooked(long sessionId, LocalDateTime at) {
+        logRepository.findBySessionId(sessionId).ifPresent(log -> {
+            log.setBookedAt(at);
+            logRepository.save(log);
+        });
+    }
+
+    /** Health books it after the commit ({@code WorkoutBookingDispatcher}). */
     public void completed(SessionCompleted completed, PushUpTestRecorded pushUps) {
         events.publishEvent(completed);
         if (pushUps != null) {

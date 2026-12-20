@@ -53,6 +53,9 @@ import java.util.regex.Pattern;
 public class FitnessAppService {
 
     static final Pattern ISO_WEEK = Pattern.compile("^(\\d{4})-W(\\d{2})$");
+    /** A phone clock running a few minutes ahead is fine; a finish further in the future is not. */
+    static final int CLOCK_TOLERANCE_MIN = 10;
+    static final int MIN_BOOKING_CAP = 30;
 
     private final PlanningService planning;
     private final EngineCatalogService catalog;
@@ -164,14 +167,18 @@ public class FitnessAppService {
             throw FitnessProblem.conflict("Diese Einheit ist schon gespeichert (anderes Log).");
         }
         PlanningService.Context ctx = planning.context(user);
-        PlannedSession served = PlanningService.plan(session);
+        PlannedSession served = planning.played(session, request.planVersion());
         LocalDateTime started = local(request.startedAt());
         LocalDateTime finished = local(request.finishedAt());
         if (finished.isBefore(started)) {
             throw FitnessProblem.badRequest("Ende liegt vor dem Start.");
         }
+        if (finished.isAfter(planning.now().plusMinutes(CLOCK_TOLERANCE_MIN))) {
+            throw FitnessProblem.badRequest("Ende liegt in der Zukunft.");
+        }
         LocalDate date = finished.toLocalDate();
         int minutes = (int) Math.max(1, Math.round(Duration.between(started, finished).toSeconds() / 60.0));
+        int booked = Math.min(minutes, bookingCap(served));
 
         List<SessionLog.SetResult> results = new ArrayList<>();
         List<SetLogEntity> rows = new ArrayList<>();
@@ -217,7 +224,10 @@ public class FitnessAppService {
         row = logs.store(row, rows);
 
         planning.apply(ctx, session, outcome, date, row.getId(), notes);
-        logs.completed(new SessionCompleted(user, date, minutes, feedback.effort(), sessionId,
+        if (booked < minutes) {
+            log.info("Fitness session {}: {} min played, {} min booked (cap)", sessionId, minutes, booked);
+        }
+        logs.completed(new SessionCompleted(user, date, booked, feedback.effort(), sessionId,
                         served.kind() == SessionKind.REPLACEMENT),
                 outcome.pushUpTested() == null ? null : new PushUpTestRecorded(user, date, outcome.pushUpTested()));
 
@@ -229,6 +239,14 @@ public class FitnessAppService {
         logs.storeResult(row, json.writeValueAsString(result));
         log.info("Fitness session {} logged by {} ({} sets, {} min)", sessionId, user, results.size(), minutes);
         return new Logged(result, true);
+    }
+
+    /**
+     * Minutes booked as a workout: at most twice the plan's estimate (at least 30), so a session left open
+     * overnight does not book hours of training.
+     */
+    static int bookingCap(PlannedSession served) {
+        return Math.max(MIN_BOOKING_CAP, served.estimatedMinutes() * 2);
     }
 
     /** The stored answer for a log already received; 409 if the id belongs to another session. */

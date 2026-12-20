@@ -19,6 +19,7 @@ import at.v3rtumnus.planman.fitness.events.FootballCalendar;
 import at.v3rtumnus.planman.fitness.events.HealthPauseCalendar;
 import at.v3rtumnus.planman.fitness.events.PushUpTestRecorded;
 import at.v3rtumnus.planman.fitness.events.SessionCompleted;
+import at.v3rtumnus.planman.fitness.events.WorkoutBooking;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -43,7 +44,7 @@ import java.util.Set;
 @Slf4j
 @Service
 @RequiredArgsConstructor
-public class FitnessHealthBridge implements FootballCalendar, HealthPauseCalendar {
+public class FitnessHealthBridge implements FootballCalendar, HealthPauseCalendar, WorkoutBooking {
 
     private final WorkoutRepository workoutRepository;
     private final HealthDayRepository dayRepository;
@@ -59,9 +60,10 @@ public class FitnessHealthBridge implements FootballCalendar, HealthPauseCalenda
         return effort <= 4 ? Intensity.LIGHT : effort <= 7 ? Intensity.MEDIUM : Intensity.HARD;
     }
 
-    @TransactionalEventListener
+    /** Called by the fitness side after the log committed, and again by its retry job until it succeeds. */
+    @Override
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void onSessionCompleted(SessionCompleted event) {
+    public void book(SessionCompleted event) {
         if (workoutRepository.findByFitnessSessionId(event.sessionId()).isPresent()) {
             return;
         }

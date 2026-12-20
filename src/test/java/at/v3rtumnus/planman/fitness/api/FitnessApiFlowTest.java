@@ -27,6 +27,7 @@ import at.v3rtumnus.planman.fitness.planning.entity.SessionStatus;
 import at.v3rtumnus.planman.fitness.planning.repo.FitnessSessionRepository;
 import at.v3rtumnus.planman.fitness.planning.repo.PlanBlockRepository;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -304,9 +305,29 @@ class FitnessApiFlowTest {
         Dto.Session changed = service.next(USER).orElseThrow();
         assertThat(changed.id()).isEqualTo(first.id());
         assertThat(changed.planVersion()).isGreaterThan(first.planVersion());
+        // D20: the earlier version stays readable, so a log of it is judged against what the app played
+        var row = sessionRepository.findById(first.id()).orElseThrow();
+        assertThat(planning.played(row, first.planVersion()).suggestedDate()).isEqualTo(first.suggestedDate());
+        assertThat(planning.played(row, changed.planVersion()).suggestedDate()).isEqualTo(changed.suggestedDate());
+        assertThat(planning.played(row, 99).suggestedDate()).isEqualTo(changed.suggestedDate());
         service.start(USER, changed.id(), new Dto.StartRequest(time(MONDAY, 18), uuid()));
         planning.footballWeek(USER, "2027-W09", false, null);
         assertThat(service.next(USER).orElseThrow().planVersion()).isEqualTo(changed.planVersion());
+    }
+
+    @Test
+    @DisplayName("D20 a session left open for hours books at most twice the estimate; the log keeps the facts")
+    void longSessionsBookTheCap() {
+        Dto.Session ea = service.next(USER).orElseThrow();
+        Dto.SessionLog log = playAll(ea, MONDAY, 3);
+        Dto.SessionLog open = new Dto.SessionLog(uuid(), log.planVersion(), null, time(MONDAY, 10),
+                log.finishedAt(), false, log.sets(), null, log.feedback(), null);
+        service.log(USER, null, ea.id(), open);
+        int cap = Math.max(30, ea.estimatedMinutes() * 2);
+        assertThat(events.stream(SessionCompleted.class)).singleElement()
+                .satisfies(e -> assertThat(e.durationMin()).isEqualTo(cap));
+        assertThat(jdbc.queryForObject("SELECT duration_min FROM fitness_session_log", Integer.class))
+                .isGreaterThan(400);
     }
 
     @Test
@@ -544,6 +565,11 @@ class FitnessApiFlowTest {
                 log.sets(), null, log.feedback(), null);
         assertThatThrownBy(() -> service.log(USER, null, ea.id(), backwards))
                 .isInstanceOfSatisfying(FitnessProblem.class, p -> assertThat(p.status()).isEqualTo(400));
+        Dto.SessionLog future = new Dto.SessionLog(uuid(), 1, null, log.startedAt(), time(MONDAY, 19), false,
+                log.sets(), null, log.feedback(), null);
+        assertThatThrownBy(() -> service.log(USER, null, ea.id(), future))
+                .isInstanceOfSatisfying(FitnessProblem.class, p -> assertThat(p.getMessage())
+                        .isEqualTo("Ende liegt in der Zukunft."));
         Dto.SessionLog badPain = new Dto.SessionLog(uuid(), 1, null, log.startedAt(), log.finishedAt(), false,
                 log.sets(), null, new Dto.Feedback(5, 0, List.of(new Dto.NewPainFlag("NOSE", "LEFT", 1, null, null)),
                 null, null), null);
@@ -598,7 +624,7 @@ class FitnessApiFlowTest {
     /** Logs every planned set as done: ramps once at the start step with RIR 2, max tests with {@code max}. */
     private Dto.SessionLog playAll(Dto.Session session, LocalDate date, int max) {
         List<Dto.SetLog> sets = new ArrayList<>();
-        OffsetDateTime start = time(date, 18);
+        OffsetDateTime start = time(date, 17);
         for (Dto.Block block : session.blocks()) {
             for (Dto.PlannedExercise e : block.exercises()) {
                 Dto.AssessmentProtocol protocol = e.assessment();

@@ -29,7 +29,7 @@ import java.util.stream.Collectors;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Pins the fitness entities to changelogs 1_43, 1_46, 1_48 and 1_49 (memory: H2 with Hibernate's own schema hides column-name
+ * Pins the fitness entities to changelogs 1_43, 1_46, 1_48, 1_49 and 1_55 (memory: H2 with Hibernate's own schema hides column-name
  * mismatches such as modelB → "modelb"). Hibernate runs with {@code update} on top of Liquibase's tables, so
  * an entity column the changelog lacks shows up as an extra column here. Also checks the catalog seed.
  */
@@ -37,9 +37,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 class FitnessSchemaTest {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
-    /** Catalog (1a), planning and logging (1c), devices (1c), 3D figures (1d). */
+    /** Catalog (1a), planning and logging (1c), devices (1c), 3D figures (1d), plan versions and booking (D20). */
     private static final List<String> CHANGELOGS = List.of("db.changelog_1_43.xml", "db.changelog_1_46.xml",
-            "db.changelog_1_48.xml", "db.changelog_1_49.xml");
+            "db.changelog_1_48.xml", "db.changelog_1_49.xml", "db.changelog_1_55.xml");
 
     @MockitoBean
     private CacheManager cacheManager;
@@ -56,7 +56,7 @@ class FitnessSchemaTest {
     @Test
     void entityColumnsMatchTheChangelog() throws Exception {
         Map<String, Set<String>> changelog = changelogColumns();
-        assertThat(changelog).hasSize(30);
+        assertThat(changelog).hasSize(31);
         changelog.forEach((table, expected) -> {
             Set<String> actual = jdbc.queryForList(
                             "SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE LOWER(TABLE_NAME) = ?",

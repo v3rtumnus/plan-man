@@ -46,6 +46,9 @@ public class SessionLogEntity {
 
     private LocalDateTime receivedAt;
 
+    /** When health booked it as a workout; null until then (the retry job books it). */
+    private LocalDateTime bookedAt;
+
     @Column(columnDefinition = "TEXT")
     private String payloadJson;
 

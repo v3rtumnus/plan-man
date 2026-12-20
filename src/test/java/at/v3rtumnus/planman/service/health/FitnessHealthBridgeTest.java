@@ -96,8 +96,8 @@ class FitnessHealthBridgeTest {
 
     @Test
     void sessionBecomesOneStrengthWorkout() {
-        bridge.onSessionCompleted(new SessionCompleted("michael", DAY, 31, 7, 42));
-        bridge.onSessionCompleted(new SessionCompleted("michael", DAY, 31, 7, 42));
+        bridge.book(new SessionCompleted("michael", DAY, 31, 7, 42));
+        bridge.book(new SessionCompleted("michael", DAY, 31, 7, 42));
         List<Workout> workouts = workoutRepository.findAll();
         assertThat(workouts).singleElement().satisfies(w -> {
             assertThat(w.getType()).isEqualTo(WorkoutType.STRENGTH);

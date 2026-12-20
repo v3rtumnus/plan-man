@@ -30,6 +30,7 @@ import at.v3rtumnus.planman.fitness.planning.entity.PlanBlock;
 import at.v3rtumnus.planman.fitness.planning.entity.PlanSlot;
 import at.v3rtumnus.planman.fitness.planning.entity.PlanTemplate;
 import at.v3rtumnus.planman.fitness.planning.entity.ScheduleSettings;
+import at.v3rtumnus.planman.fitness.planning.entity.SessionPlan;
 import at.v3rtumnus.planman.fitness.planning.entity.SessionStatus;
 import at.v3rtumnus.planman.fitness.planning.entity.TrackState;
 import at.v3rtumnus.planman.fitness.planning.entity.UnlockedRung;
@@ -41,6 +42,7 @@ import at.v3rtumnus.planman.fitness.planning.repo.FootballWeekRepository;
 import at.v3rtumnus.planman.fitness.planning.repo.PainFlagRepository;
 import at.v3rtumnus.planman.fitness.planning.repo.PlanBlockRepository;
 import at.v3rtumnus.planman.fitness.planning.repo.ScheduleSettingsRepository;
+import at.v3rtumnus.planman.fitness.planning.repo.SessionPlanRepository;
 import at.v3rtumnus.planman.fitness.planning.repo.TrackStateRepository;
 import at.v3rtumnus.planman.fitness.planning.repo.UnlockedRungRepository;
 import lombok.RequiredArgsConstructor;
@@ -97,6 +99,7 @@ public class PlanningService {
     private final FitnessSessionRepository sessionRepository;
     private final PainFlagRepository painFlagRepository;
     private final EngineEventRepository eventRepository;
+    private final SessionPlanRepository planRepository;
     private final FootballCalendar footballCalendar;
     private final HealthPauseCalendar pauseCalendar;
     private final Clock clock;
@@ -376,6 +379,7 @@ public class PlanningService {
                 rows.add(row);
                 continue;
             } else {
+                keep(row);
                 row.setPlanVersion(row.getPlanVersion() + 1);
             }
             row.setBlockId(ctx.block() == null ? null : ctx.block().getId());
@@ -424,6 +428,31 @@ public class PlanningService {
 
     public static PlannedSession plan(FitnessSession session) {
         return JSON.readValue(session.getPlanJson(), PlannedSession.class);
+    }
+
+    /** The version before a regeneration stays readable: a log is judged against the version the app played. */
+    private void keep(FitnessSession row) {
+        SessionPlan old = new SessionPlan();
+        old.setSessionId(row.getId());
+        old.setPlanVersion(row.getPlanVersion());
+        old.setPlanJson(row.getPlanJson());
+        old.setGeneratedAt(row.getGeneratedAt());
+        planRepository.save(old);
+    }
+
+    /** The plan of {@code version} (the one the app played); the current plan if that version is unknown. */
+    @Transactional(readOnly = true)
+    public PlannedSession played(FitnessSession session, Integer version) {
+        if (version == null || version == session.getPlanVersion()) {
+            return plan(session);
+        }
+        return planRepository.findById(new SessionPlan.Key(session.getId(), version))
+                .map(p -> JSON.readValue(p.getPlanJson(), PlannedSession.class))
+                .orElseGet(() -> {
+                    log.warn("Fitness session {}: plan version {} unknown, judged against version {}",
+                            session.getId(), version, session.getPlanVersion());
+                    return plan(session);
+                });
     }
 
     @Transactional(readOnly = true)
