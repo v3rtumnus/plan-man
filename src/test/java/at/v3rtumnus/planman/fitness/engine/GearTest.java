@@ -59,8 +59,8 @@ class GearTest {
         assertThat(CATALOG.find("nope")).isEmpty();
         assertThat(CATALOG.capabilityLabel("NOPE")).isEqualTo("NOPE");
         assertThat(CATALOG.capabilityLabel("PULLUP_BAR")).isEqualTo("Klimmzugstange");
-        assertThat(CATALOG.exercises()).hasSize(59);
-        assertThat(CATALOG.tracks()).hasSize(17).first().extracting(Catalog.Track::code).isEqualTo("KNEE_BILATERAL");
+        assertThat(CATALOG.exercises()).hasSize(62);
+        assertThat(CATALOG.tracks()).hasSize(18).first().extracting(Catalog.Track::code).isEqualTo("KNEE_BILATERAL");
         assertThat(CATALOG.rungs("KNEE_UNILATERAL")).extracting(Catalog.Exercise::slug).containsExactly("split-squat",
                 "reverse-lunge", "bulgarian-split-squat", "single-leg-box-squat");
         assertThat(CATALOG.edge("goblet-squat", "bulgarian-split-squat")).get()
@@ -74,6 +74,13 @@ class GearTest {
         assertThat(PainSide.NONE.labelDe()).isNull();
         assertThat(PainLocation.LOWER_BACK.loads(CATALOG.get("goblet-squat"))).isTrue();
         assertThat(PainLocation.LOWER_BACK.loads(CATALOG.get("split-squat"))).isFalse();
+        // D19b: the front ab track flexes the spine; the dead bug and the plank stay
+        assertThat(PainLocation.LOWER_BACK.loads(CATALOG.get("reverse-crunch"))).isTrue();
+        assertThat(PainLocation.LOWER_BACK.loads(CATALOG.get("hollow-rock"))).isTrue();
+        assertThat(PainLocation.LOWER_BACK.loads(CATALOG.get("dead-bug"))).isFalse();
+        assertThat(SessionGenerator.calibrationCheck(CATALOG.get("reverse-crunch"))).isEqualTo("Wiederholungen");
+        assertThat(SessionGenerator.calibrationCheck(CATALOG.get("hollow-hold"))).isEqualTo("Haltezeit");
+        assertThat(SessionGenerator.calibrationCheck(CATALOG.get("goblet-squat"))).isEqualTo("Gewicht");
         assertThat(PainLocation.SHOULDER.loads(CATALOG.get("face-pull-seated"))).isFalse();
         Catalog.Exercise nordic = CATALOG.get("nordic-curl");
         Catalog.Exercise copenhagen = CATALOG.get("copenhagen-plank");

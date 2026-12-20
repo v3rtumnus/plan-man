@@ -30,7 +30,7 @@ final class EngineFixture {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
     /** Changesets after 1_43 that add or replace catalog rows in their own folder. */
-    private static final List<String> LATER_SEEDS = List.of("1_45/", "1_51/", "1_52/", "1_53/");
+    private static final List<String> LATER_SEEDS = List.of("1_45/", "1_51/", "1_52/", "1_53/", "1_54/");
     /** Key per file: a later row replaces the earlier rows with the same key (requirements: all of the exercise). */
     private static final Map<String, String> KEYS = Map.of("exercise.csv", "id", "track.csv", "code",
             "capability.csv", "code", "exercise_requirement.csv", "exercise_id");
@@ -97,7 +97,7 @@ final class EngineFixture {
                 bodyweight("dead-bug", 8), db("seated-shoulder-press", "8", 10),
                 bandState("band-external-rotation", "Grün", 1, 15), db("bulgarian-split-squat", "11.5", 8),
                 hold("copenhagen-plank-short", 20), bodyweight("sliding-leg-curl-eccentric", 6),
-                bodyweight("calf-raise-step", 15))) {
+                bodyweight("calf-raise-step", 15), bodyweight("reverse-crunch", 10))) {
             states.put(s.exercise(), s);
         }
         return states;

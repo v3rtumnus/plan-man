@@ -180,7 +180,8 @@ final class Progression {
         }
         return new Result(s, List.of(new EngineEvent(Type.VARIATION_SWITCH, to.slug(), exercise.nameDe() + " → "
                 + to.nameDe() + " (" + (to.timed() ? switched.targetSeconds() + " s"
-                : in.gear().loadText(switched.load(), to.dumbbells())) + "), Gewicht prüfen.")), switched);
+                : in.gear().loadText(switched.load(), to.dumbbells())) + "), "
+                + SessionGenerator.calibrationCheck(to) + " prüfen.")), switched);
     }
 
     private static boolean fitsEverywhere(Catalog catalog, Collection<Template> templates, String from,

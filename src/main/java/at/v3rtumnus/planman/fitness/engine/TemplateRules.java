@@ -25,7 +25,9 @@ public final class TemplateRules {
                     new Spec(2, 1, Priority.MAIN, "PUSH_DB", "floor-press", 3),
                     new Spec(2, 2, Priority.MAIN, "SHOULDER_REAR", "face-pull-seated", 3),
                     new Spec(3, 1, Priority.SECONDARY, "HIP_BRIDGE", "hip-thrust-sofa", 2),
-                    new Spec(3, 2, Priority.SECONDARY, "ADDUCTOR", "copenhagen-plank-short", 2)),
+                    new Spec(3, 2, Priority.SECONDARY, "ADDUCTOR", "copenhagen-plank-short", 2),
+                    // A has no front core work (B has the dead bug): a small ab block (D19b)
+                    new Spec(4, 1, Priority.SECONDARY, "CORE_FRONT", "reverse-crunch", 2)),
             "B", List.of(
                     new Spec(1, 1, Priority.MAIN, "HIP_HINGE", "romanian-deadlift", 3),
                     new Spec(1, 2, Priority.MAIN, "CORE_ANTI_ROTATION", "dead-bug", 3),

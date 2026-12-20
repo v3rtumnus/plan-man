@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-3.8.xsd">
+
+    <!-- Fitness, D19b: a front ab track for plan A (reverse crunch, hollow hold, hollow rocks), and the floor press
+         setup tells how to get the dumbbells into position (sit, dumbbells on the thighs, roll back). -->
+    <changeSet id="1_54_fitness_abs_floor_press_setup" author="plan-man">
+        <loadUpdateData tableName="fitness_track" file="fitness/1_54/track.csv" relativeToChangelogFile="true"
+                        encoding="UTF-8" primaryKey="code">
+            <column name="code" type="STRING"/>
+            <column name="movement" type="STRING"/>
+            <column name="label_de" type="STRING"/>
+            <column name="sort" type="NUMERIC"/>
+        </loadUpdateData>
+        <loadUpdateData tableName="fitness_exercise" file="fitness/1_54/exercise.csv" relativeToChangelogFile="true"
+                        encoding="UTF-8" primaryKey="id">
+            <column name="id" type="NUMERIC"/>
+            <column name="slug" type="STRING"/>
+            <column name="name_de" type="STRING"/>
+            <column name="pattern" type="STRING"/>
+            <column name="load_model" type="STRING"/>
+            <column name="dumbbells" type="NUMERIC"/>
+            <column name="laterality" type="STRING"/>
+            <column name="band_hold" type="STRING"/>
+            <column name="difficulty" type="NUMERIC"/>
+            <column name="rep_min" type="NUMERIC"/>
+            <column name="rep_max" type="NUMERIC"/>
+            <column name="seconds_min" type="NUMERIC"/>
+            <column name="seconds_max" type="NUMERIC"/>
+            <column name="cues_de" type="STRING"/>
+            <column name="setup_de" type="STRING"/>
+            <column name="track_code" type="STRING"/>
+            <column name="track_rank" type="NUMERIC"/>
+            <column name="unlock_rule_json" type="STRING"/>
+            <column name="active" type="BOOLEAN"/>
+        </loadUpdateData>
+        <loadUpdateData tableName="fitness_exercise" file="fitness/1_54/floor-press.csv" relativeToChangelogFile="true"
+                        encoding="UTF-8" primaryKey="id">
+            <column name="id" type="NUMERIC"/>
+            <column name="slug" type="STRING"/>
+            <column name="name_de" type="STRING"/>
+            <column name="pattern" type="STRING"/>
+            <column name="load_model" type="STRING"/>
+            <column name="dumbbells" type="NUMERIC"/>
+            <column name="laterality" type="STRING"/>
+            <column name="band_hold" type="STRING"/>
+            <column name="difficulty" type="NUMERIC"/>
+            <column name="rep_min" type="NUMERIC"/>
+            <column name="rep_max" type="NUMERIC"/>
+            <column name="seconds_min" type="NUMERIC"/>
+            <column name="seconds_max" type="NUMERIC"/>
+            <column name="cues_de" type="STRING"/>
+            <column name="setup_de" type="STRING"/>
+            <column name="track_code" type="STRING"/>
+            <column name="track_rank" type="NUMERIC"/>
+            <column name="unlock_rule_json" type="STRING"/>
+            <column name="active" type="BOOLEAN"/>
+        </loadUpdateData>
+        <loadData tableName="fitness_exercise_requirement" file="fitness/1_54/exercise_requirement.csv"
+                  relativeToChangelogFile="true" encoding="UTF-8">
+            <column name="exercise_id" type="NUMERIC"/>
+            <column name="capability_code" type="STRING"/>
+        </loadData>
+        <loadData tableName="fitness_exercise_muscle" file="fitness/1_54/exercise_muscle.csv" relativeToChangelogFile="true"
+                  encoding="UTF-8">
+            <column name="exercise_id" type="NUMERIC"/>
+            <column name="muscle_group" type="STRING"/>
+            <column name="factor" type="NUMERIC"/>
+        </loadData>
+        <loadData tableName="fitness_variation" file="fitness/1_54/variation.csv" relativeToChangelogFile="true"
+                  encoding="UTF-8">
+            <column name="id" type="NUMERIC"/>
+            <column name="from_exercise_id" type="NUMERIC"/>
+            <column name="to_exercise_id" type="NUMERIC"/>
+            <column name="kind" type="STRING"/>
+            <column name="load_factor" type="NUMERIC"/>
+            <column name="relieves" type="STRING"/>
+        </loadData>
+    </changeSet>
+</databaseChangeLog>

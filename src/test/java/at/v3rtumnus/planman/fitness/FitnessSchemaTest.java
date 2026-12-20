@@ -69,16 +69,16 @@ class FitnessSchemaTest {
     @Test
     void seedCatalog() {
         List<Exercise> all = exerciseRepository.findAllByOrderById();
-        assertThat(all).hasSize(59);
+        assertThat(all).hasSize(62);
         assertThat(all.stream().filter(e -> e.getPattern().name().equals("WARMUP"))).hasSize(3);
         assertThat(all.stream().filter(e -> e.getPattern().name().equals("PLYO"))).hasSize(7);
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM fitness_track", Integer.class)).isEqualTo(17);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM fitness_track", Integer.class)).isEqualTo(18);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM fitness_capability", Integer.class)).isEqualTo(9);
         // D13: 3 locked with the ordered equipment (2 need a pull-up bar, 1 a door anchor)
         Set<String> owned = Set.of("DUMBBELL", "BAND", "FLOOR", "CHAIR", "SOFA_EDGE", "STAIR_STEP");
         assertThat(all.stream().filter(e -> !owned.containsAll(e.getRequirements())).map(Exercise::getSlug))
                 .containsExactlyInAnyOrder("chin-up", "pull-up", "pallof-press");
-        assertThat(variationRepository.findAllByOrderById()).hasSize(77);
+        assertThat(variationRepository.findAllByOrderById()).hasSize(81);
     }
 
     @Test

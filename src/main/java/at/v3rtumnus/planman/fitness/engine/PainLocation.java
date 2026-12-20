@@ -10,7 +10,7 @@ public enum PainLocation {
     WRIST("Handgelenk", EnumSet.of(MovementPattern.H_PUSH, MovementPattern.V_PUSH)),
     NECK("Nacken", EnumSet.of(MovementPattern.V_PUSH)),
     UPPER_BACK("Oberer Rücken", EnumSet.of(MovementPattern.H_PULL, MovementPattern.V_PULL)),
-    /** Hip patterns, plus knee exercises with dumbbells (axial load). */
+    /** Hip patterns, plus knee exercises with dumbbells (axial load) and the front ab track (spinal flexion). */
     LOWER_BACK("Unterer Rücken", EnumSet.of(MovementPattern.HIP)),
     /** Includes the groin: hamstring and adductor work (Nordic, Copenhagen) counts whatever its pattern. */
     HIP("Hüfte", EnumSet.of(MovementPattern.HIP, MovementPattern.KNEE, MovementPattern.PLYO),
@@ -44,7 +44,8 @@ public enum PainLocation {
      * muscles.
      */
     public boolean loads(Catalog.Exercise exercise) {
-        if (this == LOWER_BACK && exercise.pattern() == MovementPattern.KNEE && exercise.dumbbells() > 0) {
+        if (this == LOWER_BACK && (exercise.pattern() == MovementPattern.KNEE && exercise.dumbbells() > 0
+                || "CORE_FRONT".equals(exercise.trackCode()))) {
             return true;
         }
         return patterns.contains(exercise.pattern())

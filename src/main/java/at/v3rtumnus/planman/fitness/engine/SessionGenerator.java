@@ -119,8 +119,9 @@ final class SessionGenerator {
         }
         drafts.stream().flatMap(d -> d.exercises().stream()).filter(e -> e.replaces() == null)
                 .map(e -> in.catalog().get(e.exercise())).filter(e -> state(in, e).calibrating())
-                .map(Catalog.Exercise::nameDe).sorted()
-                .forEach(name -> notices.add(new Notice(NoticeKind.CALIBRATION, "Neu: " + name + " · Gewicht prüfen.")));
+                .sorted(Comparator.comparing(Catalog.Exercise::nameDe))
+                .forEach(e -> notices.add(new Notice(NoticeKind.CALIBRATION, "Neu: " + e.nameDe() + " · "
+                        + calibrationCheck(e) + " prüfen.")));
         List<Draft> ordered = order(in.catalog(), drafts);
         // the warm-up set belongs to the first lifting exercise; the jumps replace the warm-up's own jumps
         Warmup warmup = warmup(in, rampUp(in, ordered), false);
@@ -134,6 +135,16 @@ final class SessionGenerator {
             default -> "Ganzkörper";
         };
         return assemble(in, slot, title, modifiers, notices, warmup, ordered, true);
+    }
+
+    /** What to check on a new exercise: the load, or for bodyweight work the reps or the hold time. */
+    static String calibrationCheck(Catalog.Exercise exercise) {
+        return switch (exercise.loadModel()) {
+            case DUMBBELL -> "Gewicht";
+            case BAND -> "Band";
+            case TIMED -> "Haltezeit";
+            default -> "Wiederholungen";
+        };
     }
 
     // --- prescription
@@ -407,7 +418,8 @@ final class SessionGenerator {
             return REST_JUMPS;
         }
         if (draft.exercises().size() == 1) {
-            return REST_SINGLE;
+            // a small single block (calves, abs) rests like a secondary superset
+            return draft.priority() == Priority.SECONDARY ? REST_SECONDARY : REST_SINGLE;
         }
         if (draft.exercises().size() > 2) {
             return REST_CIRCUIT;

@@ -263,7 +263,7 @@ class FitnessApiFlowTest {
         assertThat(blockRepository.findAll()).hasSize(1);
         assertThat(service.me(USER, null).user().assessmentDone()).isTrue();
         assertThat(jdbc.queryForObject("SELECT push_up_max FROM fitness_profile", Integer.class)).isEqualTo(18);
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM fitness_template_slot", Integer.class)).isEqualTo(13);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM fitness_template_slot", Integer.class)).isEqualTo(14);
         assertThat(jdbc.queryForList("SELECT track_code FROM fitness_track_state", String.class))
                 .contains("PUSH_UP", "PULLDOWN", "SHOULDER_ROTATION");
 

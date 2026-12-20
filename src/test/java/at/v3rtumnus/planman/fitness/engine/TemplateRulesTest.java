@@ -54,9 +54,9 @@ class TemplateRulesTest {
     void defaultsFollowEquipment() {
         Map<String, Template> full = TemplateRules.defaults(CATALOG, HOME, 2);
         assertThat(exercises(full.get("A"))).containsExactly("goblet-squat", "one-arm-row", "floor-press",
-                "face-pull-seated", "hip-thrust-sofa", "copenhagen-plank-short");
+                "face-pull-seated", "hip-thrust-sofa", "copenhagen-plank-short", "reverse-crunch");
         assertThat(full.get("A").slots()).extracting(Template.Slot::id).containsExactly(111L, 112L, 121L, 122L, 131L,
-                132L);
+                132L, 141L);
 
         Set<String> noSofaNoChair = new HashSet<>(HOME);
         noSofaNoChair.removeAll(Set.of("SOFA_EDGE", "CHAIR"));
@@ -64,7 +64,7 @@ class TemplateRulesTest {
         // hip thrust → glute bridge; row → seated band row; Bulgarian → reverse lunge (pairs with the band row);
         // seated shoulder press and Copenhagen need the chair: no rung below them; the sliding leg curl needs the floor
         assertThat(exercises(reduced.get("A"))).containsExactly("goblet-squat", "band-row-seated", "floor-press",
-                "face-pull-seated", "glute-bridge");
+                "face-pull-seated", "glute-bridge", "reverse-crunch");
         assertThat(exercises(reduced.get("B"))).containsExactly("romanian-deadlift", "dead-bug",
                 "sliding-leg-curl-eccentric", "reverse-lunge", "band-row-seated", "calf-raise-step");
         reduced.values().forEach(t -> assertThat(TemplateRules.validate(t, CATALOG)).isEmpty());
@@ -86,7 +86,7 @@ class TemplateRulesTest {
         assertThat(a.partners(goblet)).extracting(Template.Slot::exercise).containsExactly("one-arm-row");
         assertThat(exercises(a.replacing("goblet-squat", "bulgarian-split-squat")).getFirst())
                 .isEqualTo("bulgarian-split-squat");
-        assertThat(a.groups()).hasSize(3);
+        assertThat(a.groups()).hasSize(4);
         assertThat(TemplateRules.DEFAULT_EXERCISES).contains("dead-bug", "sliding-leg-curl-eccentric", "copenhagen-plank-short").doesNotHaveDuplicates();
     }
 }

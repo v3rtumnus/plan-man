@@ -736,6 +736,48 @@ def dead_bug(fig):
     return {"marks": alternate(fig, start, end_l, F.mirror(end_l), to_end=2.0, back=1.5, pause=0.4)}
 
 
+def tabletop_legs(q, thigh=(0, 0, 1), shin=(0, -1, 0), toes=(0, -0.6, 1), sole=(0, -1, -0.5)):
+    for s, x in F.SIDES:
+        q.knee_fixed(s, (0.03 * x + thigh[0], thigh[1], thigh[2]), shin, toes=toes, sole=sole)
+    return q
+
+
+@ex("reverse-crunch", azimuth=72, elevation=18)
+def reverse_crunch(fig):
+    F.mat_floor((0, 0.05))
+    start = tabletop_legs(arms_on_floor_supine(supine(fig, 0.0, 0.115), out=0.0)).done()
+    # knees to the chest: the pelvis rolls off the mat, the shoulders stay down
+    q = arms_on_floor_supine(supine(fig, 0.02, 0.19, spine=18), out=0.0)
+    end = tabletop_legs(q, thigh=(0, 0.72, 0.69), shin=(0, -0.55, 0.83), toes=(0, -0.3, 1), sole=(0, -1, 0.1)).done()
+    return {"marks": rep(fig, start, end, to_end=1.0, back=2.0)}
+
+
+def hollow(fig, sh_z, pelvis_z, legs):
+    """Hollow body: shoulders and straight legs off the floor, arms long past the head, lower back down."""
+    q = supine(fig, 0.0, pelvis_z, shoulder_z=sh_z, spine=12)
+    for s, x in F.SIDES:
+        d = V(0.08 * x, 0.95, 0.3)
+        q.hand(s, q.arm_to(s, d), fingers=d, palm=(-x, 0, 0), grip="relaxed", elbow=(x, 0, 0))
+        f = q.hip(s) + V(0.02 * x, -1, legs).normalized() * (fig.thigh + fig.shin) * 0.99
+        q.foot(s, f, toes=(0, -0.5, 1), sole=(0, -1, -0.4), knee=(0, 0, 1))
+    return q
+
+
+@ex("hollow-hold", kind="hold", azimuth=72, elevation=18)
+def hollow_hold(fig):
+    F.mat_floor((0, 0.05))
+    return {"marks": hold(fig, hollow(fig, 0.14, 0.115, 0.2).done())}
+
+
+@ex("hollow-rock", azimuth=72, elevation=18)
+def hollow_rock(fig):
+    F.mat_floor((0, 0.05))
+    # rocking: the whole shell tips towards the feet (shoulders up, legs down) and back
+    up = hollow(fig, 0.2, 0.12, 0.12).done()
+    down = hollow(fig, 0.115, 0.13, 0.32).done()
+    return {"marks": rep(fig, down, up, to_end=0.5, back=0.5, rest=0.2, pause=0.1)}
+
+
 def side_body(fig, sh_z, ankle_z=0.11, ankle_y=0.80):
     """On the left side, head towards -Y, the front facing -X; a straight line from the feet to the shoulders.
     Heights are of the body's midline: the bottom shoulder and foot are about 0.19 and 0.05 lower."""

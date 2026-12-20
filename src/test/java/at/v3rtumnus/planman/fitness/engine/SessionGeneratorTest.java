@@ -54,18 +54,22 @@ class SessionGeneratorTest {
         assertThat(a.suggestedDate()).isEqualTo(WEDNESDAY);
         assertThat(a.blocks()).extracting(b -> b.exercises().stream().map(PlannedExercise::exercise).toList())
                 .containsExactly(List.of("squat-jump-stick"), List.of("goblet-squat", "one-arm-row"),
-                        List.of("floor-press", "face-pull-seated"), List.of("hip-thrust-sofa", "copenhagen-plank-short"));
+                        List.of("floor-press", "face-pull-seated"), List.of("reverse-crunch"),
+                        List.of("hip-thrust-sofa", "copenhagen-plank-short"));
         assertThat(a.exercises()).extracting(PlannedExercise::labelDe)
-                .containsExactly("Sprünge", "A1", "A2", "B1", "B2", "C1", "C2");
+                .containsExactly("Sprünge", "A1", "A2", "B1", "B2", "C1", "D1", "D2");
         assertThat(a.setup()).extracting(SetupItem::textDe)
                 .containsExactly("Hantel 1: 16 kg", "Hantel 2: 13,5 kg", "Band: Grün", "Matte, Stuhl, Sofa");
         assertThat(a.setup().get(2).colours()).containsExactly("#2f9a4f");
-        assertThat(changeovers(a)).containsExactly(null, null, "Beide Hanteln auf 10 kg stellen · Platz: Matte",
+        // the ab block follows the floor press on the mat: no extra place change
+        assertThat(changeovers(a)).containsExactly(null, null, "Beide Hanteln auf 10 kg stellen · Platz: Matte", null,
                 "Hantel 1 zurück auf 16 kg stellen · Platz: Matte, Stuhl, Sofa");
-        assertThat(a.blocks()).extracting(Block::rounds).containsExactly(2, 3, 3, 2);
+        // at 30 minutes the time cap takes the third round of superset 2 (35 minutes keep it)
+        assertThat(a.blocks()).extracting(Block::rounds).containsExactly(2, 3, 2, 2, 2);
         assertThat(a.blocks()).extracting(Block::labelDe)
-                .containsExactly("Sprünge", "Supersatz 1", "Supersatz 2", "Supersatz 3");
-        assertThat(a.blocks()).extracting(Block::restAfterRoundSeconds).containsExactly(0, 75, 75, 60);
+                .containsExactly("Sprünge", "Supersatz 1", "Supersatz 2", "Übung 3", "Supersatz 4");
+        assertThat(a.blocks()).extracting(Block::restAfterRoundSeconds).containsExactly(0, 75, 75, 0, 60);
+        assertThat(exercise(a, "reverse-crunch").sets()).allMatch(s -> s.restSeconds() == 60);
         // the jumps: fixed dose, 45 s rest, no progression
         PlannedExercise jump = a.exercises().getFirst();
         assertThat(jump.sets()).extracting(PlannedSet::targetReps, PlannedSet::restSeconds)
@@ -90,6 +94,10 @@ class SessionGeneratorTest {
         assertThat(a.notices()).isEmpty();
         assertThat(a.exercises()).filteredOn(e -> !e.exercise().equals("squat-jump-stick"))
                 .allMatch(PlannedExercise::progression);
+        In longer = new In();
+        longer.settings = new Scheduler.Settings(3, 2, Scheduler.Settings.DEFAULT.preferredDays(), 35);
+        assertThat(first(longer).blocks()).extracting(Block::rounds).containsExactly(2, 3, 3, 2, 2);
+        assertThat(first(longer).estimatedMinutes()).isLessThanOrEqualTo(37);
     }
 
     @Test
@@ -140,7 +148,7 @@ class SessionGeneratorTest {
     void timeCap() {
         In in = new In();
         Template a = in.templates.get("A");
-        in.templates.put("A", new Template("A", a.slots().stream()
+        in.templates.put("A", new Template("A", a.slots().stream().filter(s -> s.group() != 4)
                 .map(s -> s.group() == 3 ? s.withRounds(3) : s).toList()));
         in.settings = new Scheduler.Settings(3, 2, Scheduler.Settings.DEFAULT.preferredDays(), 28);
 
@@ -163,11 +171,11 @@ class SessionGeneratorTest {
 
         PlannedSession a = first(in);
 
-        assertThat(a.blocks()).extracting(Block::rounds).containsExactly(2, 2, 2, 2);
+        assertThat(a.blocks()).extracting(Block::rounds).containsExactly(2, 2, 2, 2, 2);
         assertThat(a.exercises()).flatExtracting(PlannedExercise::sets).extracting(PlannedSet::targetRir)
                 .containsOnly(3);
         in.block = new EngineInput.TrainingBlock(2, WEDNESDAY, 6);
-        assertThat(first(in).blocks()).extracting(Block::rounds).containsExactly(2, 3, 3, 2);
+        assertThat(first(in).blocks()).extracting(Block::rounds).containsExactly(2, 3, 2, 2, 2);
     }
 
     @Test

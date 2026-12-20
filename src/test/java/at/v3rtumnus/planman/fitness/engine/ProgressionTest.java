@@ -206,7 +206,7 @@ class ProgressionTest {
         assertThat(side.switched().targetSeconds()).isEqualTo(20);
         assertThat(side.switched().calibrating()).isTrue();
         assertThat(side.events().getFirst().messageDe())
-                .isEqualTo("Unterarmstütz → Seitstütz (20 s), Gewicht prüfen.");
+                .isEqualTo("Unterarmstütz → Seitstütz (20 s), Haltezeit prüfen.");
 
         ExerciseState calibrated = evaluate(side.switched(), holds("side-plank", 0, 33, 31)).state();
         assertThat(calibrated.targetSeconds()).isEqualTo(30);

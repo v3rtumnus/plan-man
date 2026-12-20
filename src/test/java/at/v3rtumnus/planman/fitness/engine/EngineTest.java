@@ -301,7 +301,8 @@ class EngineTest {
         assertThat(first.getFirst().suggestedDate()).isEqualTo(friday.plusDays(2));
         assertThat(first.getFirst().blocks()).extracting(PlannedSession.Block::rounds).containsOnly(2);
         assertThat(first.getFirst().notices()).extracting(PlannedSession.Notice::textDe)
-                .containsExactly("Neu: Hip Thrust an der Sofakante · Gewicht prüfen.");
+                .containsExactly("Neu: Hip Thrust an der Sofakante · Gewicht prüfen.",
+                        "Neu: Reverse Crunch · Wiederholungen prüfen.");
     }
 
     @Test
