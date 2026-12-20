@@ -132,7 +132,7 @@ class HealthControllerTest {
         when(mealService.nutritionDay(past)).thenReturn(new NutritionDay(2000, 0, 160, 0, BigDecimal.ZERO, List.of()));
         Workout workout = new Workout();
         workout.setId(8L);
-        workout.setType(WorkoutType.FREELETICS);
+        workout.setType(WorkoutType.STRENGTH);
         workout.setIntensity(Intensity.HARD);
         workout.setDurationMin(30);
         workout.setBonusKcal(330);
@@ -145,7 +145,7 @@ class HealthControllerTest {
                 .andExpect(content().string(containsString("zurück zu heute")))
                 .andExpect(content().string(containsString("/health?date=" + past.minusDays(1))))
                 .andExpect(content().string(containsString("/health?date=" + past.plusDays(1))))
-                .andExpect(content().string(containsString("Freeletics · 30 min · hart")))
+                .andExpect(content().string(containsString("Krafttraining · 30 min · hart")))
                 .andExpect(content().string(containsString("/health/training?date=" + past)))
                 .andExpect(content().string(containsString("Gewicht an diesem Tag")))
                 .andExpect(content().string(not(containsString("Fußball heute?"))))

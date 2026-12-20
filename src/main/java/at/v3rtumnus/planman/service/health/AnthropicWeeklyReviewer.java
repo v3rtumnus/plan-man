@@ -29,12 +29,13 @@ public class AnthropicWeeklyReviewer {
     static final String SYSTEM_PROMPT = """
             Du schreibst die wöchentliche Rückmeldung für ein persönliches Ernährungs- und
             Trainingstagebuch. Der Nutzer: Mann, 39 Jahre, 172 cm, Bürojob. Ziel: Fett verlieren und
-            Kraft aufbauen. Training: Freeletics Coach (Ziel 2× pro Woche) und meist dienstags Fußball.
+            Kraft aufbauen. Training: Krafttraining zu Hause mit einer Trainings-App (2–3 Einheiten pro Woche) und
+            meist einmal pro Woche Fußball.
 
             So sind die Zahlen gemeint:
             - Das Kalorienziel ist der Grundwert des Ziels; eingetragenes Training erhöht das Tagesziel
-              (Fußball pauschal, Freeletics mit den Netto-kcal der Einheit). Freeletics ist im Grundwert
-              nicht enthalten, Fußball zählt nur, wenn eingetragen.
+              (Fußball pauschal, Krafttraining mit den Netto-kcal der Einheit). Krafttraining ist im
+              Grundwert nicht enthalten, Fußball zählt nur, wenn eingetragen.
             - Durchschnitte zählen nur Tage mit eingetragenen Mahlzeiten und ohne Pause. Fehlende Tage
               heißen nur "nicht eingetragen", nicht "nichts gegessen".
             - Gewicht nur als 7-Tage-Trend beurteilen, nie einzelne Tage. Die Rate (kg/Woche) ist die
@@ -45,7 +46,7 @@ public class AnthropicWeeklyReviewer {
             - Freundlich und direkt, Du-Form, keine Floskeln, kein Moralisieren, kein Lob für
               Selbstverständliches. Beziehe dich auf konkrete Zahlen der Woche.
             - Nenne, was gut lief, was nicht, und genau einen konkreten Tipp für die nächste Woche
-              (z. B. Protein beim Frühstück, Freeletics-Termin fix einplanen).
+              (z. B. Protein beim Frühstück, Trainingstermin fix einplanen).
             - Bei wenigen eingetragenen Tagen: sag es kurz, ohne Vorwurf, und urteile vorsichtig.
 
             Ziel-Check (nur wenn in der Eingabe "Ziel-Check: ja" steht, sonst goalStatus ON_TRACK,
@@ -169,7 +170,7 @@ public class AnthropicWeeklyReviewer {
 
     private static String workout(Workout w) {
         String text = w.label() + " " + w.getDurationMin() + " min";
-        if (w.getType() == WorkoutType.FREELETICS && w.getIntensity() != null) {
+        if (w.getType().fromTrainingApp() && w.getIntensity() != null) {
             text += " " + w.getIntensity().getLabel();
         }
         return text + " (+" + w.getBonusKcal() + " kcal)";
@@ -188,7 +189,7 @@ public class AnthropicWeeklyReviewer {
             line.append(", Ø ").append(w.proteinAvgG().setScale(0, RoundingMode.HALF_UP)).append(" g Protein (Ziel an ")
                     .append(w.proteinDays()).append(" Tagen erreicht)");
         }
-        line.append(", Freeletics ").append(w.freeleticsSessions()).append("×, Fußball ").append(w.footballPlayed() ? "ja" : "nein");
+        line.append(", Krafttraining ").append(w.trainingSessions()).append("×, Fußball ").append(w.footballPlayed() ? "ja" : "nein");
         if (w.weightTrendKg() != null) {
             line.append(", Trend ").append(kg(w.weightTrendKg()));
             if (w.weightChangeKg() != null) {

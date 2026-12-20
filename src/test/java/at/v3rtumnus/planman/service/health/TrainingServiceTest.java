@@ -3,7 +3,6 @@ package at.v3rtumnus.planman.service.health;
 import at.v3rtumnus.planman.dao.*;
 import at.v3rtumnus.planman.dto.health.FootballState;
 import at.v3rtumnus.planman.dto.health.TrainingWeek;
-import at.v3rtumnus.planman.dto.health.ai.ActivityDraft;
 import at.v3rtumnus.planman.entity.UserProfile;
 import at.v3rtumnus.planman.entity.health.*;
 import org.junit.jupiter.api.AfterEach;
@@ -57,7 +56,6 @@ class TrainingServiceTest {
     @Autowired
     private WorkoutRepository workoutRepository;
 
-    private final ActivityEstimator estimator = mock(ActivityEstimator.class);
     private LocalDate today = TUESDAY;
 
     @BeforeEach
@@ -90,7 +88,7 @@ class TrainingServiceTest {
     private TrainingService service() {
         Clock clock = Clock.fixed(today.atTime(18, 0).atZone(ZONE).toInstant(), ZONE);
         return new TrainingService(workoutRepository, dayRepository, userProfileRepository,
-                health(), estimator, clock, DayOfWeek.TUESDAY, 70, 2);
+                health(), new TuesdaySchedule(), clock, 70);
     }
 
     private void goal() {
@@ -124,57 +122,28 @@ class TrainingServiceTest {
         assertThat(service().bodyWeightKg()).isEqualByComparingTo("83");
         health().saveMeasurement(MeasurementType.WEIGHT, TUESDAY, new BigDecimal("80.0"));
         assertThat(service().bodyWeightKg()).isEqualByComparingTo("80.0");
-        assertThat(service().freeleticsBonus(30, Intensity.MEDIUM)).isEqualTo(240);
     }
 
-    // --- logging ---
-
-    @Test
-    void logFreeletics_storesNetBonusAndGrossBurn() {
-        Workout workout = service().logFreeletics(30, Intensity.HARD);
-
-        assertThat(workout.getType()).isEqualTo(WorkoutType.FREELETICS);
-        assertThat(workout.getDoneOn()).isEqualTo(TUESDAY);
-        assertThat(workout.getIntensity()).isEqualTo(Intensity.HARD);
-        assertThat(workout.getMet()).isEqualByComparingTo("9.0");
-        assertThat(workout.getBonusKcal()).isEqualTo(330);
-        assertThat(workout.getKcal()).isEqualTo(370);
-        assertThat(workout.getKcalSource()).isEqualTo(KcalSource.MET);
-        assertThat(workout.label()).isEqualTo("Freeletics");
-        assertThat(workout.dayLabel()).isEqualTo("Di");
-    }
-
-    @Test
-    void logActivity_walkAndBike_only() {
-        Workout walk = service().logActivity(WorkoutType.WALK, 60);
-        assertThat(walk.getBonusKcal()).isEqualTo(210);
-        assertThat(service().logActivity(WorkoutType.CYCLING, 30).getBonusKcal()).isEqualTo(210);
-        assertThatThrownBy(() -> service().logActivity(WorkoutType.FOOTBALL, 30)).isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> service().logActivity(WorkoutType.WALK, 0)).isInstanceOf(IllegalArgumentException.class);
-    }
-
-    @Test
-    void logOther_usesModelMetAndMinutesFromFormOrSentence() {
-        when(estimator.estimate(anyString())).thenReturn(new ActivityDraft("Tennis Doppel", 5.0, 60));
-
-        Workout fromSentence = service().logOther("1 Stunde Tennis Doppel", null);
-        assertThat(fromSentence.getTitle()).isEqualTo("Tennis Doppel");
-        assertThat(fromSentence.getDurationMin()).isEqualTo(60);
-        assertThat(fromSentence.getBonusKcal()).isEqualTo(330);
-        assertThat(fromSentence.getKcalSource()).isEqualTo(KcalSource.AI);
-        assertThat(fromSentence.label()).isEqualTo("Tennis Doppel");
-
-        assertThat(service().logOther("Tennis Doppel", 30).getDurationMin()).isEqualTo(30);
-
-        when(estimator.estimate(anyString())).thenReturn(new ActivityDraft("Tennis", 5.0, 0));
-        assertThatThrownBy(() -> service().logOther("Tennis", null))
-                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("Wie lange?");
+    /** A session the training app booked (FitnessHealthBridge). */
+    private Workout appSession(LocalDate day) {
+        Workout workout = new Workout();
+        workout.setUser(userProfileRepository.findByUsername("michael").orElseThrow());
+        workout.setDoneOn(day);
+        workout.setType(WorkoutType.STRENGTH);
+        workout.setDurationMin(35);
+        workout.setIntensity(Intensity.MEDIUM);
+        workout.setMet(new BigDecimal("5.0"));
+        workout.setKcal(240);
+        workout.setBonusKcal(190);
+        workout.setKcalSource(KcalSource.MET);
+        workout.setCreatedAt(LocalDateTime.now());
+        return workoutRepository.save(workout);
     }
 
     // --- football ---
 
     @Test
-    void football_openOnTuesday_playedAddsGoalBonus_cancelAndReset() {
+    void football_openWhenTheScheduleSaysSo_playedAddsGoalBonus_cancelAndReset() {
         goal();
         TrainingService service = service();
         assertThat(service.footballState(TUESDAY)).isEqualTo(FootballState.OPEN);
@@ -203,16 +172,13 @@ class TrainingServiceTest {
     }
 
     @Test
-    void week_countsFreeleticsAndFootballFromMonday() {
-        TrainingService service = service();
-        today = TUESDAY.minusDays(2); // Sunday of the week before
-        service().logFreeletics(30, Intensity.MEDIUM);
-        today = TUESDAY;
-        service.logFreeletics(30, Intensity.MEDIUM);
+    void week_countsAppSessionsAndFootballFromMonday() {
+        appSession(TUESDAY.minusDays(2)); // Sunday of the week before
+        appSession(TUESDAY);
 
         TrainingWeek week = service().week();
-        assertThat(week.freeletics()).isEqualTo(1);
-        assertThat(week.freeleticsTarget()).isEqualTo(2);
+        assertThat(week.sessions()).isEqualTo(1);
+        assertThat(week.target()).isEqualTo(3);
         assertThat(week.footballLabel()).isEqualTo("Fußball offen");
 
         service().cancelFootball();
@@ -223,7 +189,7 @@ class TrainingServiceTest {
 
     @Test
     void delete_andRecent_onlyOwn() {
-        Workout workout = service().logFreeletics(30, Intensity.MEDIUM);
+        Workout workout = appSession(TUESDAY);
         loginAs("other");
         assertThat(service().recent()).isEmpty();
         service().delete(workout.getId());
@@ -239,8 +205,6 @@ class TrainingServiceTest {
         LocalDate past = TUESDAY.minusDays(7);
         TrainingService service = service();
 
-        assertThat(service.logFreeletics(past, 30, Intensity.MEDIUM).getDoneOn()).isEqualTo(past);
-        assertThat(service.logActivity(past, WorkoutType.WALK, 30).getDoneOn()).isEqualTo(past);
         Workout football = service.logFootball(past);
         assertThat(football.getDoneOn()).isEqualTo(past);
         assertThat(football.getBonusKcal()).isEqualTo(250);
@@ -249,12 +213,9 @@ class TrainingServiceTest {
         assertThat(service.footballState(past)).isEqualTo(FootballState.CANCELLED);
         service.resetFootball(past);
         assertThat(service.footballState(past)).isEqualTo(FootballState.OPEN);
-        assertThat(service.workoutsOn(past)).hasSize(2);
+        assertThat(service.workoutsOn(past)).isEmpty();
 
-        assertThatThrownBy(() -> service.logFreeletics(TUESDAY.plusDays(1), 30, Intensity.MEDIUM))
-                .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> service.logFootball(TUESDAY.plusDays(1))).isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> service.logOther(TUESDAY.plusDays(1), "Tennis", 60)).isInstanceOf(IllegalArgumentException.class);
 
         // before any goal: football adds nothing
         assertThat(service.logFootball(TUESDAY.minusDays(60)).getBonusKcal()).isZero();

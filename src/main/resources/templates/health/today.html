@@ -113,7 +113,7 @@
                     <div class="small text-muted mt-2" th:if="${nutrition.trainingKcal > 0}"
                          th:text="'Tagesziel ' + ${#numbers.formatInteger(nutrition.baseKcalTarget, 1, 'POINT')} + ' + ' + ${nutrition.trainingKcal} + ' kcal Training'">Tagesziel 2.000 + 250 kcal Training</div>
                     <div class="small text-muted mt-2" th:unless="${nutrition.trainingKcal > 0}">
-                        Training erhöht das Tagesziel: <a th:href="${isToday} ? @{/health/training} : @{/health/training(date=${date})}">eintragen</a></div>
+                        Training erhöht das Tagesziel: <a th:href="${isToday} ? @{/health/training} : @{/health/training(date=${date})}">Fußball eintragen</a></div>
                 </div>
             </div>
         </div>
@@ -175,13 +175,13 @@
                 <div class="card-body pt-3 pb-0">
                     <div class="d-flex justify-content-between align-items-baseline">
                         <h5 class="card-title pt-0 pb-2">Training</h5>
-                        <a th:href="@{/health/training(date=${date})}" class="small">+ nachtragen</a>
+                        <a th:href="@{/health/training(date=${date})}" class="small">+ Fußball nachtragen</a>
                     </div>
                     <p class="small text-muted" th:if="${workouts.isEmpty()}">Kein Training eingetragen.</p>
                 </div>
                 <div class="health-row health-quick px-3" th:each="w : ${workouts}">
                     <span class="flex-grow-1 me-2"
-                          th:text="${w.label()} + ' · ' + ${w.durationMin} + ' min' + (${w.intensity != null and w.type.name() == 'FREELETICS'} ? ' · ' + ${w.intensity.label} : '')">Freeletics · 30 min · mittel</span>
+                          th:text="${w.label()} + ' · ' + ${w.durationMin} + ' min' + (${w.intensity != null and w.type.name() != 'FOOTBALL'} ? ' · ' + ${w.intensity.label} : '')">Krafttraining · 30 min · mittel</span>
                     <span class="small text-muted text-nowrap" th:text="'+' + ${w.bonusKcal} + ' kcal'">+250 kcal</span>
                     <form method="post" th:action="@{/health/training/{id}/delete(id=${w.id})}"
                           onsubmit="return confirm('Dieses Training löschen?')">

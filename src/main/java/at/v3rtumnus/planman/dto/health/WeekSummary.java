@@ -12,7 +12,7 @@ import java.util.List;
  */
 public record WeekSummary(LocalDate weekStart, List<DaySummary> days, int loggedDays, int pausedDays,
                           Integer kcalAvg, Integer kcalTargetAvg, BigDecimal proteinAvgG, Integer proteinTargetG,
-                          int proteinDays, int freeleticsSessions, boolean footballPlayed, int trainingKcal,
+                          int proteinDays, int trainingSessions, boolean footballPlayed, int trainingKcal,
                           BigDecimal weightTrendKg, BigDecimal weightChangeKg, BigDecimal weeklyRateKg,
                           BigDecimal waistCm, BigDecimal waistChangeCm, Integer pushUps) {
 

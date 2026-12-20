@@ -44,7 +44,7 @@ class AnthropicWeeklyReviewerTest {
 
     static WeekSummary week(LocalDate monday, BigDecimal trend) {
         Workout freeletics = new Workout();
-        freeletics.setType(WorkoutType.FREELETICS);
+        freeletics.setType(WorkoutType.STRENGTH);
         freeletics.setIntensity(Intensity.HARD);
         freeletics.setDurationMin(30);
         freeletics.setBonusKcal(330);
@@ -73,12 +73,12 @@ class AnthropicWeeklyReviewerTest {
                 .contains("Nötige Rate ab jetzt: -0,27 kg/Woche.")
                 .contains("Ziel-Check: ja")
                 .contains("Woche 02.11.–08.11.2026:")
-                .contains("- Mo 02.11.: 2100 / 2330 kcal, 161 g Protein, Gewicht 82,4 kg, Training: Freeletics 30 min hart (+330 kcal)")
+                .contains("- Mo 02.11.: 2100 / 2330 kcal, 161 g Protein, Gewicht 82,4 kg, Training: Krafttraining 30 min hart (+330 kcal)")
                 .contains("- Di 03.11.: 2400 / 2250 kcal, 120 g Protein, Training: Fußball 70 min (+250 kcal)")
                 .contains("- Mi 04.11.: nichts eingetragen")
                 .contains("- Do 05.11.: Pause")
                 .contains("Zusammen: 2 Tage eingetragen, 1 Tage Pause, Ø 2250 / 2290 kcal, Ø 141 g Protein (Ziel an 1 Tagen erreicht), "
-                        + "Freeletics 1×, Fußball ja, Trend 82,5 kg (-0,40 zur Vorwoche), Rate -0,35 kg/Woche")
+                        + "Krafttraining 1×, Fußball ja, Trend 82,5 kg (-0,40 zur Vorwoche), Rate -0,35 kg/Woche")
                 .contains("Vorwochen (neueste zuerst):\n- 26.10.–01.11.: 2 Tage eingetragen")
                 .contains("Taille (cm): 12.10. 97, 02.11. 95,5")
                 .contains("Liegestütze am Stück: noch nicht getestet");

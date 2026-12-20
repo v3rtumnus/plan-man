@@ -4,9 +4,9 @@ import at.v3rtumnus.planman.dao.*;
 import at.v3rtumnus.planman.dto.health.FootballState;
 import at.v3rtumnus.planman.dto.health.TrainingWeek;
 import at.v3rtumnus.planman.dto.health.WeightTrend;
-import at.v3rtumnus.planman.dto.health.ai.ActivityDraft;
 import at.v3rtumnus.planman.entity.UserProfile;
 import at.v3rtumnus.planman.entity.health.*;
+import at.v3rtumnus.planman.fitness.events.TrainingSchedule;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
@@ -32,26 +32,20 @@ public class TrainingService {
     private final HealthDayRepository dayRepository;
     private final UserProfileRepository userProfileRepository;
     private final HealthService healthService;
-    private final ActivityEstimator activityEstimator;
+    private final TrainingSchedule schedule;
     private final Clock clock;
-    private final DayOfWeek footballDay;
     private final int footballMinutes;
-    private final int freeleticsPerWeek;
 
     public TrainingService(WorkoutRepository workoutRepository, HealthDayRepository dayRepository, UserProfileRepository userProfileRepository,
-                           HealthService healthService, ActivityEstimator activityEstimator, Clock clock,
-                           @Value("${planman.health.football-day:TUESDAY}") DayOfWeek footballDay,
-                           @Value("${planman.health.football-minutes:70}") int footballMinutes,
-                           @Value("${planman.health.freeletics-per-week:2}") int freeleticsPerWeek) {
+                           HealthService healthService, TrainingSchedule schedule, Clock clock,
+                           @Value("${planman.health.football-minutes:70}") int footballMinutes) {
         this.workoutRepository = workoutRepository;
         this.dayRepository = dayRepository;
         this.userProfileRepository = userProfileRepository;
         this.healthService = healthService;
-        this.activityEstimator = activityEstimator;
+        this.schedule = schedule;
         this.clock = clock;
-        this.footballDay = footballDay;
         this.footballMinutes = footballMinutes;
-        this.freeleticsPerWeek = freeleticsPerWeek;
     }
 
     public LocalDate today() {
@@ -60,10 +54,6 @@ public class TrainingService {
 
     public int footballMinutes() {
         return footballMinutes;
-    }
-
-    public boolean aiAvailable() {
-        return activityEstimator.available();
     }
 
     // --- kcal ---
@@ -95,63 +85,7 @@ public class TrainingService {
         return trend.latestKg() != null ? trend.latestKg() : DEFAULT_BODY_WEIGHT_KG;
     }
 
-    /** Preview for the chips: what a Freeletics session would add. */
-    public int freeleticsBonus(int minutes, Intensity intensity) {
-        return netKcal(WorkoutType.FREELETICS.met(intensity), bodyWeightKg(), minutes);
-    }
-
     // --- logging ---
-
-    @Transactional
-    public Workout logFreeletics(int minutes, Intensity intensity) {
-        return logFreeletics(healthService.today(), minutes, intensity);
-    }
-
-    @Transactional
-    public Workout logFreeletics(LocalDate date, int minutes, Intensity intensity) {
-        checkMinutes(minutes);
-        double met = WorkoutType.FREELETICS.met(intensity);
-        BigDecimal kg = bodyWeightKg();
-        return save(date, WorkoutType.FREELETICS, null, minutes, intensity, met,
-                grossKcal(met, kg, minutes), netKcal(met, kg, minutes), KcalSource.MET);
-    }
-
-    @Transactional
-    public Workout logActivity(WorkoutType type, int minutes) {
-        return logActivity(healthService.today(), type, minutes);
-    }
-
-    @Transactional
-    public Workout logActivity(LocalDate date, WorkoutType type, int minutes) {
-        if (type != WorkoutType.WALK && type != WorkoutType.CYCLING) {
-            throw new IllegalArgumentException("Nur Gehen oder Rad");
-        }
-        checkMinutes(minutes);
-        double met = type.met(null);
-        BigDecimal kg = bodyWeightKg();
-        return save(date, type, null, minutes, null, met, grossKcal(met, kg, minutes), netKcal(met, kg, minutes), KcalSource.MET);
-    }
-
-    /** "Etwas anderes": the model picks title and MET; minutes from the form, else from the sentence. */
-    @Transactional
-    public Workout logOther(String description, Integer minutes) {
-        return logOther(healthService.today(), description, minutes);
-    }
-
-    @Transactional
-    public Workout logOther(LocalDate date, String description, Integer minutes) {
-        checkDate(date);
-        ActivityDraft draft = activityEstimator.estimate(description);
-        int duration = minutes != null && minutes > 0 ? minutes : draft.durationMin();
-        if (duration <= 0) {
-            throw new IllegalArgumentException("Wie lange? Bitte die Dauer in Minuten eintragen.");
-        }
-        checkMinutes(duration);
-        BigDecimal kg = bodyWeightKg();
-        String title = draft.title() == null || draft.title().isBlank() ? description.trim() : draft.title().trim();
-        return save(date, WorkoutType.OTHER, title.length() > 255 ? title.substring(0, 255) : title, duration, null,
-                draft.met(), grossKcal(draft.met(), kg, duration), netKcal(draft.met(), kg, duration), KcalSource.AI);
-    }
 
     /** Football adds the goal's flat bonus: the daily burn already assumes two-thirds of it. */
     @Transactional
@@ -236,12 +170,6 @@ public class TrainingService {
         }
     }
 
-    private static void checkMinutes(int minutes) {
-        if (minutes < 1 || minutes > 600) {
-            throw new IllegalArgumentException("Bitte eine Dauer zwischen 1 und 600 Minuten angeben");
-        }
-    }
-
     // --- reading ---
 
     public List<Workout> recent() {
@@ -252,7 +180,7 @@ public class TrainingService {
         return workoutRepository.findByUserUsernameAndDoneOnOrderByCreatedAtAsc(username(), date);
     }
 
-    /** The football card on Heute: asked on the football weekday, shown any day once answered. */
+    /** The football card on Heute: asked when the training schedule plans football, shown any day once answered. */
     public FootballState footballState(LocalDate date) {
         boolean played = workoutsOn(date).stream().anyMatch(w -> w.getType() == WorkoutType.FOOTBALL);
         if (played) {
@@ -263,21 +191,24 @@ public class TrainingService {
         if (cancelled) {
             return FootballState.CANCELLED;
         }
-        return date.getDayOfWeek() == footballDay ? FootballState.OPEN : FootballState.NOT_ASKED;
+        return schedule.footballPlanned(username(), date) ? FootballState.OPEN : FootballState.NOT_ASKED;
     }
 
+    /** Sessions from the training app (strength and the football replacement) and football, Monday to Sunday. */
     public TrainingWeek week() {
+        String user = username();
         LocalDate today = healthService.today();
         LocalDate monday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
         List<Workout> workouts = workoutRepository.findByUserUsernameAndDoneOnBetweenOrderByDoneOnAscCreatedAtAsc(
-                username(), monday, monday.plusDays(6));
-        int freeletics = (int) workouts.stream().filter(w -> w.getType() == WorkoutType.FREELETICS).count();
-        boolean football = workouts.stream().anyMatch(w -> w.getType() == WorkoutType.FOOTBALL);
-        LocalDate footballDate = monday.plusDays(footballDay.getValue() - 1L);
-        boolean cancelled = !football && dayRepository.findByUserUsernameAndDate(username(), footballDate)
-                .map(HealthDay::isFootballCancelled).orElse(false);
-        return new TrainingWeek(freeletics, freeleticsPerWeek,
-                football ? FootballState.PLAYED : cancelled ? FootballState.CANCELLED : FootballState.OPEN);
+                user, monday, monday.plusDays(6));
+        int sessions = (int) workouts.stream().filter(w -> w.getType().fromTrainingApp()).count();
+        boolean played = workouts.stream().anyMatch(w -> w.getType() == WorkoutType.FOOTBALL);
+        boolean cancelled = !played && dayRepository.findByUserUsernameAndDateBetween(user, monday, monday.plusDays(6))
+                .stream().anyMatch(HealthDay::isFootballCancelled);
+        boolean planned = monday.datesUntil(monday.plusDays(7)).anyMatch(d -> schedule.footballPlanned(user, d));
+        FootballState football = played ? FootballState.PLAYED : cancelled ? FootballState.CANCELLED
+                : planned ? FootballState.OPEN : FootballState.NOT_ASKED;
+        return new TrainingWeek(sessions, schedule.targetPerWeek(user), football);
     }
 
     private String username() {

@@ -6,7 +6,6 @@ import at.v3rtumnus.planman.entity.health.Intensity;
 import at.v3rtumnus.planman.entity.health.Workout;
 import at.v3rtumnus.planman.entity.health.WorkoutType;
 import at.v3rtumnus.planman.service.PlanManUserDetailsService;
-import at.v3rtumnus.planman.service.health.AiRequestException;
 import at.v3rtumnus.planman.service.health.TrainingService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -23,6 +22,7 @@ import java.time.LocalDate;
 import java.util.List;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -62,27 +62,26 @@ class TrainingControllerTest {
     @BeforeEach
     void setUp() {
         when(trainingService.today()).thenReturn(TODAY);
-        when(trainingService.week()).thenReturn(new TrainingWeek(1, 2, FootballState.OPEN));
-        when(trainingService.recent()).thenReturn(List.of(workout(WorkoutType.FREELETICS, null, 35, Intensity.MEDIUM, 290)));
+        when(trainingService.week()).thenReturn(new TrainingWeek(1, 3, FootballState.OPEN));
+        when(trainingService.recent()).thenReturn(List.of(workout(WorkoutType.STRENGTH, null, 35, Intensity.MEDIUM, 290)));
         when(trainingService.footballState(TODAY)).thenReturn(FootballState.OPEN);
         when(trainingService.footballMinutes()).thenReturn(70);
-        when(trainingService.bodyWeightKg()).thenReturn(new BigDecimal("82.6"));
-        when(trainingService.aiAvailable()).thenReturn(true);
     }
 
     @Test
-    void training_rendersWeekChipsFootballAndRecent() throws Exception {
+    void training_rendersWeekFootballAppLinkAndRecent() throws Exception {
         mockMvc.perform(get("/health/training"))
                 .andExpect(status().isOk())
                 .andExpect(view().name("health/training"))
-                .andExpect(content().string(containsString("Diese Woche: Freeletics 1 von 2 · Fußball offen")))
-                .andExpect(content().string(containsString("data-body-kg=\"82.6\"")))
-                .andExpect(content().string(containsString("50 min")))
+                .andExpect(content().string(containsString("Diese Woche: Training 1 von 3 · Fußball offen")))
                 .andExpect(content().string(containsString("70 min gespielt")))
-                .andExpect(content().string(containsString("Freeletics · 35 min · mittel")))
+                .andExpect(content().string(containsString("Kommt aus der Trainings-App")))
+                .andExpect(content().string(containsString("href=\"https://training.altenburger.io\"")))
+                .andExpect(content().string(containsString("Krafttraining · 35 min · mittel")))
                 .andExpect(content().string(containsString("+290 kcal")))
                 .andExpect(content().string(containsString(">Mo<")))
-                .andExpect(content().string(containsString("/resources/js/health-training")))
+                .andExpect(content().string(not(containsString("Freeletics"))))
+                .andExpect(content().string(not(containsString("Etwas anderes"))))
                 .andExpect(content().string(containsString("aria-current=\"page\">Training")));
     }
 
@@ -97,40 +96,11 @@ class TrainingControllerTest {
     }
 
     @Test
-    void freeletics_logsAndShowsBonus() throws Exception {
-        when(trainingService.logFreeletics(TODAY, 30, Intensity.MEDIUM)).thenReturn(workout(WorkoutType.FREELETICS, null, 30, Intensity.MEDIUM, 250));
-
+    void removedEntries_areGone() throws Exception {
         mockMvc.perform(post("/health/training/freeletics").param("minutes", "30").param("intensity", "MEDIUM"))
-                .andExpect(redirectedUrl("/health/training"))
-                .andExpect(flash().attribute("successMessage", "Freeletics eingetragen: +250 kcal fürs Tagesziel"));
-    }
-
-    @Test
-    void activity_invalid_showsError() throws Exception {
-        when(trainingService.logActivity(TODAY, WorkoutType.WALK, 0)).thenThrow(new IllegalArgumentException("Bitte eine Dauer"));
-
-        mockMvc.perform(post("/health/training/activity").param("type", "WALK").param("minutes", "0"))
-                .andExpect(flash().attribute("errorMessage", "Bitte eine Dauer"));
-    }
-
-    @Test
-    void other_logsOrKeepsTextOnAiError() throws Exception {
-        when(trainingService.logOther(TODAY, "Tennis", 60)).thenReturn(workout(WorkoutType.OTHER, "Tennis Doppel", 60, null, 330));
-        mockMvc.perform(post("/health/training/other").param("description", "Tennis").param("minutes", "60"))
-                .andExpect(flash().attribute("successMessage", "Tennis Doppel eingetragen: +330 kcal fürs Tagesziel"));
-
-        when(trainingService.logOther(eq(TODAY), eq("Golf"), isNull()))
-                .thenThrow(new AiRequestException(AiRequestException.Reason.BILLING, "Guthaben aufgebraucht", null));
-        mockMvc.perform(post("/health/training/other").param("description", "Golf"))
-                .andExpect(redirectedUrl("/health/training"))
-                .andExpect(flash().attribute("errorMessage", "Guthaben aufgebraucht"))
-                .andExpect(flash().attribute("otherDescription", "Golf"));
-
-        when(trainingService.logOther(eq(TODAY), eq("Skitag"), isNull()))
-                .thenThrow(new IllegalArgumentException("Wie lange? Bitte die Dauer in Minuten eintragen."));
-        mockMvc.perform(post("/health/training/other").param("description", "Skitag"))
-                .andExpect(flash().attribute("errorMessage", "Wie lange? Bitte die Dauer in Minuten eintragen."))
-                .andExpect(flash().attribute("otherDescription", "Skitag"));
+                .andExpect(status().is4xxClientError());
+        mockMvc.perform(post("/health/training/other").param("description", "Tennis"))
+                .andExpect(status().is4xxClientError());
     }
 
     @Test
@@ -162,11 +132,6 @@ class TrainingControllerTest {
                 .andExpect(content().string(containsString("Nachtragen für")))
                 .andExpect(content().string(containsString("An diesem Tag 70 min eingetragen")))
                 .andExpect(content().string(containsString("name=\"date\" value=\"" + past + "\"")));
-
-        when(trainingService.logFreeletics(past, 30, Intensity.MEDIUM)).thenReturn(workout(WorkoutType.FREELETICS, null, 30, Intensity.MEDIUM, 250));
-        mockMvc.perform(post("/health/training/freeletics").param("minutes", "30").param("intensity", "MEDIUM")
-                        .param("date", past.toString()))
-                .andExpect(redirectedUrl("/health/training?date=" + past));
 
         when(trainingService.logFootball(past)).thenReturn(workout(WorkoutType.FOOTBALL, null, 70, Intensity.MEDIUM, 0));
         mockMvc.perform(post("/health/training/football").param("answer", "played").param("returnTo", "/health")

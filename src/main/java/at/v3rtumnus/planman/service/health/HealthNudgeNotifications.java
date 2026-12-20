@@ -7,6 +7,7 @@ import at.v3rtumnus.planman.dao.HealthPauseRepository;
 import at.v3rtumnus.planman.dao.NotificationRepository;
 import at.v3rtumnus.planman.dao.WorkoutRepository;
 import at.v3rtumnus.planman.dto.notification.NotificationAction;
+import at.v3rtumnus.planman.fitness.events.TrainingSchedule;
 import at.v3rtumnus.planman.entity.health.BodyMeasurement;
 import at.v3rtumnus.planman.entity.health.HealthDay;
 import at.v3rtumnus.planman.entity.health.HealthGoal;
@@ -95,7 +96,7 @@ public final class HealthNudgeNotifications {
         }
     }
 
-    /** Football weekday, from {@code hour} (default 22): "Fußball heute?" with Gespielt / Fällt aus. */
+    /** Football day of the training schedule, from {@code hour} (default 22): "Fußball heute?" with Gespielt / Fällt aus. */
     @Component
     @RequiredArgsConstructor
     public static class FootballEvaluator implements NotificationEvaluator {
@@ -103,8 +104,7 @@ public final class HealthNudgeNotifications {
         private final Nudges nudges;
         private final HealthDayRepository days;
         private final WorkoutRepository workouts;
-        @Value("${planman.health.football-day:TUESDAY}")
-        private DayOfWeek footballDay = DayOfWeek.TUESDAY;
+        private final TrainingSchedule schedule;
 
         @Override
         public String ruleType() {
@@ -114,13 +114,13 @@ public final class HealthNudgeNotifications {
         @Override
         public List<NotificationCandidate> evaluate(NotificationRule rule) {
             LocalDate today = nudges.today();
-            if (today.getDayOfWeek() != footballDay) {
-                return List.of();
-            }
             int hour = RuleParameters.parse(rule.getParametersJson()).integer("hour", 22);
             String key = "football-" + today;
             List<NotificationCandidate> candidates = new ArrayList<>();
             for (String username : nudges.activeUsers()) {
+                if (!schedule.footballPlanned(username, today)) {
+                    continue;
+                }
                 boolean cancelled = days.findByUserUsernameAndDate(username, today).map(HealthDay::isFootballCancelled).orElse(false);
                 boolean played = workouts.findByUserUsernameAndDoneOnOrderByCreatedAtAsc(username, today).stream()
                         .anyMatch(w -> w.getType() == WorkoutType.FOOTBALL);

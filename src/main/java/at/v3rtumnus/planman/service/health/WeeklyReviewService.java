@@ -212,7 +212,7 @@ public class WeeklyReviewService {
         review.setProteinAvgG(week.proteinAvgG());
         review.setProteinTargetG(week.proteinTargetG());
         review.setProteinDays(week.proteinDays());
-        review.setFreeleticsSessions(week.freeleticsSessions());
+        review.setTrainingSessions(week.trainingSessions());
         review.setFootballPlayed(week.footballPlayed());
         review.setTrainingKcal(week.trainingKcal());
         review.setWeightTrendKg(week.weightTrendKg());

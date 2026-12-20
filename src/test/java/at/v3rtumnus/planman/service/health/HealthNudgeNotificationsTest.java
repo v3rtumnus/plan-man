@@ -64,7 +64,8 @@ class HealthNudgeNotificationsTest {
     // --- football
 
     private HealthNudgeNotifications.FootballEvaluator football(LocalDateTime at) {
-        return new HealthNudgeNotifications.FootballEvaluator(nudges(at), days, workouts);
+        return new HealthNudgeNotifications.FootballEvaluator(nudges(at), days, workouts,
+                new TuesdaySchedule());
     }
 
     @Test

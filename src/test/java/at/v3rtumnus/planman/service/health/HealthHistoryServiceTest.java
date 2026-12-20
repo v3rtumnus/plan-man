@@ -132,7 +132,7 @@ class HealthHistoryServiceTest {
         return m;
     }
 
-    /** A typical week: 5 logged days, a pause on Saturday, Freeletics twice, football on Tuesday. */
+    /** A typical week: 5 logged days, a pause on Saturday, two training-app sessions, football on Tuesday. */
     void typicalWeek() {
         goalRepository.save(goal(michael, MONDAY.minusWeeks(4), null, 2000));
         int[] kcal = {1900, 2300, 2050, 1800, 2100};
@@ -142,9 +142,9 @@ class HealthHistoryServiceTest {
             mealRepository.save(meal(michael, MONDAY.plusDays(i), 500, new BigDecimal(protein[i]).subtract(new BigDecimal("40")).toPlainString()));
         }
         mealRepository.save(meal(em.find(UserProfile.class, "other"), MONDAY, 5000, "10"));
-        workoutRepository.save(workout(michael, MONDAY, WorkoutType.FREELETICS, 250));
+        workoutRepository.save(workout(michael, MONDAY, WorkoutType.STRENGTH, 250));
         workoutRepository.save(workout(michael, MONDAY.plusDays(1), WorkoutType.FOOTBALL, 250));
-        workoutRepository.save(workout(michael, MONDAY.plusDays(3), WorkoutType.FREELETICS, 300));
+        workoutRepository.save(workout(michael, MONDAY.plusDays(3), WorkoutType.INTERVALS, 300));
         HealthPause pause = new HealthPause();
         pause.setUser(michael);
         pause.setStartDate(MONDAY.plusDays(5));
@@ -231,7 +231,7 @@ class HealthHistoryServiceTest {
         assertThat(week.proteinAvgG()).isEqualByComparingTo("153.2");
         assertThat(week.proteinTargetG()).isEqualTo(160);
         assertThat(week.proteinDays()).isEqualTo(3);
-        assertThat(week.freeleticsSessions()).isEqualTo(2);
+        assertThat(week.trainingSessions()).isEqualTo(2);
         assertThat(week.footballPlayed()).isTrue();
         assertThat(week.trainingKcal()).isEqualTo(800);
         assertThat(week.weightTrendKg()).isEqualByComparingTo("82.5");

@@ -13,11 +13,9 @@ public class AiMetricsInitializer {
     public AiMetricsInitializer(AnthropicGateway gateway,
                                 @Value("${planman.health.ai.meal-model:claude-sonnet-5-5}") String mealModel,
                                 @Value("${planman.health.ai.compare-model:}") String compareModel,
-                                @Value("${planman.health.ai.activity-model:claude-sonnet-5-5}") String activityModel,
                                 @Value("${planman.health.ai.review-model:claude-opus-5-5}") String reviewModel) {
         gateway.track(mealModel, "meal");
         gateway.track(compareModel, "meal");
-        gateway.track(activityModel, "activity");
         gateway.track(reviewModel, "review");
     }
 }

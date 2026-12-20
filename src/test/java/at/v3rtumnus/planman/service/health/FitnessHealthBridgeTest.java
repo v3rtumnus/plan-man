@@ -80,7 +80,7 @@ class FitnessHealthBridgeTest {
         health = new HealthService(goalRepository, dayRepository, pauseRepository, measurementRepository,
                 userProfileRepository, clock);
         TrainingService training = new TrainingService(workoutRepository, dayRepository, userProfileRepository,
-                health, mock(ActivityEstimator.class), clock, DayOfWeek.TUESDAY, 70, 2);
+                health, new TuesdaySchedule(), clock, 70);
         bridge = new FitnessHealthBridge(workoutRepository, dayRepository, pauseRepository, measurementRepository,
                 userProfileRepository, health, training, clock);
     }

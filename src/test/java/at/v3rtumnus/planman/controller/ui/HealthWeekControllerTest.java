@@ -66,7 +66,7 @@ class HealthWeekControllerTest {
     private static WeekSummary week(LocalDate monday) {
         List<DaySummary> days = new ArrayList<>();
         Workout freeletics = new Workout();
-        freeletics.setType(WorkoutType.FREELETICS);
+        freeletics.setType(WorkoutType.STRENGTH);
         for (int i = 0; i < 7; i++) {
             LocalDate d = monday.plusDays(i);
             boolean logged = i < 2;
@@ -95,7 +95,7 @@ class HealthWeekControllerTest {
                 .andExpect(content().string(containsString("2.100")))
                 .andExpect(content().string(containsString("Ziel Ø 2.125")))
                 .andExpect(content().string(containsString("1 von 2")))
-                .andExpect(content().string(containsString("Freeletics 1×")))
+                .andExpect(content().string(containsString("Krafttraining 1×")))
                 .andExpect(content().string(containsString("-0,3 kg zur Vorwoche")))
                 .andExpect(content().string(containsString(" / 2.250")))
                 .andExpect(content().string(containsString("health-bar-over")))

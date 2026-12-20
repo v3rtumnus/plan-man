@@ -32,7 +32,8 @@ class HealthSchemaTest {
      * Columns as created by the health changelogs 1_33–1_35 (1_33/1_34 checked against MariaDB on
      * 2026-11-08; 1_35 adds workout and health_day.football_cancelled and drops
      * health_goal.freeletics_bonus_kcal; 1_36 drops exercise and exercise_weight again; 1_42 drops
-     * health_day.resting_hr and sleep_minutes; 1_44 drops food; 1_46 adds workout.fitness_session_id).
+     * health_day.resting_hr and sleep_minutes; 1_44 drops food; 1_46 adds workout.fitness_session_id; 1_55 adds
+     * weekly_review.training_sessions, and freeletics_sessions stays in the table with default 0, unmapped).
      */
     private static final Map<String, Set<String>> CHANGELOG = Map.of(
             "health_day", Set.of("id", "user_profile_id", "day_date", "health_goal_id", "kcal_target", "protein_target_g",
@@ -53,7 +54,7 @@ class HealthSchemaTest {
                     "protein_per_100g", "carbs_per_100g", "fat_per_100g", "portion_hint"),
             // 1_38
             "weekly_review", Set.of("id", "user_profile_id", "week_start", "logged_days", "paused_days", "kcal_avg",
-                    "kcal_target_avg", "protein_avg_g", "protein_target_g", "protein_days", "freeletics_sessions",
+                    "kcal_target_avg", "protein_avg_g", "protein_target_g", "protein_days", "training_sessions",
                     "football_played", "training_kcal", "weight_trend_kg", "weight_change_kg", "weekly_rate_kg", "waist_cm",
                     "waist_change_cm", "push_ups", "goal_check", "goal_status", "headline", "feedback", "goal_reason",
                     "proposed_kcal_target", "proposed_protein_target_g", "proposed_target_date", "proposal_reason",

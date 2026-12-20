@@ -58,7 +58,7 @@
                 <div class="col-6">
                     <a class="card health-tile h-100 mb-0" th:href="@{/health/training}"><div class="card-body pt-3 pb-3">
                         <div class="small text-muted">Training</div>
-                        <div class="health-tile-value" th:text="'Freeletics ' + ${week.freeleticsSessions} + '×'">Freeletics 2×</div>
+                        <div class="health-tile-value" th:text="'Krafttraining ' + ${week.trainingSessions} + '×'">Krafttraining 2×</div>
                         <div class="small text-muted" th:text="${week.footballPlayed} ? 'Fußball gespielt' : 'kein Fußball'">Fußball gespielt</div>
                     </div></a>
                 </div>
@@ -93,7 +93,7 @@
                                 · <span class="health-protein" th:classappend="${d.proteinReached()} ? 'fw-semibold'"
                                         th:text="${#numbers.formatDecimal(d.proteinG, 1, 0)} + ' g'">142 g</span>
                             </th:block>
-                            <span class="text-muted" th:each="w : ${d.workouts}" th:text="' · ' + ${w.label()}"> · Freeletics</span>
+                            <span class="text-muted" th:each="w : ${d.workouts}" th:text="' · ' + ${w.label()}"> · Krafttraining</span>
                         </span>
                         <span class="small text-muted text-nowrap" th:text="${d.weightKg != null} ? ${#numbers.formatDecimal(d.weightKg, 1, 'POINT', 1, 'COMMA')} + ' kg' : ''">82,6 kg</span>
                         <div class="progress health-bar" role="progressbar" th:if="${!d.paused and d.meals > 0 and d.kcalTarget() != null}"

@@ -55,8 +55,9 @@ public class WeeklyReview {
     @Column(name = "PROTEIN_DAYS")
     private int proteinDays;
 
-    @Column(name = "FREELETICS_SESSIONS")
-    private int freeleticsSessions;
+    /** Sessions of the training app (D20; the old FREELETICS_SESSIONS column is no longer written). */
+    @Column(name = "TRAINING_SESSIONS")
+    private int trainingSessions;
 
     @Column(name = "FOOTBALL_PLAYED")
     private boolean footballPlayed;

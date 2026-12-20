@@ -69,7 +69,7 @@ public class AnthropicGateway {
     }
 
     /**
-     * @param purpose metrics tag, e.g. "meal" or "activity"
+     * @param purpose metrics tag, e.g. "meal" or "review"
      */
     public <T> Response<T> structured(String model, String purpose, String system, List<ContentBlockParam> content,
                                       Class<T> type) {

@@ -108,7 +108,7 @@ public class HealthHistoryService {
         int proteinDays = (int) logged.stream().filter(DaySummary::proteinReached).count();
 
         List<Workout> workouts = days.stream().flatMap(d -> d.workouts().stream()).toList();
-        int freeletics = (int) workouts.stream().filter(w -> w.getType() == WorkoutType.FREELETICS).count();
+        int trainingSessions = (int) workouts.stream().filter(w -> w.getType().fromTrainingApp()).count();
         boolean football = workouts.stream().anyMatch(w -> w.getType() == WorkoutType.FOOTBALL);
         int trainingKcal = workouts.stream().mapToInt(Workout::getBonusKcal).sum();
 
@@ -136,7 +136,7 @@ public class HealthHistoryService {
                 .orElse(null);
 
         return new WeekSummary(monday, days, logged.size(), pausedDays, kcalAvg, kcalTargetAvg, proteinAvg,
-                proteinTarget, proteinDays, freeletics, football, trainingKcal, trendEnd, change, rate,
+                proteinTarget, proteinDays, trainingSessions, football, trainingKcal, trendEnd, change, rate,
                 waistNow, waistChange, pushUps);
     }
 
