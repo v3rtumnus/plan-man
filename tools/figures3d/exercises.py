@@ -293,6 +293,22 @@ def single_leg_box_squat(fig):
     return {"marks": rep(fig, p(0), p(1))}
 
 
+@ex("sit-to-stand", azimuth=70, elevation=8)
+def sit_to_stand(fig):
+    """1-min sit-to-stand (Strassmann 2013): hands on the hips, feet hip-width, full knee extension at the top."""
+    F.chair((0, 0.10, 0))
+    def p(up):
+        if up:
+            q = fig.pose().body(pelvis=(0, -0.17, PELVIS_STAND - 0.008), rot=(2, 0, 0))
+        else:
+            q = fig.pose().body(pelvis=(0, 0.11, 0.565), rot=(18, 0, 0))
+        for s, x in F.SIDES:
+            q.foot(s, (0.12 * x, -0.21, fig.ankle_z), toes=(0.1 * x, -1, 0), sole=(0, 0, -1),
+                   knee=(0.12 * x, -1, 0.3 if not up else 0))
+        return hands_on_hips(q).done()
+    return {"marks": rep(fig, p(False), p(True), to_end=1.0, back=1.0)}
+
+
 @ex("step-up", kind="alt", azimuth=66, elevation=8)
 def step_up(fig):
     h = 0.18

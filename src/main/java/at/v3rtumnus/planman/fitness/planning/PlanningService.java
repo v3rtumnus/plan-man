@@ -2,6 +2,7 @@ package at.v3rtumnus.planman.fitness.planning;
 
 import jakarta.persistence.EntityManager;
 import at.v3rtumnus.planman.fitness.FitnessProblem;
+import at.v3rtumnus.planman.fitness.norms.Sex;
 import at.v3rtumnus.planman.fitness.catalog.EngineCatalogService;
 import at.v3rtumnus.planman.fitness.engine.Catalog;
 import at.v3rtumnus.planman.fitness.engine.Engine;
@@ -228,12 +229,49 @@ public class PlanningService {
         ScheduleSettings settings = settings(user);
         PlanBlock block = blockRepository.findFirstByUserProfileIdAndStatusOrderByNumberDesc(user,
                 BlockStatus.ACTIVE).orElse(null);
+        FitnessProfile profile = profileRepository.findById(user).orElse(null);
         EngineInput input = new EngineInput(snapshot.catalog(), gear, schedulerSettings(settings),
                 calendar(user, settings, today), history(user, block), trainingBlock(block),
                 templates(snapshot, block), states(user, snapshot), painFlags(user, snapshot),
                 unlocked(user, snapshot), trackRungs(user, snapshot),
-                profileRepository.findById(user).map(FitnessProfile::getPushUpMax).orElse(null));
+                profile == null ? null : profile.getPushUpMax(), comparison(profile));
         return new Context(user, today, snapshot, gear, input, block, settings);
+    }
+
+    /** The comparison tests run once birth date and sex are set (D21). */
+    public static EngineInput.Comparison comparison(FitnessProfile profile) {
+        return profile == null || profile.getBirthDate() == null || profile.getSex() == null ? null
+                : new EngineInput.Comparison(profile.getPushUpTestedOn(), profile.getSitToStandTestedOn());
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<FitnessProfile> profile(String user) {
+        return profileRepository.findById(user);
+    }
+
+    /** Birth date and sex on Einstellungen; the queue gets the comparison tests on its next refresh. */
+    @Transactional
+    public void saveProfile(String user, LocalDate birthDate, Sex sex) {
+        LocalDate today = today();
+        if (birthDate == null || sex == null) {
+            throw new IllegalArgumentException("Geburtsdatum und Geschlecht angeben.");
+        }
+        if (birthDate.isAfter(today.minusYears(15)) || birthDate.isBefore(today.minusYears(100))) {
+            throw new IllegalArgumentException("Geburtsdatum prüfen.");
+        }
+        FitnessProfile profile = profileOf(user);
+        profile.setBirthDate(birthDate);
+        profile.setSex(sex);
+        profileRepository.save(profile);
+        log.info("Fitness profile of {}: birth date and sex saved", user);
+    }
+
+    private FitnessProfile profileOf(String user) {
+        return profileRepository.findById(user).orElseGet(() -> {
+            FitnessProfile created = new FitnessProfile();
+            created.setUserProfileId(user);
+            return created;
+        });
     }
 
     static Scheduler.Settings schedulerSettings(ScheduleSettings s) {
@@ -642,14 +680,16 @@ public class PlanningService {
                 trackStateRepository.save(track);
             }
         });
-        if (outcome.pushUpTested() != null) {
-            FitnessProfile profile = profileRepository.findById(user).orElseGet(() -> {
-                FitnessProfile created = new FitnessProfile();
-                created.setUserProfileId(user);
-                return created;
-            });
-            profile.setPushUpMax(outcome.pushUpTested());
-            profile.setPushUpTestedOn(date);
+        if (outcome.pushUpTested() != null || outcome.sitToStandTested() != null) {
+            FitnessProfile profile = profileOf(user);
+            if (outcome.pushUpTested() != null) {
+                profile.setPushUpMax(outcome.pushUpTested());
+                profile.setPushUpTestedOn(date);
+            }
+            if (outcome.sitToStandTested() != null) {
+                profile.setSitToStand(outcome.sitToStandTested());
+                profile.setSitToStandTestedOn(date);
+            }
             profileRepository.save(profile);
         }
         LocalDateTime now = now();

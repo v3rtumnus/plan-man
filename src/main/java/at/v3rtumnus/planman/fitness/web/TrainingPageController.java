@@ -2,17 +2,22 @@ package at.v3rtumnus.planman.fitness.web;
 
 import at.v3rtumnus.planman.conf.CurrentUser;
 import at.v3rtumnus.planman.fitness.catalog.CatalogService;
-import at.v3rtumnus.planman.fitness.catalog.EquipmentService;
 import at.v3rtumnus.planman.fitness.catalog.EquipmentService.BandInput;
+import at.v3rtumnus.planman.fitness.catalog.EquipmentService;
 import at.v3rtumnus.planman.fitness.catalog.dto.ExerciseForm;
-import at.v3rtumnus.planman.fitness.engine.BandHold;
 import at.v3rtumnus.planman.fitness.catalog.entity.Equipment;
 import at.v3rtumnus.planman.fitness.catalog.entity.EquipmentLoadModel;
 import at.v3rtumnus.planman.fitness.catalog.entity.Exercise;
 import at.v3rtumnus.planman.fitness.catalog.entity.FigureReview;
 import at.v3rtumnus.planman.fitness.device.DeviceService;
+import at.v3rtumnus.planman.fitness.engine.BandHold;
+import at.v3rtumnus.planman.fitness.engine.EngineInput;
+import at.v3rtumnus.planman.fitness.norms.NormService;
+import at.v3rtumnus.planman.fitness.norms.NormTest;
+import at.v3rtumnus.planman.fitness.norms.Sex;
 import at.v3rtumnus.planman.fitness.planning.PlanningService;
 import at.v3rtumnus.planman.fitness.planning.Weekdays;
+import at.v3rtumnus.planman.fitness.planning.entity.FitnessProfile;
 import at.v3rtumnus.planman.fitness.planning.entity.ScheduleSettings;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
@@ -28,6 +33,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.math.BigDecimal;
 import java.time.DayOfWeek;
+import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -48,6 +54,7 @@ public class TrainingPageController {
     private final EquipmentService equipmentService;
     private final DeviceService deviceService;
     private final PlanningService planning;
+    private final NormService normService;
     @Value("${planman.fitness.app-url:https://training.altenburger.io}")
     private String appUrl;
 
@@ -59,8 +66,41 @@ public class TrainingPageController {
     @GetMapping("/program")
     public ModelAndView program() {
         ModelAndView mav = new ModelAndView("training/program");
-        mav.addObject("movements", catalogService.program(CurrentUser.require()));
+        String user = CurrentUser.require();
+        mav.addObject("movements", catalogService.program(user));
+        FitnessProfile profile = planning.profile(user).orElse(null);
+        mav.addObject("comparisonReady", PlanningService.comparison(profile) != null);
+        mav.addObject("comparisons", comparisons(profile));
         return mav;
+    }
+
+    /** Vergleich mit der Bevölkerung (D21): the last result of each test, placed in its age group. */
+    public record ComparisonView(String labelDe, Integer value, LocalDate testedOn, LocalDate dueOn,
+                                 NormService.Result result) {
+    }
+
+    private List<ComparisonView> comparisons(FitnessProfile p) {
+        if (p == null) {
+            return List.of();
+        }
+        return List.of(view(p, NormTest.PUSH_UPS, p.getPushUpMax(), p.getPushUpTestedOn()),
+                view(p, NormTest.SIT_TO_STAND, p.getSitToStand(), p.getSitToStandTestedOn()));
+    }
+
+    private ComparisonView view(FitnessProfile p, NormTest test, Integer value, LocalDate testedOn) {
+        NormService.Result result = value == null ? null
+                : normService.compare(test, p.getSex(), p.getBirthDate(), testedOn, value).orElse(null);
+        return new ComparisonView(test.labelDe(), value, testedOn,
+                testedOn == null ? null : testedOn.plusDays(EngineInput.Comparison.DUE_DAYS), result);
+    }
+
+    @PostMapping("/settings/profile")
+    public String saveProfile(@RequestParam(name = "birthDate", required = false)
+                              @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate birthDate,
+                              @RequestParam(name = "sex", required = false) Sex sex,
+                              RedirectAttributes redirect) {
+        String user = CurrentUser.require();
+        return done(redirect, SETTINGS, "Profil gespeichert", () -> planning.saveProfile(user, birthDate, sex));
     }
 
     @GetMapping("/program/exercise/{id}")
@@ -140,6 +180,7 @@ public class TrainingPageController {
                 .map(Weekdays::code).toList());
         mav.addObject("weekdays", TrainingWeekController.weekdays());
         mav.addObject("appUrl", appUrl);
+        mav.addObject("profile", planning.profile(user).orElse(null));
         return mav;
     }
 

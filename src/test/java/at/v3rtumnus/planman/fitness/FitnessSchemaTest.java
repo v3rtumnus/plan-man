@@ -29,7 +29,7 @@ import java.util.stream.Collectors;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Pins the fitness entities to changelogs 1_43, 1_46, 1_48, 1_49 and 1_55 (memory: H2 with Hibernate's own schema hides column-name
+ * Pins the fitness entities to changelogs 1_43, 1_46, 1_48, 1_49, 1_55 and 1_56 (memory: H2 with Hibernate's own schema hides column-name
  * mismatches such as modelB → "modelb"). Hibernate runs with {@code update} on top of Liquibase's tables, so
  * an entity column the changelog lacks shows up as an extra column here. Also checks the catalog seed.
  */
@@ -37,9 +37,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 class FitnessSchemaTest {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
-    /** Catalog (1a), planning and logging (1c), devices (1c), 3D figures (1d), plan versions and booking (D20). */
+    /**
+     * Catalog (1a), planning and logging (1c), devices (1c), 3D figures (1d), plan versions and booking (D20),
+     * population comparison (D21).
+     */
     private static final List<String> CHANGELOGS = List.of("db.changelog_1_43.xml", "db.changelog_1_46.xml",
-            "db.changelog_1_48.xml", "db.changelog_1_49.xml", "db.changelog_1_55.xml");
+            "db.changelog_1_48.xml", "db.changelog_1_49.xml", "db.changelog_1_55.xml", "db.changelog_1_56.xml");
 
     @MockitoBean
     private CacheManager cacheManager;
@@ -56,7 +59,7 @@ class FitnessSchemaTest {
     @Test
     void entityColumnsMatchTheChangelog() throws Exception {
         Map<String, Set<String>> changelog = changelogColumns();
-        assertThat(changelog).hasSize(31);
+        assertThat(changelog).hasSize(32);
         changelog.forEach((table, expected) -> {
             Set<String> actual = jdbc.queryForList(
                             "SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE LOWER(TABLE_NAME) = ?",
@@ -69,7 +72,7 @@ class FitnessSchemaTest {
     @Test
     void seedCatalog() {
         List<Exercise> all = exerciseRepository.findAllByOrderById();
-        assertThat(all).hasSize(62);
+        assertThat(all).hasSize(63);
         assertThat(all.stream().filter(e -> e.getPattern().name().equals("WARMUP"))).hasSize(3);
         assertThat(all.stream().filter(e -> e.getPattern().name().equals("PLYO"))).hasSize(7);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM fitness_track", Integer.class)).isEqualTo(18);
@@ -79,6 +82,25 @@ class FitnessSchemaTest {
         assertThat(all.stream().filter(e -> !owned.containsAll(e.getRequirements())).map(Exercise::getSlug))
                 .containsExactlyInAnyOrder("chin-up", "pull-up", "pallof-press");
         assertThat(variationRepository.findAllByOrderById()).hasSize(81);
+    }
+
+    @Test
+    @DisplayName("1_56: norm tables as published (CSEP-PATH push-ups, Strassmann 2013 sit-to-stand)")
+    void normTables() {
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM fitness_norm WHERE test = 'PUSH_UPS'", Integer.class))
+                .isEqualTo(60);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM fitness_norm WHERE test = 'SIT_TO_STAND'", Integer.class))
+                .isEqualTo(120);
+        assertThat(jdbc.queryForList("SELECT min_value FROM fitness_norm WHERE test = 'PUSH_UPS' AND sex = 'MALE' "
+                + "AND age_from = 40 ORDER BY min_value DESC", Integer.class)).containsExactly(25, 17, 13, 10, 0);
+        assertThat(jdbc.queryForList("SELECT min_value FROM fitness_norm WHERE test = 'SIT_TO_STAND' AND sex = 'MALE' "
+                + "AND age_from = 40 ORDER BY percentile", Integer.class)).containsExactly(25, 37, 45, 53, 69);
+        assertThat(jdbc.queryForList("SELECT min_value FROM fitness_norm WHERE test = 'SIT_TO_STAND' AND sex = 'FEMALE' "
+                + "AND age_from = 75 ORDER BY percentile", Integer.class)).containsExactly(13, 22, 27, 30, 43);
+        Exercise sitToStand = exerciseRepository.findAllByOrderById().stream()
+                .filter(e -> e.getSlug().equals("sit-to-stand")).findFirst().orElseThrow();
+        assertThat(sitToStand.getRequirements()).containsExactly("CHAIR");
+        assertThat(sitToStand.getTrack()).isNull();
     }
 
     @Test

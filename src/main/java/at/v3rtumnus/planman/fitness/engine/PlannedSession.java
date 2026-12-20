@@ -24,7 +24,7 @@ public record PlannedSession(int sequenceNo, SessionKind kind, String templateCo
 
     public enum NoticeKind {
         FOOTBALL_TOMORROW, FOOTBALL_YESTERDAY, PAIN_REGRESSION, DELOAD, REENTRY, CALIBRATION, PUSHUP_TEST, ASSESSMENT,
-        REPLACEMENT
+        REPLACEMENT, COMPARISON
     }
 
     public record Notice(NoticeKind kind, String textDe) {

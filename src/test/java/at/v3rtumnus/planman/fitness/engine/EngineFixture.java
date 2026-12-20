@@ -30,7 +30,8 @@ final class EngineFixture {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
     /** Changesets after 1_43 that add or replace catalog rows in their own folder. */
-    private static final List<String> LATER_SEEDS = List.of("1_45/", "1_51/", "1_52/", "1_53/", "1_54/");
+    private static final List<String> LATER_SEEDS = List.of("1_45/", "1_51/", "1_52/", "1_53/", "1_54/",
+            "1_56/");
     /** Key per file: a later row replaces the earlier rows with the same key (requirements: all of the exercise). */
     private static final Map<String, String> KEYS = Map.of("exercise.csv", "id", "track.csv", "code",
             "capability.csv", "code", "exercise_requirement.csv", "exercise_id");
@@ -149,6 +150,7 @@ final class EngineFixture {
         Map<String, String> trackRungs = new HashMap<>(Map.of("PULLDOWN", "band-overhead-pulldown",
                 "PUSH_UP", "push-up", "SHOULDER_ROTATION", "band-external-rotation"));
         Integer pushUpMax = 15;
+        EngineInput.Comparison comparison;
 
         In state(ExerciseState state) {
             states.put(state.exercise(), state);
@@ -157,7 +159,7 @@ final class EngineFixture {
 
         EngineInput build() {
             return new EngineInput(CATALOG, gear, settings, calendar, history, block, templates, states, painFlags,
-                    unlocked, trackRungs, pushUpMax);
+                    unlocked, trackRungs, pushUpMax, comparison);
         }
     }
 

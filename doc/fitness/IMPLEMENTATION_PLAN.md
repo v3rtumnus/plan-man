@@ -274,6 +274,26 @@ log 201 → same log 200 → week → upcoming; workout booked).
 - App: the log sheet has no RIR (rep sets) or reserve (holds) preselected on an exercise's first set; later sets
   start from the last answer; *Speichern* needs the answer.
 
+### Population comparison: as built (D21)
+
+- Changelog 1_56: `fitness_profile.birth_date`, `sex`, `sit_to_stand`, `sit_to_stand_tested_on`; `fitness_norm`
+  (`test`, `sex`, `age_from`, `age_to`, `category` or `percentile`, `min_value`) seeded from `fitness/1_56/norm.csv`:
+  `PUSH_UPS` = CSEP-PATH health benefit ratings (least reps per category; men standard push-ups, the women's rows are
+  knee push-ups), `SIT_TO_STAND` = Strassmann 2013, Table 2 (reps at the 2.5th, 25th, 50th, 75th and 97.5th
+  percentile). Exercise 63 `sit-to-stand` (*Aufstehen vom Stuhl (1 min)*, chair, no track, own 3D figure).
+- Engine: `EngineInput.comparison` holds the dates of the last tests; null (no tests) while birth date or sex is
+  missing. `SessionGenerator.comparisonTests` puts one *Vergleichstest* block per test after the jumps of a regular
+  session when a test is 28 days old or never ran; a test 21 days old joins, so both stay together. Not on re-entry.
+  Each test is a `MAX_REPS` assessment protocol (sit-to-stand with `targetSeconds` 60); `Engine.applyLog` records
+  the reps (`pushUpTested`, `sitToStandTested`) without exercise state. A push-up result also updates `pushUpMax`
+  (track unlocks) and goes to `body_measurement` as before; a skipped test stays due.
+- plan-man: `NormService` places a result in its group: push-ups by category (none for women, the test is the
+  standard push-up), sit-to-stand by percentile, linear between the published ones. *Einstellungen* has birth date
+  and sex; *Programm* shows the last results with group, rating, source and the next due date; the log result adds
+  a line *Vergleich: …*; *Quellen* lists both papers.
+- App: a `MAX_REPS` set with `targetSeconds` shows *max. Wdh. in 60 s*, a *1 Minute starten* button and a countdown
+  with a signal at the end; the reps are entered in the log sheet.
+
 ### First use (end of phase 1e)
 
 1. Equipment delivered: enter band colours and values, check the dumbbell steps and *Zu Hause* (*Einstellungen*).
@@ -312,7 +332,7 @@ log 201 → same log 200 → week → upcoming; workout booked).
 | D19 | Coach review | Decided 2026-12-20 after a coach-style review of plan and assessment. **Goblet squat and RDL 8–15 reps** (one dumbbell step is 12–18 %: in 10–12 a load step overshoots the range). **Assessment ramp:** sets of `rep_min` reps (short, so the ramp does not tire before the working weight), ladder of 10 steps (8 → 24 kg), up to 5 sets, `RIR ≥ 6 → +3 steps`; push-up test first in *Einstufung B* (before the shoulder press tires the arms); external rotation 1 set. **Calves:** track *Waden* (stair step: both legs → one leg → one leg with a dumbbell), a small extra superset in Plan B (B is the shorter plan). **Warm-up for the legs:** squats, leg swings, the band items and a warm-up set of the first exercise (its working load, 5 reps); arm circles and the hip flexor stretch dropped. **Jump block** at the start of A and B (the user's wish: football must not be the only jump and landing training): A squat jumps, B lateral bounds, each landing held, 2 rounds at `rep_min`, 45 s rest, no progression. At 30 minutes the time cap then takes the third round of both main supersets of Plan B (35 minutes keep them). **Day after football:** the hamstring and adductor work (tracks NORDIC, ADDUCTOR) one round less, RIR ≥ 3, no progression. **Football replacement** (*Ersatz Fußball*): offered on the football day when football does not take place (*Fällt aus* or the week switched off): jumps with held landings and a circuit of 30 s intervals, ≈ 25 min, outside the A/B rotation, no progression, booked as an `INTERVALS` workout. |
 | D19b | Abs in Plan A | Decided 2026-12-20 after the user's first session: Plan A had no front core work (B has the dead bug, A's Copenhagen plank covers the obliques). Track *Bauch* (`CORE_FRONT`): reverse crunch (8–15) → hollow hold (20–40 s) → hollow rocks (10–20), a single block of 2 rounds in A; lower back pain covers the track. Sit-ups left out (spinal flexion under load, little carry-over). The floor press setup tells how to get the dumbbells into position. The new-exercise notice names what to check by load model (*Gewicht*, *Band*, *Wiederholungen*, *Haltezeit*). |
 | D20 | Review fixes | Decided 2026-12-20 after the review of the health and training parts. A lighter dose (pain flag, re-entry) keeps the stored load; a log is judged against the plan version the app played; finishes in the future are rejected and the booked workout is capped at twice the estimate (≥ 30 min); failed workout bookings are retried; the football weekday and the weekly target come from the training schedule; **more than 21 days off → Einstufung A and B again** (B recalibrates the untested plan exercises one step lighter); the log sheet preselects no RIR (and no hold reserve) on the first set of an exercise; health's *Training* keeps football and the app's sessions only (Freeletics, walks, cycling, *Sonstiges* removed). |
-| D21 | Population comparison (planned) | Decided 2026-12-20: no trusted norms exist for single dumbbell or band exercises, so two standard tests are compared by age group and sex: push-ups to failure (CSEP-PATH, Canadian adults 20–69, 5 categories) and the 1-minute sit-to-stand on the chair (Strassmann et al. 2013, 6,926 Swiss adults, percentiles by 5-year group). A 3-minute test at the start of the first session every 4 weeks; birth year and sex on *Einstellungen*; results on *Fortschritt*. No hand grip test (needs a dynamometer). |
+| D21 | Population comparison | Decided 2026-12-20: no trusted norms exist for single dumbbell or band exercises, so two standard tests are compared by age group and sex: push-ups to failure (CSEP-PATH 2019, Canadian adults 15–69, 5 categories) and the 1-minute sit-to-stand on the chair (Strassmann et al. 2013, 6,926 Swiss adults, percentiles by 5-year group, 20–79). Every 4 weeks a *Vergleichstest* block in a regular session; birth date and sex on *Einstellungen*; results on *Programm* (later *Fortschritt*) and in the app after the session. No hand grip test (needs a dynamometer). Built as described in *Population comparison: as built (D21)*. |
 
 Relation to earlier decisions (`/opt/appl/plans/DISMISSED.md`, `plans/health.md`):
 
@@ -868,8 +888,8 @@ Nordic curl at 4. The external rotation is still tested in B: it sets the band f
 - **Re-assessment (D20):** after > 21 days off. *Einstufung B* then gives the plan exercises no test measured
   (e.g. hip thrust, a harder variation) one load step less and `calibrating`; their notice reads *Nach der Pause:
   … prüfen*. The plans and the block stay.
-- **Re-test:** every 4 weeks a push-up max set and the 1-minute sit-to-stand, compared with population norms: D21,
-  not built yet.
+- **Re-test (D21):** every 4 weeks a push-up max set and the 1-minute sit-to-stand in a regular session, compared
+  with population norms (see *Population comparison: as built (D21)*).
 
 ### 4.10 Test scenarios (golden tests, JSON fixtures: given state + logs → expected plan/events)
 

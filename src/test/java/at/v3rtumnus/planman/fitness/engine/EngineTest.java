@@ -70,6 +70,72 @@ class EngineTest {
     }
 
     @Test
+    @DisplayName("D21 comparison tests: after the jumps, one block per test; results recorded, no exercise state")
+    void comparisonTests() {
+        In in = new In();
+        in.comparison = new EngineInput.Comparison(null, null);
+        PlannedSession served = Engine.upcoming(in.build(), WEDNESDAY).getFirst();
+
+        assertThat(served.blocks()).extracting(PlannedSession.Block::labelDe).startsWith("Sprünge", "Vergleichstest",
+                "Vergleichstest", "Supersatz 1");
+        PlannedExercise sitToStand = served.blocks().get(2).exercises().getFirst();
+        assertThat(sitToStand.exercise()).isEqualTo("sit-to-stand");
+        assertThat(sitToStand.assessment().mode()).isEqualTo(PlannedSession.AssessmentMode.MAX_REPS);
+        assertThat(sitToStand.sets().getFirst().targetSeconds()).isEqualTo(60);
+        assertThat(served.blocks().get(3).exercises().getFirst().labelDe()).isEqualTo("A1");
+        assertThat(served.notices()).extracting(PlannedSession.Notice::textDe)
+                .contains("Vergleichstest (alle 4 Wochen): Liegestütze, Aufstehen vom Stuhl (1 min).");
+
+        List<SetResult> sets = new java.util.ArrayList<>(sets("push-up", Load.NONE, 0, 22));
+        sets.addAll(sets("sit-to-stand", Load.NONE, 0, 41));
+        LogOutcome outcome = Engine.applyLog(in.build(), served, log(WEDNESDAY, sets));
+
+        assertThat(outcome.pushUpTested()).isEqualTo(22);
+        assertThat(outcome.pushUpMax()).isEqualTo(22);
+        assertThat(outcome.sitToStandTested()).isEqualTo(41);
+        assertThat(outcome.states()).doesNotContainKey("sit-to-stand");
+        assertThat(outcome.states().get("push-up")).isEqualTo(in.build().states().get("push-up"));
+        assertThat(outcome.events()).extracting(EngineEvent::messageDe)
+                .contains("Liegestütz-Test: 22", "Aufstehen in 1 Minute: 41");
+    }
+
+    @Test
+    @DisplayName("D21 comparison tests: due after 28 days, a test 21 days old joins; none without profile or on re-entry")
+    void comparisonTestsDue() {
+        In in = new In();
+        assertThat(testsOf(in)).isEmpty();
+        in.comparison = new EngineInput.Comparison(WEDNESDAY.minusDays(27), WEDNESDAY.minusDays(27));
+        assertThat(testsOf(in)).isEmpty();
+        in.comparison = new EngineInput.Comparison(WEDNESDAY.minusDays(28), WEDNESDAY.minusDays(20));
+        assertThat(testsOf(in)).containsExactly("push-up");
+        in.comparison = new EngineInput.Comparison(WEDNESDAY.minusDays(28), WEDNESDAY.minusDays(21));
+        assertThat(testsOf(in)).containsExactly("push-up", "sit-to-stand");
+        in.comparison = new EngineInput.Comparison(WEDNESDAY.minusDays(3), null);
+        assertThat(testsOf(in)).containsExactly("sit-to-stand");
+        in.history = new Scheduler.History(List.of(WEDNESDAY.minusDays(12)), 20, "B", 2);
+        assertThat(Engine.upcoming(in.build(), WEDNESDAY).getFirst().kind()).isEqualTo(SessionKind.REENTRY);
+        assertThat(testsOf(in)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("D21 a skipped comparison test is not recorded and stays due")
+    void skippedComparisonTest() {
+        In in = new In();
+        in.comparison = new EngineInput.Comparison(null, null);
+        PlannedSession served = Engine.upcoming(in.build(), WEDNESDAY).getFirst();
+        LogOutcome outcome = Engine.applyLog(in.build(), served, log(WEDNESDAY, sets("sit-to-stand", Load.NONE, 0, 38)));
+        assertThat(outcome.pushUpTested()).isNull();
+        assertThat(outcome.pushUpMax()).isEqualTo(15);
+        assertThat(outcome.sitToStandTested()).isEqualTo(38);
+    }
+
+    private static List<String> testsOf(In in) {
+        return Engine.upcoming(in.build(), WEDNESDAY).getFirst().blocks().stream()
+                .filter(b -> "Vergleichstest".equals(b.labelDe()))
+                .map(b -> b.exercises().getFirst().exercise()).toList();
+    }
+
+    @Test
     @DisplayName("A variation switch moves every slot of the exercise (Copenhagen short → long lever)")
     void switchUpdatesTemplates() {
         In in = new In().state(hold("copenhagen-plank-short", 30));

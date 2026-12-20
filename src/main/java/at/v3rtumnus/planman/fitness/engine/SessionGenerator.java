@@ -1,5 +1,7 @@
 package at.v3rtumnus.planman.fitness.engine;
 
+import at.v3rtumnus.planman.fitness.engine.PlannedSession.AssessmentMode;
+import at.v3rtumnus.planman.fitness.engine.PlannedSession.AssessmentProtocol;
 import at.v3rtumnus.planman.fitness.engine.PlannedSession.Block;
 import at.v3rtumnus.planman.fitness.engine.PlannedSession.Change;
 import at.v3rtumnus.planman.fitness.engine.PlannedSession.ChangeKind;
@@ -15,6 +17,7 @@ import at.v3rtumnus.planman.fitness.engine.PlannedSession.WarmupItem;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -53,6 +56,11 @@ final class SessionGenerator {
     static final int JUMP_GROUP = 0;
     static final int JUMP_ROUNDS = 2;
     static final int REST_JUMPS = 45;
+    /** Comparison tests (D21): one block per test after the jumps. */
+    static final int TEST_GROUP = -1;
+    static final int REST_TEST = 90;
+    static final String SIT_TO_STAND = "sit-to-stand";
+    static final int SIT_TO_STAND_SECONDS = 60;
     static final String ROTATION = "SHOULDER_ROTATION";
     /** Tracks made lighter on the day after football. */
     static final Set<String> FOOTBALL_YESTERDAY_TRACKS = Set.of("NORDIC", "ADDUCTOR");
@@ -128,6 +136,7 @@ final class SessionGenerator {
         Warmup warmup = warmup(in, rampUp(in, ordered), false);
         List<Draft> withJumps = new ArrayList<>();
         jumps(in, template.code(), slot.kind(), modifiers, notices).ifPresent(withJumps::add);
+        withJumps.addAll(comparisonTests(in, slot.kind(), date, notices));
         withJumps.addAll(ordered);
         ordered = timeCap(in, withJumps, warmup, (in.settings().sessionMinutes() + 2) * 60);
         String title = "Plan " + template.code() + " · " + switch (slot.kind()) {
@@ -418,6 +427,9 @@ final class SessionGenerator {
         if (draft.group() == JUMP_GROUP) {
             return REST_JUMPS;
         }
+        if (draft.group() == TEST_GROUP) {
+            return REST_TEST;
+        }
         if (draft.exercises().size() == 1) {
             // a small single block (calves, abs) rests like a secondary superset
             return draft.priority() == Priority.SECONDARY ? REST_SECONDARY : REST_SINGLE;
@@ -430,7 +442,8 @@ final class SessionGenerator {
 
     private static int work(Catalog catalog, PlannedExercise exercise, PlannedSet set) {
         Catalog.Exercise e = catalog.get(exercise.exercise());
-        int base = e.timed() ? orElse(set.targetSeconds(), 30) : orElse(set.targetReps(), 10) * SECONDS_PER_REP;
+        int base = e.timed() || set.targetSeconds() != null ? orElse(set.targetSeconds(), 30)
+                : orElse(set.targetReps(), 10) * SECONDS_PER_REP;
         return base * e.sides() + SET_OVERHEAD;
     }
 
@@ -618,6 +631,59 @@ final class SessionGenerator {
         return exercises.isEmpty() ? Optional.empty() : Optional.of(new Draft(JUMP_GROUP, Priority.MAIN, exercises));
     }
 
+    /**
+     * The comparison tests (D21) of a session: due when the last run is {@value EngineInput.Comparison#DUE_DAYS} days
+     * old or there was none; a test {@value EngineInput.Comparison#ALONG_DAYS} days old joins. Not on re-entry, not without birth date and sex.
+     * One single block per test, max reps (sit-to-stand: in {@value #SIT_TO_STAND_SECONDS} s).
+     */
+    static List<Draft> comparisonTests(EngineInput in, SessionKind kind, LocalDate date, List<Notice> notices) {
+        EngineInput.Comparison last = in.comparison();
+        if (last == null || kind == SessionKind.REENTRY) {
+            return List.of();
+        }
+        Map<String, LocalDate> tests = new LinkedHashMap<>();
+        tests.put(Assessment.PUSH_UP, last.pushUpsOn());
+        tests.put(SIT_TO_STAND, last.sitToStandOn());
+        if (tests.values().stream().noneMatch(d -> daysSince(d, date) >= EngineInput.Comparison.DUE_DAYS)) {
+            return List.of();
+        }
+        List<Draft> drafts = new ArrayList<>();
+        List<String> names = new ArrayList<>();
+        int position = 1;
+        for (Map.Entry<String, LocalDate> test : tests.entrySet()) {
+            Optional<Catalog.Exercise> found = in.catalog().find(test.getKey());
+            if (daysSince(test.getValue(), date) < EngineInput.Comparison.ALONG_DAYS || found.isEmpty()
+                    || !Catalog.eligible(found.get(), in.gear().capabilities())) {
+                continue;
+            }
+            Catalog.Exercise e = found.get();
+            Optional<PainFlag> flag = PainFlag.worst(in.painFlags(), e);
+            if (flag.isPresent()) {
+                notices.add(new Notice(NoticeKind.PAIN_REGRESSION, flag.get().textDe() + ": " + e.nameDe()
+                        + " fällt aus."));
+                continue;
+            }
+            boolean timed = SIT_TO_STAND.equals(e.slug());
+            AssessmentProtocol protocol = new AssessmentProtocol(AssessmentMode.MAX_REPS, timed
+                    ? "Vergleichstest: so oft wie möglich in 1 Minute."
+                    : "Vergleichstest: so viele saubere Wiederholungen wie möglich am Stück.",
+                    null, List.of(), 0, List.of(), 1, REST_TEST);
+            PlannedSet set = new PlannedSet(1, null, null, null, timed ? SIT_TO_STAND_SECONDS : null, 0, null);
+            drafts.add(new Draft(TEST_GROUP, Priority.MAIN, List.of(new PlannedExercise(700 + position++, e.slug(),
+                    null, Load.NONE, null, 0, Technique.NORMAL, List.of(set), false, null, protocol))));
+            names.add(e.nameDe());
+        }
+        if (!drafts.isEmpty()) {
+            notices.add(new Notice(NoticeKind.COMPARISON, "Vergleichstest (alle 4 Wochen): "
+                    + String.join(", ", names) + "."));
+        }
+        return drafts;
+    }
+
+    private static long daysSince(LocalDate last, LocalDate date) {
+        return last == null ? Long.MAX_VALUE : ChronoUnit.DAYS.between(last, date);
+    }
+
     /** Exercises with a fixed dose (repetitions at rep_min, intervals at seconds_min) and no progression. */
     private static List<PlannedExercise> fixedExercises(EngineInput in, List<String> slugs, long idBase, int rounds,
                                                         List<Notice> notices) {
@@ -654,17 +720,19 @@ final class SessionGenerator {
         List<Block> blocks = new ArrayList<>();
         Set<String> previousPlaces = null;
         Set<String> allPlaces = new LinkedHashSet<>();
-        // the jump block is not counted: the supersets keep their letters and numbers A/1, B/2, …
-        int offset = !order.isEmpty() && order.getFirst().group() == JUMP_GROUP ? 1 : 0;
+        // the jump and test blocks are not counted: the supersets keep their letters and numbers A/1, B/2, …
+        int offset = (int) order.stream().takeWhile(d -> d.group() == JUMP_GROUP || d.group() == TEST_GROUP).count();
         for (int i = 0; i < order.size(); i++) {
             Draft draft = order.get(i);
             boolean jumpBlock = draft.group() == JUMP_GROUP;
+            boolean testBlock = draft.group() == TEST_GROUP;
             int number = i + 1 - offset;
             char letter = (char) ('A' + number - 1);
             List<PlannedExercise> labelled = new ArrayList<>();
             for (int p = 0; p < draft.exercises().size(); p++) {
                 PlannedExercise e = draft.exercises().get(p);
-                labelled.add(new PlannedExercise(e.slotId(), e.exercise(), jumpBlock ? "Sprünge" : "" + letter + (p + 1), e.load(),
+                labelled.add(new PlannedExercise(e.slotId(), e.exercise(),
+                        jumpBlock ? "Sprünge" : testBlock ? "Test" : "" + letter + (p + 1), e.load(),
                         e.loadTextDe(), e.dumbbells(), e.technique(), e.sets(), e.progression(), e.replaces(),
                         e.assessment()));
             }
@@ -682,7 +750,7 @@ final class SessionGenerator {
                     : new Changeover(String.join(" · ", actions.stream().map(Change::textDe).toList()), actions);
             boolean superset = labelled.size() == 2;
             boolean circuit = labelled.size() > 2;
-            String label = !labelSupersets ? null : jumpBlock ? "Sprünge"
+            String label = !labelSupersets ? null : jumpBlock ? "Sprünge" : testBlock ? "Vergleichstest"
                     : (superset ? "Supersatz " : circuit ? "Zirkel " : "Übung ") + number;
             blocks.add(new Block("S" + (i + 1), label, draft.priority(), rounds(draft),
                     superset || circuit ? rest(draft) : 0, superset ? TRANSITION : circuit ? CIRCUIT_PAUSE : 0,

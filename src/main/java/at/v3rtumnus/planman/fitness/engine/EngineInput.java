@@ -15,11 +15,20 @@ import java.util.Set;
  * @param unlocked   rungs whose unlock rule held once ({@code READY})
  * @param trackRungs current rung of tracks without a template slot (push-up track, pulldown in the warm-up)
  * @param pushUpMax  last push-up test result, null if none
+ * @param comparison dates of the last comparison tests (D21); null while birth date or sex is missing
  */
 public record EngineInput(Catalog catalog, Gear gear, Scheduler.Settings settings, Scheduler.Calendar calendar,
                           Scheduler.History history, TrainingBlock block, Map<String, Template> templates,
                           Map<String, ExerciseState> states, List<PainFlag> painFlags, Set<String> unlocked,
-                          Map<String, String> trackRungs, Integer pushUpMax) {
+                          Map<String, String> trackRungs, Integer pushUpMax, Comparison comparison) {
+
+    public EngineInput(Catalog catalog, Gear gear, Scheduler.Settings settings, Scheduler.Calendar calendar,
+                       Scheduler.History history, TrainingBlock block, Map<String, Template> templates,
+                       Map<String, ExerciseState> states, List<PainFlag> painFlags, Set<String> unlocked,
+                       Map<String, String> trackRungs, Integer pushUpMax) {
+        this(catalog, gear, settings, calendar, history, block, templates, states, painFlags, unlocked, trackRungs,
+                pushUpMax, null);
+    }
 
     public EngineInput {
         templates = Map.copyOf(templates);
@@ -27,6 +36,15 @@ public record EngineInput(Catalog catalog, Gear gear, Scheduler.Settings setting
         painFlags = List.copyOf(painFlags);
         unlocked = Set.copyOf(unlocked);
         trackRungs = Map.copyOf(trackRungs);
+    }
+
+    /** When the comparison tests last ran (null: never). */
+    public record Comparison(LocalDate pushUpsOn, LocalDate sitToStandOn) {
+
+        /** A test is due this many days after its last run. */
+        public static final int DUE_DAYS = 28;
+        /** A test this old joins a due one, so both stay in the same session. */
+        public static final int ALONG_DAYS = 21;
     }
 
     /** A block of {@code weeks} weeks; the last one is the deload week. */

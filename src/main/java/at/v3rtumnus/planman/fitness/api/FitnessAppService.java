@@ -22,8 +22,11 @@ import at.v3rtumnus.planman.fitness.events.SessionCompleted;
 import at.v3rtumnus.planman.fitness.logging.LogService;
 import at.v3rtumnus.planman.fitness.logging.entity.SessionLogEntity;
 import at.v3rtumnus.planman.fitness.logging.entity.SetLogEntity;
+import at.v3rtumnus.planman.fitness.norms.NormService;
+import at.v3rtumnus.planman.fitness.norms.NormTest;
 import at.v3rtumnus.planman.fitness.planning.PlanningService;
 import at.v3rtumnus.planman.fitness.planning.Weekdays;
+import at.v3rtumnus.planman.fitness.planning.entity.FitnessProfile;
 import at.v3rtumnus.planman.fitness.planning.entity.FitnessSession;
 import at.v3rtumnus.planman.fitness.planning.entity.ScheduleSettings;
 import at.v3rtumnus.planman.fitness.planning.entity.SessionStatus;
@@ -62,12 +65,14 @@ public class FitnessAppService {
     private final LogService logs;
     private final DeviceService devices;
     private final JsonMapper json;
+    private final NormService norms;
     private final String minAppVersion;
 
     public FitnessAppService(PlanningService planning, EngineCatalogService catalog, LogService logs,
-                             DeviceService devices, JsonMapper json,
+                             DeviceService devices, JsonMapper json, NormService norms,
                              @Value("${planman.fitness.min-app-version:1.0.0}") String minAppVersion) {
         this.planning = planning;
+        this.norms = norms;
         this.catalog = catalog;
         this.logs = logs;
         this.devices = devices;
@@ -234,11 +239,27 @@ public class FitnessAppService {
         List<FitnessSession> upcoming = planning.refresh(planning.context(user));
         Dto.LogResult result = new Dto.LogResult(row.getId(), false, List.of(),
                 served.kind() == SessionKind.ASSESSMENT ? assessmentResults(ctx, outcome) : null,
-                outcome.events().stream().map(EngineEvent::messageDe).toList(),
-                upcoming.isEmpty() ? null : next(upcoming.getFirst()));
+                messages(user, date, outcome), upcoming.isEmpty() ? null : next(upcoming.getFirst()));
         logs.storeResult(row, json.writeValueAsString(result));
         log.info("Fitness session {} logged by {} ({} sets, {} min)", sessionId, user, results.size(), minutes);
         return new Logged(result, true);
+    }
+
+    /** The engine's messages; a comparison test also gets its place in the age group (D21). */
+    private List<String> messages(String user, LocalDate date, Engine.LogOutcome outcome) {
+        List<String> messages = new ArrayList<>(outcome.events().stream().map(EngineEvent::messageDe).toList());
+        FitnessProfile profile = planning.profile(user).orElse(null);
+        if (profile != null) {
+            if (outcome.pushUpTested() != null) {
+                norms.compare(NormTest.PUSH_UPS, profile.getSex(), profile.getBirthDate(), date,
+                        outcome.pushUpTested()).ifPresent(r -> messages.add("Vergleich: " + r.textDe()));
+            }
+            if (outcome.sitToStandTested() != null) {
+                norms.compare(NormTest.SIT_TO_STAND, profile.getSex(), profile.getBirthDate(), date,
+                        outcome.sitToStandTested()).ifPresent(r -> messages.add("Vergleich: " + r.textDe()));
+            }
+        }
+        return messages;
     }
 
     /**

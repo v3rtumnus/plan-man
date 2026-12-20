@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-3.8.xsd">
+
+    <!-- Fitness, D21: comparison with the population. Birth date and sex on the profile, the latest comparison
+         tests, the 1-minute sit-to-stand exercise and the published norms:
+         PUSH_UPS: CSEP-PATH health benefit ratings (CSEP 2019, CSEP-PATH Resource Manual, 2nd ed.; reprinted by
+         ACE), minimum reps per category; men standard push-ups, women knee push-ups.
+         SIT_TO_STAND: Strassmann et al. 2013, Int J Public Health 58:949–953, Table 2 (6,926 Swiss adults,
+         2010–2012); repetitions at the 2.5th, 25th, 50th, 75th and 97.5th percentile. -->
+    <changeSet id="1_56_fitness_population_comparison" author="plan-man">
+        <addColumn tableName="fitness_profile">
+            <column name="birth_date" type="DATE"/>
+            <column name="sex" type="VARCHAR(6)"/>
+            <column name="sit_to_stand" type="INT"/>
+            <column name="sit_to_stand_tested_on" type="DATE"/>
+        </addColumn>
+        <createTable tableName="fitness_norm">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true"/>
+            </column>
+            <column name="test" type="VARCHAR(20)"><constraints nullable="false"/></column>
+            <column name="sex" type="VARCHAR(6)"><constraints nullable="false"/></column>
+            <column name="age_from" type="INT"><constraints nullable="false"/></column>
+            <column name="age_to" type="INT"><constraints nullable="false"/></column>
+            <column name="category" type="VARCHAR(20)"/>
+            <column name="percentile" type="DECIMAL(4,1)"/>
+            <column name="min_value" type="INT"><constraints nullable="false"/></column>
+        </createTable>
+        <loadData tableName="fitness_norm" file="fitness/1_56/norm.csv" relativeToChangelogFile="true"
+                  encoding="UTF-8">
+            <column name="test" type="STRING"/>
+            <column name="sex" type="STRING"/>
+            <column name="age_from" type="NUMERIC"/>
+            <column name="age_to" type="NUMERIC"/>
+            <column name="category" type="STRING"/>
+            <column name="percentile" type="NUMERIC"/>
+            <column name="min_value" type="NUMERIC"/>
+        </loadData>
+        <loadUpdateData tableName="fitness_exercise" file="fitness/1_56/exercise.csv" relativeToChangelogFile="true"
+                        encoding="UTF-8" primaryKey="id">
+            <column name="id" type="NUMERIC"/>
+            <column name="slug" type="STRING"/>
+            <column name="name_de" type="STRING"/>
+            <column name="pattern" type="STRING"/>
+            <column name="load_model" type="STRING"/>
+            <column name="dumbbells" type="NUMERIC"/>
+            <column name="laterality" type="STRING"/>
+            <column name="band_hold" type="STRING"/>
+            <column name="difficulty" type="NUMERIC"/>
+            <column name="rep_min" type="NUMERIC"/>
+            <column name="rep_max" type="NUMERIC"/>
+            <column name="seconds_min" type="NUMERIC"/>
+            <column name="seconds_max" type="NUMERIC"/>
+            <column name="cues_de" type="STRING"/>
+            <column name="setup_de" type="STRING"/>
+            <column name="track_code" type="STRING"/>
+            <column name="track_rank" type="NUMERIC"/>
+            <column name="unlock_rule_json" type="STRING"/>
+            <column name="active" type="BOOLEAN"/>
+        </loadUpdateData>
+        <loadData tableName="fitness_exercise_requirement" file="fitness/1_56/exercise_requirement.csv"
+                  relativeToChangelogFile="true" encoding="UTF-8">
+            <column name="exercise_id" type="NUMERIC"/>
+            <column name="capability_code" type="STRING"/>
+        </loadData>
+        <loadData tableName="fitness_exercise_muscle" file="fitness/1_56/exercise_muscle.csv" relativeToChangelogFile="true"
+                  encoding="UTF-8">
+            <column name="exercise_id" type="NUMERIC"/>
+            <column name="muscle_group" type="STRING"/>
+            <column name="factor" type="NUMERIC"/>
+        </loadData>
+    </changeSet>
+</databaseChangeLog>

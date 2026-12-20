@@ -11,6 +11,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.OptionalInt;
 import java.util.Set;
 import java.util.TreeMap;
 
@@ -29,11 +30,12 @@ public final class Engine {
 
     /**
      * Everything a log changes. {@code block} is set when a new block starts (after the assessment);
-     * {@code pushUpTested} is the push-up test result if this session ran the test.
+     * {@code pushUpTested} and {@code sitToStandTested} are the test results if this session ran the tests.
      */
     public record LogOutcome(Map<String, ExerciseState> states, Map<String, Template> templates,
                              List<PainFlag> painFlags, Set<String> unlocked, Map<String, String> trackRungs,
-                             Integer pushUpMax, Integer pushUpTested, TrainingBlock block, List<EngineEvent> events) {
+                             Integer pushUpMax, Integer pushUpTested, Integer sitToStandTested, TrainingBlock block,
+                             List<EngineEvent> events) {
     }
 
     private Engine() {
@@ -64,6 +66,7 @@ public final class Engine {
         Integer pushUpMax = in.pushUpMax();
         TrainingBlock block = null;
         Integer tested = null;
+        Integer sitToStand = null;
         if (served.kind() == SessionKind.ASSESSMENT) {
             tested = Assessment.evaluate(in, served, log, states, trackRungs, events);
             pushUpMax = tested != null ? tested : pushUpMax;
@@ -83,6 +86,24 @@ public final class Engine {
         } else if (served.kind() != SessionKind.REPLACEMENT) {
             // the football replacement has no progression: its exercises are not part of the plans
             for (PlannedExercise planned : served.exercises()) {
+                if (planned.assessment() != null) {
+                    // the comparison tests (D21): recorded, no progression; a skipped test stays due
+                    OptionalInt reps = log.setsOf(planned.exercise()).stream()
+                            .mapToInt(r -> r.reps() == null ? 0 : r.reps()).max();
+                    if (reps.isEmpty()) {
+                        continue;
+                    }
+                    if (Assessment.PUSH_UP.equals(planned.exercise())) {
+                        tested = reps.getAsInt();
+                        pushUpMax = tested;
+                        events.add(new EngineEvent(Type.PUSH_UP_TEST, planned.exercise(), "Liegestütz-Test: " + tested));
+                    } else if (SessionGenerator.SIT_TO_STAND.equals(planned.exercise())) {
+                        sitToStand = reps.getAsInt();
+                        events.add(new EngineEvent(Type.SIT_TO_STAND_TEST, planned.exercise(),
+                                "Aufstehen in 1 Minute: " + sitToStand));
+                    }
+                    continue;
+                }
                 if (planned.replaces() == null && templates.values().stream().flatMap(t -> t.slots().stream())
                         .noneMatch(slot -> slot.exercise().equals(planned.exercise()))) {
                     continue;   // the jump block: a fixed dose outside the plans, no state
@@ -104,12 +125,13 @@ public final class Engine {
         EngineInput after = withPushUps(in, pushUpMax, unlocked);
         unlock(after, log, tested != null, unlocked, events);
         List<PainFlag> flags = Pain.update(in, log, states, templates, events);
-        return new LogOutcome(states, templates, flags, unlocked, trackRungs, pushUpMax, tested, block, events);
+        return new LogOutcome(states, templates, flags, unlocked, trackRungs, pushUpMax, tested, sitToStand, block,
+                events);
     }
 
     private static EngineInput withPushUps(EngineInput in, Integer pushUpMax, Set<String> unlocked) {
         return new EngineInput(in.catalog(), in.gear(), in.settings(), in.calendar(), in.history(), in.block(),
-                in.templates(), in.states(), in.painFlags(), unlocked, in.trackRungs(), pushUpMax);
+                in.templates(), in.states(), in.painFlags(), unlocked, in.trackRungs(), pushUpMax, in.comparison());
     }
 
     /**

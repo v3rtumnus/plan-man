@@ -24,6 +24,10 @@ import at.v3rtumnus.planman.fitness.catalog.entity.FigureReview;
 import at.v3rtumnus.planman.fitness.catalog.entity.Media;
 import at.v3rtumnus.planman.fitness.catalog.entity.MediaSource;
 import at.v3rtumnus.planman.fitness.catalog.entity.Track;
+import at.v3rtumnus.planman.fitness.norms.NormService;
+import at.v3rtumnus.planman.fitness.norms.NormTest;
+import at.v3rtumnus.planman.fitness.norms.Sex;
+import at.v3rtumnus.planman.fitness.planning.entity.FitnessProfile;
 import at.v3rtumnus.planman.service.PlanManUserDetailsService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -38,10 +42,12 @@ import org.springframework.test.web.servlet.MockMvc;
 import javax.sql.DataSource;
 import java.math.BigDecimal;
 import java.time.DayOfWeek;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -73,6 +79,8 @@ class TrainingPageControllerTest {
     private DeviceService deviceService;
     @MockitoBean
     private PlanningService planning;
+    @MockitoBean
+    private NormService normService;
     @MockitoBean
     private PlanManUserDetailsService userDetailsService;
     @MockitoBean
@@ -282,6 +290,52 @@ class TrainingPageControllerTest {
                 .andExpect(content().string(containsString("id=\"pdMON\" autocomplete=\"off\" checked=\"checked\"")))
                 .andExpect(content().string(containsString("id=\"pdWED\" autocomplete=\"off\">")))
                 .andExpect(content().string(containsString("value=\"18:15\"")));
+    }
+
+    @Test
+    void programAsksForTheProfileFirst() throws Exception {
+        when(catalogService.program("michael")).thenReturn(List.of());
+        when(planning.profile("michael")).thenReturn(Optional.empty());
+        mockMvc.perform(get("/training/program"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Vergleich mit der Bevölkerung")))
+                .andExpect(content().string(containsString("Geburtsdatum und Geschlecht")))
+                .andExpect(content().string(not(containsString("Nächster Test"))));
+    }
+
+    @Test
+    void programComparesTheLastTests() throws Exception {
+        FitnessProfile profile = new FitnessProfile();
+        profile.setBirthDate(LocalDate.of(1983, 5, 1));
+        profile.setSex(Sex.MALE);
+        profile.setPushUpMax(16);
+        profile.setPushUpTestedOn(LocalDate.of(2026, 12, 20));
+        when(catalogService.program("michael")).thenReturn(List.of());
+        when(planning.profile("michael")).thenReturn(Optional.of(profile));
+        when(normService.compare(NormTest.PUSH_UPS, Sex.MALE, profile.getBirthDate(), LocalDate.of(2026, 12, 20), 16))
+                .thenReturn(Optional.of(new NormService.Result(NormTest.PUSH_UPS, 16, "Männer 40–49", "Gut",
+                        "CSEP Kanada")));
+        mockMvc.perform(get("/training/program"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("<strong>Gut</strong>")))
+                .andExpect(content().string(containsString("Männer 40–49 · CSEP Kanada")))
+                .andExpect(content().string(containsString("17.01.")))
+                .andExpect(content().string(containsString("noch kein Test")))
+                .andExpect(content().string(containsString("nächste Einheit")));
+    }
+
+    @Test
+    void saveProfile() throws Exception {
+        mockMvc.perform(post("/training/settings/profile").param("birthDate", "1983-05-01").param("sex", "MALE"))
+                .andExpect(redirectedUrl("/training/settings"))
+                .andExpect(flash().attribute("successMessage", "Profil gespeichert"));
+        verify(planning).saveProfile("michael", LocalDate.of(1983, 5, 1), Sex.MALE);
+
+        doThrow(new IllegalArgumentException("Geburtsdatum und Geschlecht angeben.")).when(planning)
+                .saveProfile("michael", null, null);
+        mockMvc.perform(post("/training/settings/profile").param("birthDate", "").param("sex", ""))
+                .andExpect(redirectedUrl("/training/settings"))
+                .andExpect(flash().attribute("errorMessage", "Geburtsdatum und Geschlecht angeben."));
     }
 
     @Test

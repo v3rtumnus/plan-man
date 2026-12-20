@@ -23,6 +23,43 @@
     <div class="alert alert-primary" role="alert" th:text="${successMessage}" th:if="${successMessage}"></div>
     <div class="alert alert-danger" role="alert" th:text="${errorMessage}" th:if="${errorMessage}"></div>
 
+    <div class="card" id="fit-comparison">
+        <div class="card-body pt-3">
+            <h5 class="card-title pt-0 pb-2">Vergleich mit der Bevölkerung</h5>
+            <p th:unless="${comparisonReady}" class="mb-0">Geburtsdatum und Geschlecht in den
+                <a th:href="@{/training/settings}">Einstellungen</a> angeben: dann kommt alle 4 Wochen ein kurzer
+                Vergleichstest in die Einheit.</p>
+            <th:block th:if="${comparisonReady}">
+                <table class="table table-sm mb-2">
+                    <thead><tr><th>Test</th><th class="text-end">Ergebnis</th><th>Einordnung</th><th>Nächster Test</th></tr></thead>
+                    <tbody>
+                    <tr th:each="c : ${comparisons}">
+                        <td th:text="${c.labelDe}">Liegestütze am Stück</td>
+                        <td class="text-end">
+                            <span th:if="${c.value != null}" th:text="${c.value}">24</span>
+                            <span th:if="${c.value == null}" class="text-muted">–</span>
+                            <div th:if="${c.testedOn != null}" class="small text-muted"
+                                 th:text="${#temporals.format(c.testedOn, 'dd.MM.yyyy')}">20.12.2026</div>
+                        </td>
+                        <td>
+                            <th:block th:if="${c.result != null}">
+                                <strong th:text="${c.result.ratingDe}">Gut</strong>
+                                <div class="small text-muted" th:text="${c.result.groupDe + ' · ' + c.result.sourceDe}">Männer 40–49 · CSEP Kanada</div>
+                            </th:block>
+                            <span th:if="${c.result == null and c.value != null}" class="text-muted">keine Vergleichswerte</span>
+                            <span th:if="${c.value == null}" class="text-muted">noch kein Test</span>
+                        </td>
+                        <td th:text="${c.dueOn != null ? #temporals.format(c.dueOn, 'dd.MM.') : 'nächste Einheit'}">17.01.</td>
+                    </tr>
+                    </tbody>
+                </table>
+                <p class="small text-muted mb-0">Liegestütze: Bewertung nach CSEP-PATH (Kanada, Männer mit Liegestütz
+                    auf den Zehen). Aufstehen: Perzentil = Anteil der Gleichaltrigen mit weniger Wiederholungen
+                    (6.926 Erwachsene, Schweiz). <a th:href="@{/training/sources}">Quellen</a></p>
+            </th:block>
+        </div>
+    </div>
+
     <div class="card">
         <div class="card-body pt-3">
             <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">

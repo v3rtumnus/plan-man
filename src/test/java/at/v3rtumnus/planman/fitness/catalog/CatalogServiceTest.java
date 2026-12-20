@@ -127,7 +127,7 @@ class CatalogServiceTest {
         assertThat(rungs.get("Goblet Squat").imageUrl()).matches("/media/fitness/[a-f0-9]{64}\\.jpg");
 
         List<SourceRow> sources = service.sources();
-        assertThat(sources).hasSize(62);
+        assertThat(sources).hasSize(63);
         assertThat(sources).filteredOn(r -> r.exerciseName().equals("Liegestütze")).singleElement()
                 .satisfies(r -> {
                     assertThat(r.source()).isEqualTo("free-exercise-db");

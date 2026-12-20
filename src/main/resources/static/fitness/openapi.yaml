@@ -513,7 +513,7 @@ components:
       type: object
       required: [kind, textDe]
       properties:
-        kind: { type: string, enum: [FOOTBALL_TOMORROW, FOOTBALL_YESTERDAY, PAIN_REGRESSION, DELOAD, REENTRY, CALIBRATION, PUSHUP_TEST, ASSESSMENT, REPLACEMENT] }
+        kind: { type: string, enum: [FOOTBALL_TOMORROW, FOOTBALL_YESTERDAY, PAIN_REGRESSION, DELOAD, REENTRY, CALIBRATION, PUSHUP_TEST, ASSESSMENT, REPLACEMENT, COMPARISON] }
         textDe: { type: string, examples: ['Fußball morgen: Beine heute leicht.'] }
 
     SetupItem:
@@ -730,9 +730,10 @@ components:
     AssessmentProtocol:
       type: object
       description: |
-        Assessment only. The engine's decision table, played by the app as a lookup: after a ramp set the app looks up
-        the logged RIR in `jump` and moves that many steps up the `ladder` (0 = done). For MAX_REPS/MAX_HOLD the app
-        records one all-out set.
+        Assessments and the comparison tests of a regular session (block "Vergleichstest", every 4 weeks). The
+        engine's decision table, played by the app as a lookup: after a ramp set the app looks up the logged RIR in
+        `jump` and moves that many steps up the `ladder` (0 = done). For MAX_REPS/MAX_HOLD the app records one all-out
+        set; a MAX_REPS set with `targetSeconds` counts the repetitions within that time (the app runs a countdown).
       required: [mode]
       properties:
         mode: { type: string, enum: [RAMP, MAX_REPS, MAX_HOLD] }

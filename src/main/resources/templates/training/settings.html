@@ -65,6 +65,26 @@
                 </div>
             </div>
 
+            <div class="card">
+                <div class="card-body pt-3">
+                    <h5 class="card-title pt-0 pb-2">Vergleich mit der Bevölkerung</h5>
+                    <p class="small text-muted mb-2">Für die Vergleichstests alle 4 Wochen (Liegestütze, Aufstehen in
+                        1 Minute): Altersgruppe und Normtabelle. Ohne diese Angaben gibt es keine Vergleichstests.</p>
+                    <form method="post" th:action="@{/training/settings/profile}" class="row g-2 align-items-center">
+                        <div class="col-7"><label for="pBirth">Geburtsdatum</label></div>
+                        <div class="col-5"><input class="form-control form-control-sm" type="date" id="pBirth" name="birthDate"
+                                                  th:value="${profile != null and profile.birthDate != null ? profile.birthDate : ''}"></div>
+                        <div class="col-7"><label for="pSex">Geschlecht</label></div>
+                        <div class="col-5"><select class="form-select form-select-sm" id="pSex" name="sex">
+                            <option value="" th:selected="${profile == null or profile.sex == null}">–</option>
+                            <option value="MALE" th:selected="${profile != null and profile.sex != null and profile.sex.name() == 'MALE'}">männlich</option>
+                            <option value="FEMALE" th:selected="${profile != null and profile.sex != null and profile.sex.name() == 'FEMALE'}">weiblich</option>
+                        </select></div>
+                        <div class="col-12"><button type="submit" class="btn btn-primary btn-sm">Speichern</button></div>
+                    </form>
+                </div>
+            </div>
+
             <div class="card" th:if="${dumbbells}">
                 <div class="card-body pt-3">
                     <h5 class="card-title pt-0 pb-2" th:text="'Kurzhanteln · ' + ${dumbbells.name}">Kurzhanteln</h5>

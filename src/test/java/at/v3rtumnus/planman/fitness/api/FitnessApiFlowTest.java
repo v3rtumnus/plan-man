@@ -24,6 +24,7 @@ import at.v3rtumnus.planman.fitness.planning.PlanningService;
 import at.v3rtumnus.planman.fitness.planning.TrainingReminderService;
 import at.v3rtumnus.planman.fitness.events.TrainingReminders;
 import at.v3rtumnus.planman.fitness.planning.entity.SessionStatus;
+import at.v3rtumnus.planman.fitness.norms.NormService;
 import at.v3rtumnus.planman.fitness.planning.repo.FitnessSessionRepository;
 import at.v3rtumnus.planman.fitness.planning.repo.PlanBlockRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -67,7 +68,8 @@ import static org.mockito.Mockito.when;
 @FitnessJpaTest
 @RecordApplicationEvents
 @Import({PlanningService.class, EngineCatalogService.class, EquipmentService.class, LogService.class,
-        DeviceService.class, FitnessAppService.class, TrainingReminderService.class, FitnessApiFlowTest.Config.class})
+        DeviceService.class, FitnessAppService.class, TrainingReminderService.class, NormService.class,
+        FitnessApiFlowTest.Config.class})
 class FitnessApiFlowTest {
 
     static final String USER = "michael";
@@ -346,6 +348,41 @@ class FitnessApiFlowTest {
         long later = service.upcoming(USER, 3).sessions().getLast().id();
         assertThatThrownBy(() -> service.skip(USER, later, new Dto.SkipRequest(uuid(), null, null)))
                 .isInstanceOfSatisfying(FitnessProblem.class, p -> assertThat(p.status()).isEqualTo(409));
+    }
+
+    @Test
+    @DisplayName("D21 with birth date and sex the first regular session tests sit-to-stand; the result is compared")
+    void comparisonTestAfterTheProfile() {
+        Dto.Session ea = service.upcoming(USER, 3).sessions().getFirst();
+        service.log(USER, null, ea.id(), playAll(ea, MONDAY, 3));
+        LocalDate wednesday = MONDAY.plusDays(2);
+        clock.set(wednesday);
+        Dto.Session eb = service.next(USER).orElseThrow();
+        service.log(USER, null, eb.id(), playAll(eb, wednesday, 18));
+        LocalDate friday = wednesday.plusDays(2);
+        clock.set(friday);
+        assertThat(service.next(USER).orElseThrow().blocks()).extracting(Dto.Block::labelDe)
+                .doesNotContain("Vergleichstest");
+
+        planning.saveProfile(USER, LocalDate.of(1983, 5, 1), at.v3rtumnus.planman.fitness.norms.Sex.MALE);
+        Dto.Session a = service.next(USER).orElseThrow();
+        valid("Session", a);
+        // push-ups were tested in B two days ago: only sit-to-stand is due
+        assertThat(a.blocks()).extracting(Dto.Block::labelDe).startsWith("Sprünge", "Vergleichstest");
+        Dto.PlannedExercise test = a.blocks().get(1).exercises().getFirst();
+        assertThat(test.exerciseId()).isEqualTo("sit-to-stand");
+        assertThat(test.assessment().mode()).isEqualTo("MAX_REPS");
+        assertThat(test.sets().getFirst().targetSeconds()).isEqualTo(60);
+
+        Dto.LogResult result = service.log(USER, null, a.id(), playAll(a, friday, 45)).result();
+        assertThat(result.engineMessagesDe()).contains("Aufstehen in 1 Minute: 45",
+                "Vergleich: Aufstehen in 1 Minute: 45 · ca. 50. Perzentil (Männer 40–44, Schweiz, Strassmann 2013)");
+        assertThat(jdbc.queryForMap("SELECT sit_to_stand, sit_to_stand_tested_on, push_up_max FROM fitness_profile"))
+                .containsEntry("SIT_TO_STAND", 45).containsEntry("PUSH_UP_MAX", 18)
+                .containsEntry("SIT_TO_STAND_TESTED_ON", java.sql.Date.valueOf(friday));
+        assertThat(events.stream(PushUpTestRecorded.class)).hasSize(1);
+        assertThat(service.next(USER).orElseThrow().blocks()).extracting(Dto.Block::labelDe)
+                .doesNotContain("Vergleichstest");
     }
 
     @Test
