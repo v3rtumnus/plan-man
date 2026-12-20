@@ -217,7 +217,8 @@ public class FitnessAppService {
         row = logs.store(row, rows);
 
         planning.apply(ctx, session, outcome, date, row.getId(), notes);
-        logs.completed(new SessionCompleted(user, date, minutes, feedback.effort(), sessionId),
+        logs.completed(new SessionCompleted(user, date, minutes, feedback.effort(), sessionId,
+                        served.kind() == SessionKind.REPLACEMENT),
                 outcome.pushUpTested() == null ? null : new PushUpTestRecorded(user, date, outcome.pushUpTested()));
 
         List<FitnessSession> upcoming = planning.refresh(planning.context(user));

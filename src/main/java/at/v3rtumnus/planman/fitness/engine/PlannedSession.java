@@ -23,7 +23,8 @@ public record PlannedSession(int sequenceNo, SessionKind kind, String templateCo
     }
 
     public enum NoticeKind {
-        FOOTBALL_TOMORROW, PAIN_REGRESSION, DELOAD, REENTRY, CALIBRATION, PUSHUP_TEST, ASSESSMENT
+        FOOTBALL_TOMORROW, FOOTBALL_YESTERDAY, PAIN_REGRESSION, DELOAD, REENTRY, CALIBRATION, PUSHUP_TEST, ASSESSMENT,
+        REPLACEMENT
     }
 
     public record Notice(NoticeKind kind, String textDe) {
@@ -65,7 +66,7 @@ public record PlannedSession(int sequenceNo, SessionKind kind, String templateCo
         }
     }
 
-    /** A superset (two exercises alternated per round) or a single exercise. */
+    /** A superset (two exercises alternated per round), a single exercise, or a circuit of timed intervals. */
     public record Block(String id, String labelDe, Priority priority, int rounds, int restAfterRoundSeconds,
                         int transitionSeconds, Changeover changeoverBefore, List<PlannedExercise> exercises) {
 
@@ -75,6 +76,10 @@ public record PlannedSession(int sequenceNo, SessionKind kind, String templateCo
 
         public boolean superset() {
             return exercises.size() == 2;
+        }
+
+        public boolean circuit() {
+            return exercises.size() > 2;
         }
     }
 

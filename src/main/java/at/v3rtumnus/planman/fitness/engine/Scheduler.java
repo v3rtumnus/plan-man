@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.time.temporal.IsoFields;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -83,16 +84,22 @@ public final class Scheduler {
 
     /**
      * What was done: dates of finished sessions (any order), the last sequence number and template code
-     * ({@code A}, {@code B}, {@code EA}, {@code EB}), and how many assessment sessions of the current assessment are
-     * done (0–2).
+     * ({@code A}, {@code B}, {@code EA}, {@code EB}), how many assessment sessions of the current assessment are
+     * done (0–2), and the days with a finished (done or skipped) football replacement. Replacement sessions count
+     * only in {@code lastSequenceNo}: not as done dates, not as the last template.
      */
     public record History(List<LocalDate> doneDates, int lastSequenceNo, String lastTemplateCode,
-                          int assessmentsDone) {
+                          int assessmentsDone, Set<LocalDate> replacementDays) {
 
         public static final History NONE = new History(List.of(), 0, null, 0);
 
         public History {
             doneDates = doneDates.stream().sorted().toList();
+            replacementDays = Set.copyOf(replacementDays);
+        }
+
+        public History(List<LocalDate> doneDates, int lastSequenceNo, String lastTemplateCode, int assessmentsDone) {
+            this(doneDates, lastSequenceNo, lastTemplateCode, assessmentsDone, Set.of());
         }
 
         public LocalDate lastDone() {
@@ -111,9 +118,41 @@ public final class Scheduler {
         return "%d-W%02d".formatted(date.get(IsoFields.WEEK_BASED_YEAR), date.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR));
     }
 
-    /** The next {@code count} sessions: the open assessment sessions first, then A/B alternating. */
+    /**
+     * The next {@code count} sessions: the open assessment sessions first, then A/B alternating. On a football day
+     * without football the replacement session comes first, today, and the others follow from tomorrow.
+     */
     public static List<Slot> queue(History history, Settings settings, Calendar calendar, LocalDate today,
                                    int count) {
+        if (replacementDue(history, calendar, today)) {
+            List<Slot> slots = new ArrayList<>();
+            slots.add(new Slot(history.lastSequenceNo() + 1, SessionGenerator.REPLACEMENT_CODE,
+                    SessionKind.REPLACEMENT, today));
+            History shifted = new History(history.doneDates(), history.lastSequenceNo() + 1,
+                    history.lastTemplateCode(), history.assessmentsDone(), history.replacementDays());
+            slots.addAll(regularQueue(shifted, settings, calendar, today, today.plusDays(1), Math.max(1, count - 1)));
+            return slots;
+        }
+        return regularQueue(history, settings, calendar, today, today, count);
+    }
+
+    /**
+     * The replacement is due on the football weekday of the plan (default or the week's override) when football
+     * does not take place: answered "Fällt aus" or the week switched off; not once one was done or skipped today.
+     */
+    public static boolean replacementDue(History history, Calendar calendar, LocalDate today) {
+        Football football = calendar.football();
+        if (!football.enabled() || football.on(today) || calendar.paused().contains(today)
+                || history.replacementDays().contains(today)) {
+            return false;
+        }
+        WeekOverride week = football.weeks().get(isoWeek(today));
+        DayOfWeek planned = week != null ? week.weekday() : football.weekday();
+        return today.getDayOfWeek() == planned;
+    }
+
+    private static List<Slot> regularQueue(History history, Settings settings, Calendar calendar, LocalDate today,
+                                           LocalDate from, int count) {
         List<String> codes = new ArrayList<>();
         if (history.assessmentsDone() < 2) {
             // regular plans exist only after the assessment
@@ -127,7 +166,7 @@ public final class Scheduler {
                 codes.add(last);
             }
         }
-        List<LocalDate> dates = suggestDates(history, settings, calendar, today, codes.size());
+        List<LocalDate> dates = suggestDates(history, settings, calendar, from, codes.size());
         boolean reentry = reentry(history, today);
         List<Slot> slots = new ArrayList<>();
         for (int i = 0; i < codes.size(); i++) {
@@ -151,7 +190,14 @@ public final class Scheduler {
 
     /** Modifiers for a session started today. */
     public static Set<Modifier> modifiers(Calendar calendar, LocalDate today) {
-        return calendar.football().on(today.plusDays(1)) ? Set.of(Modifier.FOOTBALL_TOMORROW) : Set.of();
+        Set<Modifier> modifiers = EnumSet.noneOf(Modifier.class);
+        if (calendar.football().on(today.plusDays(1))) {
+            modifiers.add(Modifier.FOOTBALL_TOMORROW);
+        }
+        if (calendar.football().on(today.minusDays(1))) {
+            modifiers.add(Modifier.FOOTBALL_YESTERDAY);
+        }
+        return Set.copyOf(modifiers);
     }
 
     /**

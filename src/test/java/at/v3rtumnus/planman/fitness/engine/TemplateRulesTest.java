@@ -66,7 +66,7 @@ class TemplateRulesTest {
         assertThat(exercises(reduced.get("A"))).containsExactly("goblet-squat", "band-row-seated", "floor-press",
                 "face-pull-seated", "glute-bridge");
         assertThat(exercises(reduced.get("B"))).containsExactly("romanian-deadlift", "dead-bug",
-                "sliding-leg-curl-eccentric", "reverse-lunge", "band-row-seated");
+                "sliding-leg-curl-eccentric", "reverse-lunge", "band-row-seated", "calf-raise-step");
         reduced.values().forEach(t -> assertThat(TemplateRules.validate(t, CATALOG)).isEmpty());
 
         Set<String> chairNoSofa = new HashSet<>(HOME);

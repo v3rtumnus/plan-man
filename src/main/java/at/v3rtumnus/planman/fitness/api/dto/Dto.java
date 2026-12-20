@@ -73,7 +73,8 @@ public final class Dto {
     }
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    public record WarmupItem(String exerciseId, String nameDe, Integer reps, Integer seconds, List<Image> images) {
+    public record WarmupItem(String exerciseId, String nameDe, Integer reps, Integer seconds, String laterality,
+                             String loadTextDe, List<Image> images) {
     }
 
     @JsonInclude(JsonInclude.Include.NON_NULL)

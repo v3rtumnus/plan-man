@@ -28,9 +28,12 @@ public final class Catalog {
             return loadModel == ExerciseLoadModel.TIMED;
         }
 
-        /** Unilateral and alternating exercises are done per side, so they take twice as long. */
+        /**
+         * Unilateral and alternating exercises are done per side, so they take twice as long; a timed alternating
+         * exercise (mountain climber) alternates within its time.
+         */
         public int sides() {
-            return laterality == Laterality.BILATERAL ? 1 : 2;
+            return laterality == Laterality.BILATERAL || timed() && laterality == Laterality.ALTERNATING ? 1 : 2;
         }
 
         /** Knee and hip patterns, and every exercise whose main muscle is a leg muscle (Nordic, Copenhagen). */

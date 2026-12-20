@@ -15,6 +15,7 @@ import java.time.DayOfWeek;
 import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -64,7 +65,7 @@ class SessionGeneratorTest {
         assertThat(a.blocks()).extracting(Block::rounds).containsExactly(3, 3, 2);
         assertThat(a.blocks()).extracting(Block::labelDe).containsExactly("Supersatz 1", "Supersatz 2", "Supersatz 3");
         assertThat(a.blocks()).extracting(Block::restAfterRoundSeconds).containsExactly(75, 75, 60);
-        assertThat(a.estimatedMinutes()).isEqualTo(29);
+        assertThat(a.estimatedMinutes()).isEqualTo(30);
         assertThat(exercise(a, "floor-press").loadTextDe()).isEqualTo("2 × 10 kg");
         assertThat(exercise(a, "copenhagen-plank-short").sets().getFirst().targetSeconds()).isEqualTo(20);
         assertThat(exercise(a, "goblet-squat").sets()).allSatisfy(s -> {
@@ -73,9 +74,13 @@ class SessionGeneratorTest {
             assertThat(s.repRangeMax()).isEqualTo(15);
             assertThat(s.targetRir()).isEqualTo(2);
         });
+        // legs, shoulders, jumps, then a warm-up set of the first exercise at its working load
         assertThat(a.warmup().items()).extracting(PlannedSession.WarmupItem::exercise)
-                .containsExactly("arm-circles", "hip-flexor-stretch", "band-pull-apart", "band-overhead-pulldown",
-                        "band-external-rotation");
+                .containsExactly("bodyweight-squat", "leg-swing", "band-pull-apart", "band-overhead-pulldown",
+                        "band-external-rotation", "pogo-jump", "lateral-bound-stick", "goblet-squat");
+        assertThat(a.warmup().items().getLast()).extracting(PlannedSession.WarmupItem::reps,
+                PlannedSession.WarmupItem::load, PlannedSession.WarmupItem::loadTextDe)
+                .containsExactly(5, Load.dumbbell("16"), "16 kg");
         assertThat(a.notices()).isEmpty();
         assertThat(a.exercises()).allMatch(PlannedExercise::progression);
     }
@@ -86,10 +91,12 @@ class SessionGeneratorTest {
         PlannedSession b = planB(new In());
 
         assertThat(b.blocks()).extracting(bl -> bl.exercises().getFirst().exercise())
-                .containsExactly("romanian-deadlift", "seated-shoulder-press", "bulgarian-split-squat");
+                .containsExactly("romanian-deadlift", "seated-shoulder-press", "bulgarian-split-squat",
+                        "calf-raise-step");
         assertThat(b.setup()).extracting(SetupItem::textDe).first().isEqualTo("Beide Hanteln: 13,5 kg");
         assertThat(changeovers(b)).containsExactly(null, "Beide Hanteln auf 8 kg stellen · Platz: Matte, Stuhl",
-                "Hantel 1 auf 11,5 kg stellen · Hantel 2 zurück auf 13,5 kg stellen · Platz: Stuhl");
+                "Hantel 1 auf 11,5 kg stellen · Hantel 2 zurück auf 13,5 kg stellen · Platz: Stuhl", "Platz: Treppe");
+        assertThat(b.estimatedMinutes()).isLessThanOrEqualTo(Scheduler.Settings.DEFAULT.sessionMinutes() + 2);
         assertThat(SessionGenerator.cost(CATALOG, List.of())).isZero();
     }
 
@@ -223,13 +230,13 @@ class SessionGeneratorTest {
         in.templates.put("B", new Template("B", b.slots().stream().map(s -> "NORDIC".equals(s.trackCode())
                 ? s.withTrackCode("SHOULDER_ROTATION").withExercise("band-external-rotation") : s).toList()));
 
-        assertThat(SessionGenerator.warmup(in.build()).items()).extracting(PlannedSession.WarmupItem::exercise)
+        assertThat(SessionGenerator.warmup(in.build(), Optional.empty()).items()).extracting(PlannedSession.WarmupItem::exercise)
                 .doesNotContain("band-external-rotation");
         in.trackRungs.remove("SHOULDER_ROTATION");
         in.templates.putAll(TemplateRules.defaults(CATALOG, HOME, 2));
-        assertThat(SessionGenerator.warmup(in.build()).items()).last()
-                .extracting(PlannedSession.WarmupItem::exercise, PlannedSession.WarmupItem::loadTextDe)
-                .containsExactly("band-external-rotation", "Grün");
+        assertThat(SessionGenerator.warmup(in.build(), Optional.empty()).items())
+                .filteredOn(i -> i.exercise().equals("band-external-rotation"))
+                .extracting(PlannedSession.WarmupItem::loadTextDe).containsExactly("Grün");
     }
 
     @Test
@@ -372,11 +379,13 @@ class SessionGeneratorTest {
         In in = new In();
         in.gear = new Gear(Set.of("FLOOR", "BAND"), List.of(), List.of(), List.of("a", "b"));
 
-        PlannedSession.Warmup warmup = SessionGenerator.warmup(in.build());
+        PlannedSession.Warmup warmup = SessionGenerator.warmup(in.build(), Optional.empty());
 
         assertThat(warmup.items()).extracting(PlannedSession.WarmupItem::exercise)
-                .containsExactly("arm-circles", "hip-flexor-stretch");
-        assertThat(warmup.items().getFirst().seconds()).isEqualTo(30);
+                .containsExactly("bodyweight-squat", "leg-swing", "pogo-jump", "lateral-bound-stick");
+        assertThat(warmup.items()).extracting(PlannedSession.WarmupItem::reps).containsExactly(10, 10, 15, 5);
+        // 10×2+10, 10×2×2+10, 15×2+10, 5×2×2+10
+        assertThat(warmup.durationSeconds()).isEqualTo(30 + 50 + 40 + 30);
     }
 
     @Test
@@ -412,10 +421,11 @@ class SessionGeneratorTest {
         }
         Set<MovementPattern> missing = EnumSet.allOf(MovementPattern.class);
         missing.removeAll(patterns);
-        assertThat(missing).containsExactlyInAnyOrder(MovementPattern.V_PULL, MovementPattern.WARMUP);
+        assertThat(missing).containsExactlyInAnyOrder(MovementPattern.V_PULL, MovementPattern.WARMUP,
+                MovementPattern.PLYO);
         for (Template t : new In().templates.values()) {
             assertThat(t.slots()).filteredOn(sl -> CATALOG.get(sl.exercise()).pattern() == MovementPattern.PREHAB)
-                    .hasSize(1);
+                    .hasSizeBetween(1, 2);
             List<String> tracks = t.slots().stream().map(Template.Slot::trackCode).toList();
             assertThat(new HashSet<>(tracks)).hasSize(tracks.size());
             assertThat(TemplateRules.validate(t, CATALOG)).isEmpty();
@@ -423,5 +433,81 @@ class SessionGeneratorTest {
         assertThat(new In().templates.values().stream().flatMap(t -> t.slots().stream())
                 .collect(Collectors.groupingBy(Template.Slot::trackCode, Collectors.counting())))
                 .containsEntry("ROW", 2L);
+    }
+
+    @Test
+    @DisplayName("D19 day after football: hamstring and adductor work one round less, no progression there")
+    void footballYesterday() {
+        In in = new In();
+        in.calendar = new Calendar(Set.of(), new Football(true, DayOfWeek.TUESDAY, Map.of(), Map.of()));
+        PlannedSession a = first(in);
+        assertThat(a.modifiers()).containsExactly(Modifier.FOOTBALL_YESTERDAY);
+        assertThat(exercise(a, "copenhagen-plank-short").sets()).hasSize(1);
+        assertThat(exercise(a, "copenhagen-plank-short").progression()).isFalse();
+        assertThat(exercise(a, "hip-thrust-sofa").sets()).hasSize(2);
+
+        PlannedSession b = planB(in);
+        PlannedExercise curl = exercise(b, "sliding-leg-curl-eccentric");
+        assertThat(curl.sets()).hasSize(2).allMatch(s -> s.targetRir() >= 3);
+        assertThat(curl.progression()).isFalse();
+        assertThat(exercise(b, "romanian-deadlift").sets()).hasSize(3);
+        assertThat(exercise(b, "romanian-deadlift").progression()).isTrue();
+        assertThat(b.notices()).extracting(Notice::textDe)
+                .contains("Fußball gestern: Beinbeuger und Adduktoren heute leicht.");
+
+        in.calendar = new Calendar(Set.of(), new Football(true, DayOfWeek.TUESDAY, Map.of(),
+                Map.of(WEDNESDAY.minusDays(1), false)));
+        assertThat(planB(in).modifiers()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("D19 football replacement: jumps, then a circuit of 30 s intervals; no progression")
+    void footballReplacement() {
+        In in = new In();
+        java.time.LocalDate tuesday = WEDNESDAY.minusDays(1);
+        in.history = new Scheduler.History(List.of(tuesday.minusDays(2)), 20, "B", 2);
+        in.calendar = new Calendar(Set.of(), new Football(true, DayOfWeek.TUESDAY, Map.of(), Map.of(tuesday, false)));
+        List<PlannedSession> upcoming = Engine.upcoming(in.build(), tuesday);
+
+        PlannedSession f = upcoming.getFirst();
+        assertThat(f.kind()).isEqualTo(SessionKind.REPLACEMENT);
+        assertThat(f.templateCode()).isEqualTo("F");
+        assertThat(f.sequenceNo()).isEqualTo(21);
+        assertThat(f.suggestedDate()).isEqualTo(tuesday);
+        assertThat(f.titleDe()).isEqualTo("Ersatz Fußball · Sprünge & Intervalle");
+        assertThat(upcoming).hasSize(Engine.UPCOMING);
+        assertThat(upcoming.get(1)).extracting(PlannedSession::templateCode, PlannedSession::sequenceNo,
+                PlannedSession::suggestedDate).containsExactly("A", 22, WEDNESDAY);
+        assertThat(f.blocks()).hasSize(2);
+        Block jumps = f.blocks().getFirst();
+        assertThat(jumps.superset()).isTrue();
+        assertThat(jumps.exercises()).extracting(PlannedExercise::exercise)
+                .containsExactly("squat-jump-stick", "lateral-bound-stick");
+        Block circuit = f.blocks().getLast();
+        assertThat(circuit.circuit()).isTrue();
+        assertThat(circuit.exercises()).extracting(PlannedExercise::exercise)
+                .containsExactly("high-knees", "lateral-shuffle", "mountain-climber", "burpee");
+        assertThat(circuit).extracting(Block::rounds, Block::transitionSeconds, Block::restAfterRoundSeconds)
+                .containsExactly(3, 30, 60);
+        assertThat(circuit.exercises()).allSatisfy(e -> assertThat(e.sets()).hasSize(3)
+                .allMatch(s -> s.targetSeconds() == 30));
+        assertThat(f.exercises()).noneMatch(PlannedExercise::progression);
+        assertThat(f.warmup().items()).noneMatch(i -> i.load().isDumbbell());
+        assertThat(f.estimatedMinutes()).isBetween(22, 30);
+        assertThat(f.notices()).extracting(Notice::kind).containsExactly(NoticeKind.REPLACEMENT);
+
+        Engine.LogOutcome out = Engine.applyLog(in.build(), f, new SessionLog(tuesday, List.of(
+                new SessionLog.SetResult(jumps.exercises().getFirst().slotId(), "squat-jump-stick", 1, 5, 3, null,
+                        null, Load.NONE, null)), 7, 0, List.of(), List.of()));
+        assertThat(out.states()).isEqualTo(in.states);
+        assertThat(out.events()).isEmpty();
+
+        // knee pain: the jumps and intervals drop out, with a notice each
+        in.painFlags.add(new PainFlag(1, PainLocation.KNEE, PainSide.LEFT, 1, null, tuesday, 0, null));
+        PlannedSession painful = Engine.upcoming(in.build(), tuesday).getFirst();
+        assertThat(painful.exercises()).isEmpty();
+        assertThat(painful.notices()).filteredOn(n -> n.kind() == NoticeKind.PAIN_REGRESSION).hasSize(6);
+        assertThat(painful.warmup().items()).extracting(PlannedSession.WarmupItem::exercise)
+                .doesNotContain("pogo-jump", "lateral-bound-stick");
     }
 }

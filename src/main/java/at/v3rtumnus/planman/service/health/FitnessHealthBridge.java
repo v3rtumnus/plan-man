@@ -38,7 +38,7 @@ import java.util.Set;
 
 /**
  * The health side of the fitness module (doc/fitness/IMPLEMENTATION_PLAN.md § 2.3): books logged sessions as
- * STRENGTH workouts and push-up tests as measurements, and answers the football and pause ports.
+ * STRENGTH workouts (the football replacement as INTERVALS) and push-up tests as measurements, and answers the football and pause ports.
  */
 @Slf4j
 @Service
@@ -68,13 +68,14 @@ public class FitnessHealthBridge implements FootballCalendar, HealthPauseCalenda
         UserProfile user = user(event.user());
         healthService.day(event.user(), event.date());
         Intensity intensity = intensity(event.effort());
-        double met = WorkoutType.STRENGTH.met(intensity);
+        WorkoutType type = event.intervals() ? WorkoutType.INTERVALS : WorkoutType.STRENGTH;
+        double met = type.met(intensity);
         BigDecimal kg = trainingService.bodyWeightKg(event.user());
         int minutes = Math.max(1, event.durationMin());
         Workout workout = new Workout();
         workout.setUser(user);
         workout.setDoneOn(event.date());
-        workout.setType(WorkoutType.STRENGTH);
+        workout.setType(type);
         workout.setDurationMin(minutes);
         workout.setIntensity(intensity);
         workout.setMet(BigDecimal.valueOf(met).setScale(1, RoundingMode.HALF_UP));
@@ -84,7 +85,7 @@ public class FitnessHealthBridge implements FootballCalendar, HealthPauseCalenda
         workout.setCreatedAt(LocalDateTime.now(clock));
         workout.setFitnessSessionId(event.sessionId());
         workoutRepository.save(workout);
-        log.info("Fitness session {} booked as STRENGTH workout ({} min) for {}", event.sessionId(), minutes,
+        log.info("Fitness session {} booked as {} workout ({} min) for {}", event.sessionId(), type, minutes,
                 event.user());
     }
 

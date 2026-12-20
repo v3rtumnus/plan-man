@@ -11,9 +11,11 @@ public enum WorkoutType {
     FOOTBALL("Fußball", 6, 8, 10),
     WALK("Spaziergang", 3.5, 3.5, 3.5),
     CYCLING("Radfahren", 6, 6, 6),
-    /** MET from the model (one sentence) or typed in. */
     /** Logged in the training app; intensity from the session's effort (≤ 4 light, 5–7 medium, ≥ 8 hard). */
     STRENGTH("Krafttraining", 3.5, 5, 6),
+    /** The training app's football replacement (jumps and intervals); intensity from the session's effort. */
+    INTERVALS("Intervalltraining", 5, 7, 9),
+    /** MET from the model (one sentence) or typed in. */
     OTHER("Sonstiges", 0, 0, 0);
 
     private final String label;

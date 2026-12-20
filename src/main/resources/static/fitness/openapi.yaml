@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: plan-man Fitness API
-  version: 0.2.0-draft
+  version: 0.3.0-draft
   description: |
     API between the training app (PWA, training.altenburger.io) and plan-man's fitness module.
     Draft 2026-12-12 (doc/fitness/IMPLEMENTATION_PLAN.md § 5). The app contains no training logic:
@@ -466,7 +466,8 @@ components:
 
     SessionKind:
       type: string
-      enum: [REGULAR, DELOAD, ASSESSMENT, REENTRY]
+      description: REPLACEMENT = "Ersatz Fußball", offered on a football day without football
+      enum: [REGULAR, DELOAD, ASSESSMENT, REENTRY, REPLACEMENT]
 
     SessionStatus:
       type: string
@@ -474,7 +475,7 @@ components:
 
     Pattern:
       type: string
-      enum: [KNEE, HIP, H_PUSH, H_PULL, V_PUSH, V_PULL, PREHAB, CORE, WARMUP]
+      enum: [KNEE, HIP, H_PUSH, H_PULL, V_PUSH, V_PULL, PREHAB, CORE, WARMUP, PLYO]
 
     BandHold:
       type: string
@@ -512,7 +513,7 @@ components:
       type: object
       required: [kind, textDe]
       properties:
-        kind: { type: string, enum: [FOOTBALL_TOMORROW, PAIN_REGRESSION, DELOAD, REENTRY, CALIBRATION, PUSHUP_TEST, ASSESSMENT] }
+        kind: { type: string, enum: [FOOTBALL_TOMORROW, FOOTBALL_YESTERDAY, PAIN_REGRESSION, DELOAD, REENTRY, CALIBRATION, PUSHUP_TEST, ASSESSMENT, REPLACEMENT] }
         textDe: { type: string, examples: ['Fußball morgen: Beine heute leicht.'] }
 
     SetupItem:
@@ -539,19 +540,26 @@ components:
             properties:
               exerciseId: { type: string }
               nameDe: { type: string }
-              reps: { type: integer }
+              reps: { type: integer, description: Per side unless laterality is BILATERAL }
               seconds: { type: integer }
+              laterality: { type: string, enum: [BILATERAL, UNILATERAL, ALTERNATING] }
+              loadTextDe:
+                type: string
+                description: Band or dumbbell to use; the last item may be a warm-up set of the first exercise
+                examples: ['16 kg']
               images:
                 type: array
                 items: { $ref: '#/components/schemas/Image' }
 
     Block:
       type: object
-      description: A superset (2 exercises, alternated per round) or a single exercise
+      description: |
+        A superset (2 exercises, alternated per round), a single exercise, or a circuit: timed intervals played back
+        to back (work for targetSeconds, then transitionSeconds pause), no log sheet in between
       required: [id, type, rounds, restAfterRoundSeconds, exercises]
       properties:
         id: { type: string, examples: [S1] }
-        type: { type: string, enum: [SUPERSET, SINGLE] }
+        type: { type: string, enum: [SUPERSET, SINGLE, CIRCUIT] }
         labelDe: { type: string, examples: [Supersatz 1] }
         rounds: { type: integer, minimum: 1, maximum: 5 }
         restAfterRoundSeconds: { type: integer, examples: [75] }
@@ -560,7 +568,8 @@ components:
         exercises:
           type: array
           minItems: 1
-          maxItems: 2
+          maxItems: 6
+          description: 1 (SINGLE), 2 (SUPERSET) or more (CIRCUIT)
           items: { $ref: '#/components/schemas/PlannedExercise' }
 
     Changeover:

@@ -13,10 +13,12 @@ public enum PainLocation {
     /** Hip patterns, plus knee exercises with dumbbells (axial load). */
     LOWER_BACK("Unterer Rücken", EnumSet.of(MovementPattern.HIP)),
     /** Includes the groin: hamstring and adductor work (Nordic, Copenhagen) counts whatever its pattern. */
-    HIP("Hüfte", EnumSet.of(MovementPattern.HIP, MovementPattern.KNEE), Set.of("HAMSTRINGS", "ADDUCTORS")),
+    HIP("Hüfte", EnumSet.of(MovementPattern.HIP, MovementPattern.KNEE, MovementPattern.PLYO),
+            Set.of("HAMSTRINGS", "ADDUCTORS")),
     /** Kneeling hamstring work (Nordic) counts. */
-    KNEE("Knie", EnumSet.of(MovementPattern.KNEE), Set.of("HAMSTRINGS")),
-    ANKLE("Sprunggelenk", EnumSet.of(MovementPattern.KNEE)),
+    KNEE("Knie", EnumSet.of(MovementPattern.KNEE, MovementPattern.PLYO), Set.of("HAMSTRINGS")),
+    /** Calf raises count. */
+    ANKLE("Sprunggelenk", EnumSet.of(MovementPattern.KNEE, MovementPattern.PLYO), Set.of("CALVES")),
     OTHER("Sonstiges", EnumSet.noneOf(MovementPattern.class));
 
     private final String labelDe;

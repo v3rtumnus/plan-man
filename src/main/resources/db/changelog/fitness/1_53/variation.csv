@@ -1,0 +1,5 @@
+id,from_exercise_id,to_exercise_id,kind,load_factor,relieves
+74,50,51,HARDER,NULL,NULL
+75,51,50,EASIER,NULL,NULL
+76,51,52,HARDER,NULL,NULL
+77,52,51,EASIER,NULL,NULL

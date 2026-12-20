@@ -45,9 +45,12 @@ public final class Engine {
         List<Scheduler.Slot> queue = Scheduler.queue(in.history(), in.settings(), in.calendar(), today, UPCOMING);
         for (int i = 0; i < queue.size(); i++) {
             Scheduler.Slot slot = queue.get(i);
-            sessions.add(slot.kind() == SessionKind.ASSESSMENT ? Assessment.session(in, slot)
-                    : SessionGenerator.regular(in, slot, today,
-                    i == 0 ? Scheduler.modifiers(in.calendar(), today) : Set.of()));
+            sessions.add(switch (slot.kind()) {
+                case ASSESSMENT -> Assessment.session(in, slot);
+                case REPLACEMENT -> SessionGenerator.replacement(in, slot);
+                default -> SessionGenerator.regular(in, slot, today,
+                        i == 0 ? Scheduler.modifiers(in.calendar(), today) : Set.of());
+            });
         }
         return sessions;
     }
@@ -74,7 +77,8 @@ public final class Engine {
                 block = new TrainingBlock(number, log.date().plusDays(1), TrainingBlock.DEFAULT_WEEKS);
                 events.add(new EngineEvent(Type.FIRST_BLOCK, null, "Block " + number + " erstellt."));
             }
-        } else {
+        } else if (served.kind() != SessionKind.REPLACEMENT) {
+            // the football replacement has no progression: its exercises are not part of the plans
             for (PlannedExercise planned : served.exercises()) {
                 List<SetResult> sets = log.setsOf(planned.exercise());
                 ExerciseState state = states.getOrDefault(planned.exercise(),

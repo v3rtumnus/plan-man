@@ -73,7 +73,7 @@ final class Assessment {
         String title = "Einstufung " + slot.templateCode().substring(1);
         List<Notice> notices = List.of(new Notice(NoticeKind.ASSESSMENT,
                 "Einstufung: Gewicht steigt, bis noch 2–3 Wiederholungen gingen."));
-        return SessionGenerator.assemble(in, slot, title, Set.of(), notices, SessionGenerator.warmup(in), drafts,
+        return SessionGenerator.assemble(in, slot, title, Set.of(), notices, SessionGenerator.warmup(in, Optional.empty()), drafts,
                 true);
     }
 

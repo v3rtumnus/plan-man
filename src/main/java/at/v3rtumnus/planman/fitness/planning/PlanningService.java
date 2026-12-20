@@ -64,6 +64,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
@@ -257,14 +258,18 @@ public class PlanningService {
         if (finished.isEmpty()) {
             return Scheduler.History.NONE;
         }
-        List<LocalDate> dates = finished.stream().filter(s -> s.getStatus() == SessionStatus.DONE)
+        // the football replacement stays outside the rotation, the rest days and the weekly count
+        List<FitnessSession> rotation = finished.stream().filter(s -> s.getKind() != SessionKind.REPLACEMENT).toList();
+        List<LocalDate> dates = rotation.stream().filter(s -> s.getStatus() == SessionStatus.DONE)
                 .map(FitnessSession::getDoneOn).toList();
-        FitnessSession last = finished.getLast();
-        long assessments = finished.stream()
+        Set<LocalDate> replacementDays = finished.stream().filter(s -> s.getKind() == SessionKind.REPLACEMENT)
+                .map(FitnessSession::getDoneOn).filter(Objects::nonNull).collect(Collectors.toSet());
+        long assessments = rotation.stream()
                 .filter(s -> s.getStatus() == SessionStatus.DONE && s.getKind() == SessionKind.ASSESSMENT)
                 .map(FitnessSession::getTemplateCode).distinct().count();
         int assessmentsDone = block != null ? 2 : (int) Math.min(2, assessments);
-        return new Scheduler.History(dates, last.getSequenceNo(), last.getTemplateCode(), assessmentsDone);
+        return new Scheduler.History(dates, finished.getLast().getSequenceNo(),
+                rotation.isEmpty() ? null : rotation.getLast().getTemplateCode(), assessmentsDone, replacementDays);
     }
 
     private static EngineInput.TrainingBlock trainingBlock(PlanBlock block) {
@@ -393,7 +398,9 @@ public class PlanningService {
         }
         Optional<FitnessSession> first = sessionRepository.findByUserProfileIdAndSequenceNo(ctx.user(),
                 planned.getFirst().sequenceNo());
-        if (first.isEmpty() || first.get().getFixedDate() == null) {
+        // the football replacement is today only; a moved session keeps its date on its row until it comes next
+        if (first.isEmpty() || first.get().getFixedDate() == null
+                || planned.getFirst().kind() == SessionKind.REPLACEMENT) {
             return;
         }
         LocalDate fixed = first.get().getFixedDate();
@@ -407,7 +414,8 @@ public class PlanningService {
         List<LocalDate> done = new ArrayList<>(history.doneDates());
         done.add(fixed);
         List<LocalDate> later = Scheduler.suggestDates(new Scheduler.History(done, history.lastSequenceNo(),
-                        history.lastTemplateCode(), history.assessmentsDone()), ctx.input().settings(),
+                        history.lastTemplateCode(), history.assessmentsDone(), history.replacementDays()),
+                ctx.input().settings(),
                 ctx.input().calendar(), ctx.today(), planned.size() - 1);
         for (int i = 1; i < planned.size(); i++) {
             planned.set(i, planned.get(i).withSuggestedDate(i - 1 < later.size() ? later.get(i - 1) : null));
@@ -472,6 +480,9 @@ public class PlanningService {
         List<FitnessSession> next = refresh(ctx);
         if (next.isEmpty() || !next.getFirst().getId().equals(session.getId())) {
             throw FitnessProblem.unprocessable("Nur die nächste Einheit kann verschoben werden.");
+        }
+        if (session.getKind() == SessionKind.REPLACEMENT) {
+            throw FitnessProblem.unprocessable("Ersatz Fußball gibt es nur heute.");
         }
         if (date.isBefore(ctx.today())) {
             throw FitnessProblem.unprocessable("Das Datum liegt in der Vergangenheit.");

@@ -68,7 +68,8 @@ final class SessionMapper {
         }
         return new Dto.Warmup(warmup.durationSeconds(), warmup.items().stream().map(i -> {
             Exercise exercise = ctx.snapshot().exercise(i.exercise());
-            return new Dto.WarmupItem(i.exercise(), exercise.getNameDe(), i.reps(), i.seconds(), images(exercise));
+            return new Dto.WarmupItem(i.exercise(), exercise.getNameDe(), i.reps(), i.seconds(),
+                exercise.getLaterality().name(), i.loadTextDe(), images(exercise));
         }).toList());
     }
 
@@ -80,7 +81,7 @@ final class SessionMapper {
             exercises.add(exercise(ctx, e, label));
         }
         PlannedSession.Changeover changeover = block.changeoverBefore();
-        return new Dto.Block(block.id(), block.superset() ? "SUPERSET" : "SINGLE", block.labelDe(),
+        return new Dto.Block(block.id(), block.superset() ? "SUPERSET" : block.circuit() ? "CIRCUIT" : "SINGLE", block.labelDe(),
                 Math.max(1, block.rounds()), block.restAfterRoundSeconds(),
                 block.transitionSeconds() > 0 ? block.transitionSeconds() : null,
                 changeover == null ? null : new Dto.Changeover(changeover.textDe(), changeover.actions().stream()

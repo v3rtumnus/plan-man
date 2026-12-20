@@ -365,7 +365,7 @@ class FitnessApiControllerTest {
         return new Dto.Session(5, 1, 22, "REGULAR", "PLANNED", "A", "Plan A · Ganzkörper", LocalDate.of(2027, 3, 3),
                 29, "Block 1 · Woche 2 von 6", List.of(new Dto.Notice("FOOTBALL_TOMORROW", "Fußball morgen")),
                 List.of(new Dto.SetupItem("BAND", "Bänder: Blau (doppelt)", List.of("#3567d6"))),
-                new Dto.Warmup(210, List.of(new Dto.WarmupItem("arm-circles", "Armkreisen", null, 30, List.of()))),
+                new Dto.Warmup(210, List.of(new Dto.WarmupItem("leg-swing", "Beinpendeln", 10, null, "UNILATERAL", null, List.of()))),
                 List.of(new Dto.Block("S1", "SUPERSET", "Supersatz 1", 3, 75, 15, null, List.of(squat, row))));
     }
 

@@ -58,14 +58,24 @@ class CatalogServiceTest {
         List<Movement> program = service.program("michael");
 
         assertThat(program).extracting(Movement::label).containsExactly("Knie", "Hüfte", "Drücken",
-                "Drücken über Kopf", "Ziehen", "Schulter", "Rumpf", "Verletzungsschutz", "Aufwärmen");
+                "Drücken über Kopf", "Ziehen", "Schulter", "Rumpf", "Verletzungsschutz", "Aufwärmen",
+                "Sprünge & Intervalle");
         Movement pull = program.get(4);
         assertThat(pull.tracks()).extracting(TrackView::label).containsExactly("Rudern", "Latzug");
         assertThat(pull.tracks().get(1).rungs()).extracting(Rung::name).containsExactly("Latzug über Kopf (Band)",
                 "Einarmiger Latzug (Band)", "Klimmzug Untergriff", "Klimmzug");
         assertThat(pull.alternatives()).extracting(Rung::name).containsExactly("Rudern vorgebeugt");
-        assertThat(program.getLast().tracks()).isEmpty();
-        assertThat(program.getLast().alternatives()).extracting(Rung::note).containsOnlyNulls();
+        assertThat(program.get(7).tracks()).extracting(TrackView::label)
+                .containsExactly("Beinbeuger", "Adduktoren", "Waden");
+        assertThat(program.get(7).tracks().get(2).rungs()).extracting(Rung::name).containsExactly(
+                "Wadenheben auf der Stufe", "Einbeiniges Wadenheben", "Einbeiniges Wadenheben mit Hantel");
+        for (Movement extras : program.subList(program.size() - 2, program.size())) {
+            assertThat(extras.tracks()).isEmpty();
+            assertThat(extras.alternatives()).extracting(Rung::note).containsOnlyNulls();
+        }
+        assertThat(program.getLast().alternatives()).extracting(Rung::name).containsExactly("Pogo-Sprünge",
+                "Seitsprung mit Landung", "Strecksprung mit Landung", "Kniehebelauf", "Sidesteps", "Bergsteiger",
+                "Burpee");
     }
 
     @Test
@@ -85,6 +95,8 @@ class CatalogServiceTest {
         assertThat(rungs.get("Seitstütz").note()).isEqualTo("ab 60 s");
         assertThat(rungs.get("Gleit-Beincurl").note()).isEqualTo("ab 8 Wdh.");
         assertThat(rungs.get("Nordic Curl").note()).isEqualTo("inaktiv");
+        assertThat(rungs.get("Einbeiniges Wadenheben").note()).isEqualTo("ab 20 Wdh.");
+        assertThat(rungs.get("Einbeiniges Wadenheben mit Hantel").note()).isEqualTo("ab 15 Wdh.");
         assertThat(rungs.get("Step-up (Treppe)").status()).isEqualTo("alt");
         assertThat(rungs.get("Step-up (Treppe)").note()).isEqualTo("Alternative");
     }
@@ -115,7 +127,7 @@ class CatalogServiceTest {
         assertThat(rungs.get("Goblet Squat").imageUrl()).matches("/media/fitness/[a-f0-9]{64}\\.jpg");
 
         List<SourceRow> sources = service.sources();
-        assertThat(sources).hasSize(48);
+        assertThat(sources).hasSize(59);
         assertThat(sources).filteredOn(r -> r.exerciseName().equals("Liegestütze")).singleElement()
                 .satisfies(r -> {
                     assertThat(r.source()).isEqualTo("free-exercise-db");

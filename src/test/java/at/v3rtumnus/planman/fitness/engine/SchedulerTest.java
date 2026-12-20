@@ -24,6 +24,7 @@ class SchedulerTest {
     private static final LocalDate MON = SAT.plusDays(2);
     private static final LocalDate TUE = SAT.plusDays(3);
     private static final LocalDate WED = SAT.plusDays(4);
+    private static final LocalDate THU = SAT.plusDays(5);
     private static final LocalDate FRI = SAT.plusDays(6);
     private static final Football TUESDAYS = new Football(true, DayOfWeek.TUESDAY, Map.of(), Map.of());
     private static final History AFTER_SATURDAY = new History(List.of(SAT.minusDays(2), SAT), 12, "A", 2);
@@ -43,12 +44,15 @@ class SchedulerTest {
     }
 
     @Test
-    @DisplayName("T10 started on the day before football: FOOTBALL_TOMORROW")
+    @DisplayName("T10 started on the day before football: FOOTBALL_TOMORROW; on the day after: FOOTBALL_YESTERDAY")
     void dayBeforeFootball() {
         Calendar calendar = new Calendar(Set.of(), TUESDAYS);
 
         assertThat(Scheduler.modifiers(calendar, MON)).containsExactly(Modifier.FOOTBALL_TOMORROW);
-        assertThat(Scheduler.modifiers(calendar, WED)).isEmpty();
+        assertThat(Scheduler.modifiers(calendar, WED)).containsExactly(Modifier.FOOTBALL_YESTERDAY);
+        assertThat(Scheduler.modifiers(calendar, THU)).isEmpty();
+        Calendar cancelled = new Calendar(Set.of(), new Football(true, DayOfWeek.TUESDAY, Map.of(), Map.of(TUE, false)));
+        assertThat(Scheduler.modifiers(cancelled, WED)).isEmpty();
         assertThat(new Calendar(Set.of(), new Football(true, DayOfWeek.TUESDAY, Map.of(), Map.of(SAT, true)))
                 .blocked(SAT.minusDays(1))).isTrue();
     }
@@ -136,5 +140,32 @@ class SchedulerTest {
         assertThat(Scheduler.reassessmentDue(old, SAT)).isFalse();
         assertThat(Scheduler.reassessmentDue(old, SAT.plusDays(10))).isTrue();
         assertThat(Scheduler.reassessmentDue(History.NONE, SAT)).isFalse();
+    }
+
+    @Test
+    @DisplayName("D19 replacement: on the football day without football, first and today; the others from tomorrow")
+    void replacement() {
+        Calendar cancelled = new Calendar(Set.of(), new Football(true, DayOfWeek.TUESDAY, Map.of(), Map.of(TUE, false)));
+        assertThat(Scheduler.queue(AFTER_SATURDAY, Settings.DEFAULT, cancelled, TUE, 3)).containsExactly(
+                new Slot(13, "F", SessionKind.REPLACEMENT, TUE), new Slot(14, "B", SessionKind.REGULAR, WED),
+                new Slot(15, "A", SessionKind.REGULAR, FRI));
+        // the week switched off in the plan, the day moved by the week's override
+        Calendar off = new Calendar(Set.of(), new Football(true, DayOfWeek.TUESDAY,
+                Map.of(Scheduler.isoWeek(TUE), new WeekOverride(false, DayOfWeek.TUESDAY)), Map.of()));
+        assertThat(Scheduler.replacementDue(AFTER_SATURDAY, off, TUE)).isTrue();
+        Calendar thursday = new Calendar(Set.of(), new Football(true, DayOfWeek.TUESDAY,
+                Map.of(Scheduler.isoWeek(TUE), new WeekOverride(true, DayOfWeek.THURSDAY)), Map.of(THU, false)));
+        assertThat(Scheduler.replacementDue(AFTER_SATURDAY, thursday, TUE)).isFalse();
+        assertThat(Scheduler.replacementDue(AFTER_SATURDAY, thursday, THU)).isTrue();
+        // not offered: football planned, another day, paused, football switched off, one done or skipped today
+        assertThat(Scheduler.replacementDue(AFTER_SATURDAY, new Calendar(Set.of(), TUESDAYS), TUE)).isFalse();
+        assertThat(Scheduler.replacementDue(AFTER_SATURDAY, cancelled, WED)).isFalse();
+        assertThat(Scheduler.replacementDue(AFTER_SATURDAY, new Calendar(Set.of(TUE), cancelled.football()), TUE))
+                .isFalse();
+        assertThat(Scheduler.replacementDue(AFTER_SATURDAY, new Calendar(Set.of(), new Football(false,
+                DayOfWeek.TUESDAY, Map.of(), Map.of(TUE, false))), TUE)).isFalse();
+        History doneToday = new History(AFTER_SATURDAY.doneDates(), 13, "A", 2, Set.of(TUE));
+        assertThat(Scheduler.queue(doneToday, Settings.DEFAULT, cancelled, TUE, 3)).extracting(Slot::templateCode)
+                .containsExactly("B", "A", "B");
     }
 }

@@ -48,7 +48,8 @@ public class CatalogService {
     static final Map<MovementPattern, String> MOVEMENT = Map.of(MovementPattern.KNEE, "Knie",
             MovementPattern.HIP, "Hüfte", MovementPattern.H_PUSH, "Drücken", MovementPattern.V_PUSH,
             "Drücken über Kopf", MovementPattern.H_PULL, "Ziehen", MovementPattern.V_PULL, "Ziehen",
-            MovementPattern.PREHAB, "Schulter", MovementPattern.CORE, "Rumpf", MovementPattern.WARMUP, "Aufwärmen");
+            MovementPattern.PREHAB, "Schulter", MovementPattern.CORE, "Rumpf", MovementPattern.WARMUP, "Aufwärmen",
+            MovementPattern.PLYO, "Sprünge & Intervalle");
     static final Map<String, String> SOURCE_LABEL = Map.of(MediaSource.FREE_EXERCISE_DB.name(), "free-exercise-db",
             MediaSource.OWN_FIGURE.name(), "Eigene Figur", MediaSource.OWN_PHOTO.name(), "Eigenes Foto");
     private static final JsonMapper JSON = JsonMapper.builder().build();
@@ -226,7 +227,8 @@ public class CatalogService {
             note = "inaktiv";
         } else if (alternative) {
             status = "alt";
-            note = e.getPattern() == MovementPattern.WARMUP ? null : "Alternative";
+            note = e.getPattern() == MovementPattern.WARMUP || e.getPattern() == MovementPattern.PLYO ? null
+                    : "Alternative";
         } else {
             status = "later";
             note = rules.text(e.getUnlockRuleJson());

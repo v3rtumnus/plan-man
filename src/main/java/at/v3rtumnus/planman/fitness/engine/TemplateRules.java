@@ -32,7 +32,9 @@ public final class TemplateRules {
                     new Spec(2, 1, Priority.MAIN, "OHP_DB", "seated-shoulder-press", 3),
                     new Spec(2, 2, Priority.MAIN, "NORDIC", "sliding-leg-curl-eccentric", 3),
                     new Spec(3, 1, Priority.SECONDARY, "KNEE_UNILATERAL", "bulgarian-split-squat", 2),
-                    new Spec(3, 2, Priority.SECONDARY, "ROW", "one-arm-row", 2)));
+                    new Spec(3, 2, Priority.SECONDARY, "ROW", "one-arm-row", 2),
+                    // B is the shorter plan: room for a small calf block (Achilles and calf strain prevention)
+                    new Spec(4, 1, Priority.SECONDARY, "CALF", "calf-raise-step", 2)));
 
     /** Exercises of the default layout, for the assessment's derived start values. */
     public static final List<String> DEFAULT_EXERCISES = DEFAULT_LAYOUT.values().stream().flatMap(List::stream)

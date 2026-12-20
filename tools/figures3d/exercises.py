@@ -1002,3 +1002,293 @@ def pallof_press(fig):
                        elbow=(x, 0.2, -1))
         return q.done()
     return {"marks": rep(fig, p(False), p(True), to_end=1.0, back=2.0, pause=0.8)}
+
+
+# ---- D19: leg swings, calves on the stair, jumps and intervals ----
+def wall(x):
+    """A wall section to lean on, its face at x (the figure's side)."""
+    return F.box("wall", (0.08, 1.2, 2.0), (x + (0.04 if x > 0 else -0.04), 0, 1.0), F.material("wall", "#d9d4cc", 0.9),
+                 0.005)
+
+
+def rail(x, y, top=1.05):
+    """A stair railing post the hand holds at `top`."""
+    return F.cylinder("rail", 0.022, top, (x, y, top / 2), F.material("railwood", "#8a6a4a", 0.5))
+
+
+def run_arms(q, left_forward, swing=1.0):
+    """Arms bent about 90°, swinging opposite to the legs: the forward arm's hand at chest height."""
+    for s, x in F.SIDES:
+        fwd = (s == "l") == left_forward
+        a = math.radians(45 * swing) * (1 if fwd else -1)
+        upper = q.dir(0.12 * x, -math.sin(a), -math.cos(a))
+        fore = q.dir(0.05 * x, -math.cos(a) if fwd else -0.6, math.sin(a) if fwd else 0.4)
+        q.elbow_fixed(s, upper, fore, fingers=fore, palm=q.dir(-x, 0, 0), grip="fist")
+    return q
+
+
+def ball_foot(q, s, ball, angle, ankle_rest):
+    """A foot standing on its ball at `ball`, turned by `angle` degrees about the ball (+ lifts the heel)."""
+    a = math.radians(angle)
+    rest = V(0, 0.14, ankle_rest - 0.025)                 # ball -> ankle at rest
+    ankle = V(ball) + V(0, rest.y * math.cos(a) - rest.z * math.sin(a), rest.y * math.sin(a) + rest.z * math.cos(a))
+    q.foot(s, ankle, toes=(0, -math.cos(a), -math.sin(a)), sole=(0, math.sin(a), -math.cos(a)), knee=q.dir(0, -1, 0))
+    return ankle
+
+
+@ex("leg-swing", azimuth=78, elevation=8)
+def leg_swing(fig):
+    wall(-0.50)
+    def p(deg):
+        q = fig.pose().body(pelvis=(-0.03, 0, PELVIS_STAND), rot=(-0.12 * deg, 0, 0))
+        q.stand("r", 0.10, 0.0, 6)
+        a = math.radians(deg)
+        free = q.hip("l") + V(0.02, -math.sin(a), -math.cos(a)) * (fig.thigh + fig.shin) * 0.985
+        q.foot("l", free, toes=(0, -math.cos(a) * 0.4 - 0.2, 0.5 * math.sin(a) - 0.1), knee=(0, -math.cos(a), math.sin(a)))
+        q.hand("r", (-0.47, -0.02, 1.30), fingers=(0, 0, 1), palm=(-1, 0, 0), grip="flat", elbow=(0, 1, -0.3))
+        w = q.shoulder("l") + V(0.35, -0.05, -1).normalized() * (fig.upper + fig.fore) * 0.98
+        q.hand("l", w, fingers=(0.3, 0, -1), palm=(-1, 0, 0), grip="relaxed")
+        return q.done()
+    front, back = p(55), p(-30)
+    fig.key(front, 0, 0.15)
+    fig.key(back, 0.8, 0.1); e = fig.keys[-2][0]
+    fig.key(front, 0.8)
+    return {"marks": {"start": 1, "end": e}}
+
+
+def calf_raise(fig, angle, single=False, dumbbell=False):
+    h = 0.18
+    q = fig.pose()
+    ankle_rest = fig.ankle_z
+    lift = 0.14 * math.sin(math.radians(angle)) + (ankle_rest - 0.025) * (math.cos(math.radians(angle)) - 1)
+    q.body(pelvis=(0.03 if single else 0, 0.12, PELVIS_STAND + h + lift - 0.005), rot=(3, 0, 0))
+    ball_foot(q, "l", (0.10 if not single else 0.08, -0.02, h + 0.025), angle, ankle_rest)
+    if single:
+        q.knee_fixed("r", q.dir(-0.02, 0.15, -1), q.dir(0, 1, -0.25), toes=(0, -0.2, -1), sole=(0, 1, -0.2))
+    else:
+        ball_foot(q, "r", (-0.10, -0.02, h + 0.025), angle, ankle_rest)
+    q.hand("r", (-0.40, -0.10, 1.12 + lift), fingers=(0, -1, 0), palm=(-1, 0, 0), grip="grip", elbow=(-0.3, 1, -0.5))
+    if dumbbell:
+        w = q.shoulder("l") + V(0.07, 0, -1).normalized() * ((fig.upper + fig.fore) * 0.982)
+        q.hand("l", w, fingers=(0, 0, -1), palm=(-1, 0, 0), grip="grip", elbow=(0.3, 1, 0))
+    else:
+        w = q.shoulder("l") + V(0.10, -0.02, -1).normalized() * ((fig.upper + fig.fore) * 0.98)
+        q.hand("l", w, fingers=(0.1, 0, -1), palm=(-1, 0, 0), grip="relaxed")
+    return q.done()
+
+
+def calf_scene(fig, dumbbell=False):
+    """The lowest stair step (front edge at y -0.28, back edge at y +0.04: the heels hang off) and the railing."""
+    objs = [F.step((0, -0.12, 0), h=0.18), rail(-0.40, -0.10, 1.12)]
+    if dumbbell:
+        dumbbells(fig, 8, sides=("l",))
+    return objs
+
+
+@ex("calf-raise-step", azimuth=78, elevation=10)
+def calf_raise_step(fig):
+    objs = calf_scene(fig)
+    return {"marks": rep(fig, calf_raise(fig, -18), calf_raise(fig, 32), to_end=1.0, back=2.0, pause=0.6),
+            "extra": objs}
+
+
+@ex("single-leg-calf-raise", azimuth=78, elevation=10)
+def single_leg_calf_raise(fig):
+    objs = calf_scene(fig)
+    return {"marks": rep(fig, calf_raise(fig, -18, True), calf_raise(fig, 32, True), to_end=1.0, back=2.0, pause=0.6),
+            "extra": objs}
+
+
+@ex("single-leg-calf-raise-dumbbell", azimuth=78, elevation=10)
+def single_leg_calf_raise_dumbbell(fig):
+    objs = calf_scene(fig, dumbbell=True)
+    return {"marks": rep(fig, calf_raise(fig, -18, True, True), calf_raise(fig, 32, True, True), to_end=1.0,
+                         back=2.0, pause=0.6), "extra": objs}
+
+
+@ex("pogo-jump", azimuth=60, elevation=8)
+def pogo_jump(fig):
+    def p(air):
+        z = 0.11 if air else 0.0
+        q = fig.pose().body(pelvis=(0, 0.01, PELVIS_STAND + 0.03 + z), rot=(3, 0, 0))
+        for s, x in F.SIDES:
+            if air:
+                q.foot(s, (0.11 * x, 0.04, fig.ankle_z + 0.05 + z), toes=(0.1 * x, -0.45, -1), sole=(0, 1, -0.45),
+                       knee=(0.1 * x, -1, 0))
+            else:
+                q.foot(s, (0.11 * x, 0.04, fig.ankle_z + 0.04), toes=(0.1 * x, -1, -0.3), sole=(0, 0.3, -1),
+                       knee=(0.1 * x, -1, 0))
+                q.toes_bent(s, 22)
+        for s, x in F.SIDES:
+            q.elbow_fixed(s, q.dir(0.15 * x, 0.1, -1), q.dir(0.1 * x, -1, -0.35), fingers=q.dir(0.1 * x, -1, -0.35),
+                          palm=q.dir(-x, 0, 0), grip="relaxed")
+        return q.done()
+    ground, air = p(False), p(True)
+    fig.key(ground, 0, 0.05)
+    fig.key(air, 0.18, 0.04); e = fig.keys[-2][0]
+    fig.key(ground, 0.18, 0.05)
+    fig.key(air, 0.18, 0.04)
+    fig.key(ground, 0.18)
+    return {"marks": {"start": 1, "end": e}}
+
+
+def one_leg_landing(fig, x):
+    """Landed on the left leg at x: knee and hip bent, the right foot lifted beside the left ankle."""
+    q = fig.pose().body(pelvis=(x - 0.05, 0.08, 0.78), rot=(30, -8, 0), spine=8)
+    q.foot("l", (x + 0.05, -0.02, fig.ankle_z), toes=(0.15, -1, 0), sole=(0, 0, -1), knee=(0.1, -1, 0))
+    # the free leg hangs behind, knee bent, the foot off the floor beside and behind the standing heel
+    q.knee_fixed("r", q.dir(-0.10, -0.15, -1), q.dir(-0.05, 1, -0.55), toes=(-0.1, -0.3, -1), sole=(0, 1, -0.3))
+    for s, xs in F.SIDES:
+        d = V(0.30 * xs, -1, -0.45)
+        q.hand(s, q.arm_to(s, d, bend=0.04), fingers=d, palm=(-xs, 0, 0), grip="relaxed", elbow=(xs, 0.4, -0.5))
+    return q.done()
+
+
+@ex("lateral-bound-stick", kind="alt", azimuth=14, elevation=8)
+def lateral_bound_stick(fig):
+    left = one_leg_landing(fig, 0.32)
+    right = F.mirror(left)
+    def air(to_left):
+        q = fig.pose().body(pelvis=(0, 0.04, PELVIS_STAND - 0.02), rot=(14, -14 if to_left else 14, 0))
+        lead, trail = ("l", "r") if to_left else ("r", "l")
+        xl = 1 if to_left else -1
+        q.foot(lead, (0.30 * xl, 0.0, 0.22), toes=(0.3 * xl, -1, -0.2), sole=(-0.3 * xl, 0, -1), knee=(0.3 * xl, -1, 0.2))
+        q.foot(trail, (-0.18 * xl, 0.12, 0.28), toes=(-0.2 * xl, -0.6, -0.8), sole=(0, 0.8, -0.6), knee=(0, -1, -0.3))
+        for s, xs in F.SIDES:
+            d = V(0.5 * xs, -0.6, -0.3)
+            q.hand(s, q.arm_to(s, d, bend=0.05), fingers=d, palm=(0, 0, -1), grip="relaxed", elbow=(xs, 0.4, -0.5))
+        return q.done()
+    fig.key(right, 0, 0.6)
+    fig.key(air(True), 0.32)
+    fig.key(left, 0.28, 1.4); e1 = fig.keys[-2][0] + 12
+    fig.key(air(False), 0.32)
+    fig.key(right, 0.28, 0.8); e2 = fig.keys[-2][0] + 12
+    return {"marks": {"start": 1, "end": e1, "end2": e2}}
+
+
+def half_squat(fig, depth=0.32, arms_back=True):
+    q = fig.pose().body(pelvis=(0, depth * 0.40, PELVIS_STAND - depth), rot=(depth * 95, 0, 0))
+    squat_feet(q, stance=0.14, turn=12, knees_out=0.3)
+    for s, x in F.SIDES:
+        d = V(0.12 * x, 0.6, -1) if arms_back else V(0.12 * x, -1, -0.4)
+        q.hand(s, q.arm_to(s, d, bend=0.02), fingers=d, palm=(-x, 0, 0), grip="relaxed", elbow=(x, 0, 0))
+    return q.done()
+
+
+@ex("squat-jump-stick", azimuth=58, elevation=8)
+def squat_jump_stick(fig):
+    stand = hands_hanging(standing(fig, stance=0.14, turn=12)).done()
+    load = half_squat(fig, 0.34)
+    def air():
+        q = fig.pose().body(pelvis=(0, 0.02, PELVIS_STAND + 0.24), rot=(-2, 0, 0))
+        for s, x in F.SIDES:
+            q.foot(s, (0.13 * x, 0.04, fig.ankle_z + 0.27), toes=(0.15 * x, -0.4, -1), sole=(0, 1, -0.4),
+                   knee=(0.15 * x, -1, 0))
+            d = V(0.25 * x, -0.25, 1)
+            q.hand(s, q.arm_to(s, d), fingers=d, palm=(-x, 0, 0), grip="flat", elbow=(x, 0, 0))
+        return q.done()
+    land = half_squat(fig, 0.30, arms_back=False)
+    fig.key(stand, 0, 0.3)
+    fig.key(load, 0.6, 0.1)
+    fig.key(air(), 0.28, 0.06); e = fig.keys[-2][0]
+    fig.key(land, 0.3, 1.6); land_f = fig.keys[-2][0] + 10
+    fig.key(stand, 0.7)
+    return {"marks": {"start": land_f, "end": e}}
+
+
+@ex("high-knees", azimuth=62, elevation=8)
+def high_knees(fig):
+    def p(left_up):
+        q = fig.pose().body(pelvis=(0, 0.0, PELVIS_STAND + 0.03), rot=(-3, 0, 0))
+        up, down = ("l", "r") if left_up else ("r", "l")
+        xu = 1 if left_up else -1
+        q.knee_fixed(up, q.dir(0.03 * xu, -1, 0.05), q.dir(0, 0.15, -1), toes=(0.05 * xu, -1, -0.5),
+                     sole=(0, 0.5, -1))
+        q.foot(down, (-0.10 * xu, 0.02, fig.ankle_z + 0.05), toes=(-0.05 * xu, -1, -0.35), sole=(0, 0.35, -1),
+               knee=(0, -1, 0))
+        q.toes_bent(down, 28)
+        return run_arms(q, left_forward=not left_up).done()
+    a, b = p(True), p(False)
+    fig.key(a, 0, 0.05)
+    fig.key(b, 0.3, 0.05); e = fig.keys[-2][0]
+    fig.key(a, 0.3, 0.05)
+    fig.key(b, 0.3, 0.05)
+    fig.key(a, 0.3)
+    return {"marks": {"start": 1, "end": e}}
+
+
+def shuffle_stance(fig, x, wide):
+    w = 0.30 if wide else 0.17
+    q = fig.pose().body(pelvis=(x, 0.18, 0.78), rot=(32, 0, 0), spine=6)
+    for s, xs in F.SIDES:
+        q.foot(s, (x + w * xs, 0.0, fig.ankle_z + 0.02), toes=(0.15 * xs, -1, -0.15), sole=(0, 0.15, -1),
+               knee=(0.4 * xs, -1, 0))
+        q.toes_bent(s, 12)
+        q.elbow_fixed(s, q.dir(0.2 * xs, -0.35, -1), q.dir(0.05 * xs, -1, 0.1), fingers=q.dir(0, -1, 0.1),
+                      palm=q.dir(-xs, 0, 0), grip="relaxed")
+    return q.done()
+
+
+@ex("lateral-shuffle", azimuth=12, elevation=8)
+def lateral_shuffle(fig):
+    seq = [(0.0, True), (0.13, False), (0.26, True), (0.13, False), (0.0, True), (-0.13, False), (-0.26, True),
+           (-0.13, False), (0.0, True)]
+    for i, (x, wide) in enumerate(seq):
+        fig.key(shuffle_stance(fig, x, wide), 0 if i == 0 else 0.22)
+    return {"marks": {"start": fig.keys[0][0], "end": fig.keys[2][0]}}
+
+
+@ex("mountain-climber", azimuth=72, elevation=12)
+def mountain_climber(fig):
+    F.mat_floor((0, 0.15))
+    def p(left_in):
+        q = prone_line(fig, 0.80, 0.115, 0.58, lift=0.04)
+        for s, x in F.SIDES:
+            q.hand(s, (0.22 * x, -0.46, 0.03), fingers=(0.15 * x, -1, 0), palm=(0, 0, -1), grip="flat",
+                   elbow=(0.3 * x, 0.65, 0.5))
+        s, x = ("l", 1) if left_in else ("r", -1)
+        q.foot(s, (0.12 * x, 0.02, 0.17), toes=(0, -0.5, -1), sole=(0, 1, -0.5), knee=(0.1 * x, -0.4, -1))
+        return q.done()
+    a, b = p(True), p(False)
+    fig.key(a, 0, 0.05)
+    fig.key(b, 0.32, 0.05); e = fig.keys[-2][0]
+    fig.key(a, 0.32, 0.05)
+    fig.key(b, 0.32, 0.05)
+    fig.key(a, 0.32)
+    return {"marks": {"start": 1, "end": e}}
+
+
+@ex("burpee", azimuth=70, elevation=10)
+def burpee(fig):
+    F.mat_floor((0, 0.30))
+    stand = hands_hanging(standing(fig, stance=0.13, turn=10)).done()
+    def crouch():
+        q = fig.pose().body(pelvis=(0, 0.16, 0.50), rot=(58, 0, 0), spine=12)
+        squat_feet(q, stance=0.15, turn=12, knees_out=0.35)
+        for s, x in F.SIDES:
+            q.hand(s, (0.20 * x, -0.32, 0.03), fingers=(0.1 * x, -1, 0), palm=(0, 0, -1), grip="flat",
+                   elbow=(0.4 * x, 0.6, 0.4))
+        return q.done()
+    def plank():
+        q = prone_line(fig, 0.96, 0.115, 0.56)
+        for s, x in F.SIDES:
+            q.hand(s, (0.22 * x, -0.30, 0.03), fingers=(0.15 * x, -1, 0), palm=(0, 0, -1), grip="flat",
+                   elbow=(0.3 * x, 0.65, 0.5))
+        return q.done()
+    def jump():
+        q = fig.pose().body(pelvis=(0, 0.0, PELVIS_STAND + 0.18), rot=(-2, 0, 0))
+        for s, x in F.SIDES:
+            q.foot(s, (0.13 * x, 0.03, fig.ankle_z + 0.21), toes=(0.15 * x, -0.4, -1), sole=(0, 1, -0.4),
+                   knee=(0.15 * x, -1, 0))
+            d = V(0.2 * x, -0.15, 1)
+            q.hand(s, q.arm_to(s, d), fingers=d, palm=(0, 1, 0), grip="flat", elbow=(x, 0, 0))
+        return q.done()
+    c = crouch()
+    fig.key(stand, 0, 0.3)
+    fig.key(c, 0.55, 0.05)
+    fig.key(plank(), 0.3, 0.25); e = fig.keys[-2][0] + 3
+    fig.key(c, 0.3, 0.05)
+    fig.key(stand, 0.45)
+    fig.key(jump(), 0.25, 0.05)
+    fig.key(stand, 0.3, 0.3)
+    return {"marks": {"start": 1, "end": e}}

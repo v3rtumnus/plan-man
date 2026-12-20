@@ -263,7 +263,7 @@ class FitnessApiFlowTest {
         assertThat(blockRepository.findAll()).hasSize(1);
         assertThat(service.me(USER, null).user().assessmentDone()).isTrue();
         assertThat(jdbc.queryForObject("SELECT push_up_max FROM fitness_profile", Integer.class)).isEqualTo(18);
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM fitness_template_slot", Integer.class)).isEqualTo(12);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM fitness_template_slot", Integer.class)).isEqualTo(13);
         assertThat(jdbc.queryForList("SELECT track_code FROM fitness_track_state", String.class))
                 .contains("PUSH_UP", "PULLDOWN", "SHOULDER_ROTATION");
 
@@ -324,6 +324,33 @@ class FitnessApiFlowTest {
         long later = service.upcoming(USER, 3).sessions().getLast().id();
         assertThatThrownBy(() -> service.skip(USER, later, new Dto.SkipRequest(uuid(), null, null)))
                 .isInstanceOfSatisfying(FitnessProblem.class, p -> assertThat(p.status()).isEqualTo(409));
+    }
+
+    @Test
+    void footballReplacementStaysOutsideTheRotation() {
+        LocalDate tuesday = MONDAY.plusDays(1);
+        clock.set(tuesday);
+        when(footballCalendar.actual(anyString(), any(), any())).thenReturn(Map.of(tuesday, false));
+        Dto.Upcoming upcoming = service.upcoming(USER, 3);
+        validResponse("/api/fitness/sessions/upcoming", "get", 200, upcoming);
+        assertThat(upcoming.sessions()).extracting(Dto.Session::templateCode).containsExactly("F", "EA", "EB");
+        Dto.Session f = upcoming.sessions().getFirst();
+        assertThat(f.kind()).isEqualTo("REPLACEMENT");
+        assertThat(f.suggestedDate()).isEqualTo(tuesday);
+        assertThat(f.blocks()).extracting(Dto.Block::type).containsExactly("SUPERSET", "CIRCUIT");
+        assertThat(upcoming.sessions().get(1).suggestedDate()).isAfter(tuesday);
+        assertThatThrownBy(() -> service.reschedule(USER, f.id(), new Dto.RescheduleRequest(uuid(), tuesday.plusDays(1))))
+                .isInstanceOfSatisfying(FitnessProblem.class, p -> assertThat(p.status()).isEqualTo(422));
+
+        service.log(USER, null, f.id(), playAll(f, tuesday, 10));
+        assertThat(events.stream(SessionCompleted.class)).singleElement()
+                .satisfies(e -> assertThat(e.intervals()).isTrue());
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM fitness_exercise_state", Integer.class)).isZero();
+        // not offered again today; the assessment keeps its place and may still be today (no rest day after it)
+        Dto.Upcoming after = service.upcoming(USER, 3);
+        assertThat(after.sessions()).extracting(Dto.Session::templateCode).containsExactly("EA", "EB");
+        assertThat(after.sessions().getFirst().sequenceNo()).isEqualTo(f.sequenceNo() + 1);
+        assertThat(after.sessions().getFirst().suggestedDate()).isEqualTo(tuesday);
     }
 
     @Test
