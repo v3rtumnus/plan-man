@@ -293,6 +293,32 @@ class TrainingPageControllerTest {
     }
 
     @Test
+    void programShowsPlansAndTrackProgress() throws Exception {
+        Rung squat = new Rung(2, "Goblet Squat", "/media/fitness/a.jpg", "later", "ab 20 Wdh.", false, false);
+        Rung bulgarian = new Rung(5, "Bulgarian Split Squat", null, "later", "ab 18 kg × 12", false, false);
+        when(catalogService.program("michael")).thenReturn(List.of(new Movement("Knie",
+                List.of(new TrackView("KNEE_BILATERAL", "beidbeinig", List.of(squat, bulgarian))), List.of())));
+        when(planning.profile("michael")).thenReturn(Optional.empty());
+        when(planning.program("michael")).thenReturn(new PlanningService.ProgramView("Block 1 · Woche 6 von 6 · Deload-Woche",
+                List.of(new PlanningService.PlanCard("A", List.of(new PlanningService.PlanRow("A1", 2, "Goblet Squat",
+                        "3 × 10–12", "16 kg · 11 Wdh.", "2 Sekunden Pause unten"))),
+                        new PlanningService.PlanCard("B", List.of())),
+                Map.of(2L, new PlanningService.RungView("cur", "aktuell", "16 kg · 11 Wdh.", 56,
+                        "noch 4 Stufen bis 24 kg"))));
+
+        mockMvc.perform(get("/training/program"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Block 1 · Woche 6 von 6 · Deload-Woche")))
+                .andExpect(content().string(containsString("Plan A")))
+                .andExpect(content().string(containsString("3 × 10–12 · 16 kg · 11 Wdh.")))
+                .andExpect(content().string(containsString("2 Sekunden Pause unten")))
+                .andExpect(content().string(containsString("fit-rung cur")))
+                .andExpect(content().string(containsString("width:56%")))
+                .andExpect(content().string(containsString("noch 4 Stufen bis 24 kg")))
+                .andExpect(content().string(containsString("ab 18 kg × 12")));
+    }
+
+    @Test
     void programAsksForTheProfileFirst() throws Exception {
         when(catalogService.program("michael")).thenReturn(List.of());
         when(planning.profile("michael")).thenReturn(Optional.empty());

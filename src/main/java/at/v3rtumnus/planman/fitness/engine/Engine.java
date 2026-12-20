@@ -46,7 +46,7 @@ public final class Engine {
         List<PlannedSession> sessions = new ArrayList<>();
         List<Scheduler.Slot> queue = Scheduler.queue(in.history(), in.settings(), in.calendar(), today, UPCOMING);
         for (int i = 0; i < queue.size(); i++) {
-            Scheduler.Slot slot = queue.get(i);
+            Scheduler.Slot slot = deload(in, queue.get(i), today);
             sessions.add(switch (slot.kind()) {
                 case ASSESSMENT -> Assessment.session(in, slot);
                 case REPLACEMENT -> SessionGenerator.replacement(in, slot);
@@ -55,6 +55,13 @@ public final class Engine {
             });
         }
         return sessions;
+    }
+
+    /** A regular session in the last week of a block is a deload session (§ 4.8, planned deload). */
+    static Scheduler.Slot deload(EngineInput in, Scheduler.Slot slot, LocalDate today) {
+        LocalDate date = slot.date() != null ? slot.date() : today;
+        return slot.kind() == SessionKind.REGULAR && in.block() != null && in.block().deload(date)
+                ? new Scheduler.Slot(slot.sequenceNo(), slot.templateCode(), SessionKind.DELOAD, slot.date()) : slot;
     }
 
     public static LogOutcome applyLog(EngineInput in, PlannedSession served, SessionLog log) {

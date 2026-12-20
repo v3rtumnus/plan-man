@@ -29,7 +29,7 @@ import java.util.stream.Collectors;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Pins the fitness entities to changelogs 1_43, 1_46, 1_48, 1_49, 1_55 and 1_56 (memory: H2 with Hibernate's own schema hides column-name
+ * Pins the fitness entities to changelogs 1_43, 1_46, 1_48, 1_49, 1_55, 1_56 and 1_57 (memory: H2 with Hibernate's own schema hides column-name
  * mismatches such as modelB → "modelb"). Hibernate runs with {@code update} on top of Liquibase's tables, so
  * an entity column the changelog lacks shows up as an extra column here. Also checks the catalog seed.
  */
@@ -39,10 +39,11 @@ class FitnessSchemaTest {
     private static final JsonMapper JSON = JsonMapper.builder().build();
     /**
      * Catalog (1a), planning and logging (1c), devices (1c), 3D figures (1d), plan versions and booking (D20),
-     * population comparison (D21).
+     * population comparison (D21), stall range (phase 2a).
      */
     private static final List<String> CHANGELOGS = List.of("db.changelog_1_43.xml", "db.changelog_1_46.xml",
-            "db.changelog_1_48.xml", "db.changelog_1_49.xml", "db.changelog_1_55.xml", "db.changelog_1_56.xml");
+            "db.changelog_1_48.xml", "db.changelog_1_49.xml", "db.changelog_1_55.xml", "db.changelog_1_56.xml",
+            "db.changelog_1_57.xml");
 
     @MockitoBean
     private CacheManager cacheManager;

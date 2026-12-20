@@ -62,6 +62,9 @@ public class ExerciseStateEntity {
 
     private boolean calibrating;
 
+    /** Block in which a stall switched the rep range (phase 2a, once per block). */
+    private Integer rangeSwitchedBlock;
+
     @Data
     @NoArgsConstructor
     @AllArgsConstructor

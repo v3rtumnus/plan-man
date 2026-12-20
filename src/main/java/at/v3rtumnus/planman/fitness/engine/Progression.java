@@ -24,6 +24,8 @@ final class Progression {
     static final BigDecimal PROGRESS_FACTOR = new BigDecimal("1.01");
     static final int MISSES_FOR_LOAD_DOWN = 2;
     static final int HOLD_STEP = 5;
+    /** Exposures without e1RM progress that make a stall (§ 4.6). */
+    static final int STALL_EXPOSURES = 3;
 
     /** {@code switched}: the harder variation the slots move to, with its (new or existing) state. */
     record Result(ExerciseState state, List<EngineEvent> events, ExerciseState switched) {
@@ -42,9 +44,16 @@ final class Progression {
         }
         Load used = work.getLast().load() != null ? work.getLast().load() : state.load();
         if (!planned.progression()) {
-            // a lighter dose (pain flag, re-entry) must not become the new normal: keep the stored load
+            // a lighter dose (pain flag, re-entry, deload) must not become the new normal: keep the stored load;
+            // a record still counts (§ 4.6), without touching the stall count
             Load keep = in.states().containsKey(exercise.slug()) ? state.load() : used;
-            return new Result(state.withLoad(keep).withExposures(state.exposures() + 1), List.of(), null);
+            ExerciseState kept = state.withLoad(keep).withExposures(state.exposures() + 1);
+            BigDecimal e1rm = exercise.timed() ? null : e1rm(in.gear(), work, used);
+            if (e1rm != null && (state.bestE1rm() == null
+                    || e1rm.compareTo(state.bestE1rm().multiply(PROGRESS_FACTOR)) > 0)) {
+                kept = kept.withBestE1rm(e1rm).withLastProgressOn(date);
+            }
+            return new Result(kept, List.of(), null);
         }
         ExerciseState s = state.withLoad(used).withExposures(state.exposures() + 1);
         int rirTarget = planned.sets().isEmpty() ? 2 : planned.sets().getFirst().targetRir();
@@ -110,8 +119,67 @@ final class Progression {
             } else {
                 next = next.withStallCount(next.stallCount() + 1);
             }
+            // a session that already changed the load or the exercise waits with the stall ladder
+            if (next.stallCount() >= STALL_EXPOSURES && events.isEmpty() && switched == null && !s.calibrating()) {
+                Result stall = stall(in, templates, exercise, next, e1rm, rirTarget, date);
+                next = stall.state();
+                switched = stall.switched();
+                events.addAll(stall.events());
+            }
         }
         return new Result(next, events, switched);
+    }
+
+    /**
+     * Stall below the ceiling (§ 4.6.1), one step per stall, the stall count starts again after each: switch the rep
+     * range once per block (dumbbell exercises, not prehab), then a harder variation that fits every superset, then
+     * the technique ladder, else a topic for the block review.
+     */
+    private static Result stall(EngineInput in, Collection<Template> templates, Catalog.Exercise exercise,
+                                ExerciseState s, BigDecimal e1rm, int rirTarget, LocalDate date) {
+        ExerciseState reset = s.withStallCount(0).withMissCount(0);
+        int block = in.block() == null ? 0 : in.block().at(date).number();
+        if (exercise.loadModel() == ExerciseLoadModel.DUMBBELL && exercise.pattern() != MovementPattern.PREHAB
+                && s.load().isDumbbell() && (s.rangeSwitchedBlock() == null || s.rangeSwitchedBlock() != block)) {
+            return range(in.gear(), exercise, reset.withRangeSwitchedBlock(block), e1rm, rirTarget);
+        }
+        Optional<Result> harder = harder(in, templates, exercise, reset);
+        if (harder.isPresent()) {
+            return harder.get();
+        }
+        Technique technique = s.technique().next();
+        if (technique != null) {
+            return new Result(reset.withTechnique(technique).withTargetReps(s.repMin()), List.of(new EngineEvent(
+                    Type.STALL_TECHNIQUE, exercise.slug(), exercise.nameDe() + ": Stillstand, jetzt "
+                    + technique.labelDe() + ".")), null);
+        }
+        return new Result(reset, List.of(new EngineEvent(Type.STALL_NO_OPTION, exercise.slug(), exercise.nameDe()
+                + ": Stillstand ohne weitere Option, Thema für den Block-Review.")), null);
+    }
+
+    /**
+     * The other rep range: the catalog range ↔ 12–15 (ranges up to 12 reps) or 6–10 (higher ranges); the load the
+     * e1RM allows for the new range at the RIR target.
+     */
+    static Result range(Gear gear, Catalog.Exercise exercise, ExerciseState s, BigDecimal e1rm, int rirTarget) {
+        int catalogMin = exercise.repMin();
+        int catalogMax = exercise.repMax();
+        boolean atCatalog = s.repMin() == catalogMin && s.repMax() == catalogMax;
+        int min = !atCatalog ? catalogMin : catalogMax <= 12 ? 12 : 6;
+        int max = !atCatalog ? catalogMax : catalogMax <= 12 ? 15 : 10;
+        Load load = s.load();
+        while (repsAt(e1rm, gear.effectiveKg(load), rirTarget) < min && gear.down(load).isPresent()) {
+            load = gear.down(load).get();
+        }
+        while (repsAt(e1rm, gear.effectiveKg(load), rirTarget) > max && gear.up(load).isPresent()
+                && repsAt(e1rm, gear.effectiveKg(gear.up(load).get()), rirTarget) >= min) {
+            load = gear.up(load).get();
+        }
+        int target = clamp(repsAt(e1rm, gear.effectiveKg(load), rirTarget), min, max);
+        return new Result(s.withRepMin(min).withRepMax(max).withLoad(load).withTargetReps(target), List.of(
+                new EngineEvent(Type.STALL_RANGE, exercise.slug(), exercise.nameDe() + ": Stillstand, neuer Bereich "
+                        + min + "–" + max + " Wdh., nächstes Mal " + gear.loadText(load, exercise.dumbbells()) + ", "
+                        + target + " Wdh.")), null);
     }
 
     /**
@@ -155,10 +223,7 @@ final class Progression {
      */
     private static Result ceiling(EngineInput in, Collection<Template> templates, Catalog.Exercise exercise,
                                   ExerciseState s) {
-        Optional<Catalog.Edge> harder = in.catalog().edgesFrom(exercise.slug(), VariationKind.HARDER).stream()
-                .filter(e -> Catalog.eligible(in.catalog().get(e.to()), in.gear().capabilities()))
-                .filter(e -> fitsEverywhere(in.catalog(), templates, exercise.slug(), in.catalog().get(e.to())))
-                .findFirst();
+        Optional<Catalog.Edge> harder = harderEdge(in, templates, exercise);
         boolean loaded = exercise.loadModel() == ExerciseLoadModel.DUMBBELL
                 || exercise.loadModel() == ExerciseLoadModel.BAND;
         Technique technique = s.technique().next();
@@ -171,13 +236,32 @@ final class Progression {
             return new Result(s, List.of(new EngineEvent(Type.STALL_NO_OPTION, exercise.slug(), exercise.nameDe()
                     + ": keine passende schwerere Variante, Thema für den Block-Review.")), null);
         }
-        Catalog.Exercise to = in.catalog().get(harder.get().to());
+        return switchTo(in, exercise, s, harder.get());
+    }
+
+    /** The harder variation the exercise can switch to: eligible and fitting every superset it is in. */
+    private static Optional<Catalog.Edge> harderEdge(EngineInput in, Collection<Template> templates,
+                                                     Catalog.Exercise exercise) {
+        return in.catalog().edgesFrom(exercise.slug(), VariationKind.HARDER).stream()
+                .filter(e -> Catalog.eligible(in.catalog().get(e.to()), in.gear().capabilities()))
+                .filter(e -> fitsEverywhere(in.catalog(), templates, exercise.slug(), in.catalog().get(e.to())))
+                .findFirst();
+    }
+
+    private static Optional<Result> harder(EngineInput in, Collection<Template> templates, Catalog.Exercise exercise,
+                                           ExerciseState s) {
+        return harderEdge(in, templates, exercise).map(edge -> switchTo(in, exercise, s, edge));
+    }
+
+    /** Switch to a harder variation: its own state if it had one, else the scaled load, calibrating. */
+    private static Result switchTo(EngineInput in, Catalog.Exercise exercise, ExerciseState s, Catalog.Edge edge) {
+        Catalog.Exercise to = in.catalog().get(edge.to());
         ExerciseState switched = in.states().get(to.slug());
         if (switched == null) {
             ExerciseState fresh = SessionGenerator.state(in, to);
             Load load = to.loadModel() == ExerciseLoadModel.DUMBBELL && s.load().isDumbbell()
-                    ? in.gear().scaled(s.load(), harder.get().loadFactor() == null ? BigDecimal.ONE
-                    : harder.get().loadFactor()) : fresh.load();
+                    ? in.gear().scaled(s.load(), edge.loadFactor() == null ? BigDecimal.ONE
+                    : edge.loadFactor()) : fresh.load();
             switched = fresh.withLoad(load).withCalibrating(true);
         }
         return new Result(s, List.of(new EngineEvent(Type.VARIATION_SWITCH, to.slug(), exercise.nameDe() + " → "

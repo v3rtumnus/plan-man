@@ -4,7 +4,8 @@ Status: final (2026-12-13); phase 0 done and deployed (2026-12-13); phase 1a dep
 as built*); phase 1b deployed (2026-12-14, see *Phase 1b: as built*); football prehab addendum built on branch
 `fitness-plan` and deployed (2026-12-14, see *Phase 1b addendum*); phase 1c deployed (2026-12-16, see
 *Phase 1c: as built*); phases 1d and 1e deployed (2026-12-18, Jenkins #76; see *Phase 1d: as built so far* and *Phase 1e: as
-built so far*); next: first use and M1.
+built so far*); phase 2a built 2026-12-20 (see *Phase 2a: as built*); next: first use and M1, then phase 2b after
+the gate D23.
 
 | File | Content |
 |---|---|
@@ -26,7 +27,8 @@ Effort in person-days (pd), rough. One phase per session, each ends with a revie
 | **1c — API + devices** | Changelog 1_46/1_48, controllers per `openapi.yaml`, contract test, device pairing + security chain, `SessionCompleted` → `workout`, football port, Traefik routers | 2 pd | `curl` with a device token plays the API |
 | **1d — Training app** | Svelte PWA: pairing, *Heute*, player (warm-up, exercise, log sheet, rest, changeover), finish + feedback, assessment, offline (IndexedDB, media cache, outbox, background sync), wake lock, vibration/sound; **animated exercise figures** (§ 7.4: 3D spike first, then all 45 exercises) | 5.5–6.5 pd | Full session offline on the phone, synced afterwards |
 | **1e — Deploy & plan-man *Woche* page** | Forgejo repo, Jenkins job, compose stack, DNS, probe, docs (ARCHITECTURE, README, plans), sidebar section *Training*, *Woche* (week, football toggle, next session, recent adjustments), devices + schedule on *Einstellungen*, reminder rule | 1.5 pd | **M1: assessment done, first block generated, sessions logged for 2 weeks** |
-| **2 — Analytics, stall, deload** | *Fortschritt* page (strength trend: e1RM labelled *Kraft* with an info popover and the best set, volume per muscle/week vs bounds, adherence, PRs), stall ladder + ceiling + technique, volume adjustment, planned + early deload, full pain-flag follow-up; tests T5, T6, T15, T16 | 4 pd | **M2: first deload played, stall handled automatically** |
+| **2a — Deload, stall, block rollover** (built 2026-12-20, no usage data needed) | Planned deload in the last block week, next block by the rules (same plans) after it, stall ladder below the ceiling (range → harder variation → technique → review topic), records during deloads; *Programm*: plan A/B cards and per-track status with progress bars; tests T6, T15, T31 | 1 pd | Live before week 6 of block 1 |
+| **2b — Analytics, volume, early deload** (gate D23 in the homelab master plan, ~2027-01-10) | *Fortschritt* page (strength trend: e1RM labelled *Kraft* with an info popover and the best set, volume per muscle/week vs bounds, adherence, PRs, comparison tests), volume adjustment, early deload, full pain-flag follow-up; thresholds checked against the first logs; tests T5, T16 | 3 pd | **M2: first deload played, stall handled automatically** |
 | **3 — LLM review** | Changelog 1_47 (review + review changes), block aggregation, gateway call, per-change + combined validator, *Review* page (tick change by change, own edits as changes, discard, history), apply → next block, deload-week trigger, notifications; tests T24, T25, T28–T30 + validator suite | 3 pd | **M3: first block review approved and applied** |
 | **Check** | 30-day usage check after M1: **pass** = ≥ 2 logged sessions/week in 3 of 4 weeks (paused weeks excluded). Fail → remove app stack, keep data, entry in DISMISSED.md. (The Freeletics parts went in D20.) | — | dated item in `master-plan.md` |
 
@@ -46,8 +48,8 @@ Differences from this plan, decided while building:
 - **Bulgarian split squat unlock** follows T27 (11.5 kg, one dumbbell, 12 reps, RIR ≥ 1), not the prototype.
 - **Band colour edits** re-rendered only the band figures (`BandsChanged` → `MediaSeeder`); gone with the 2D figures
   in 1d.
-- **Not built yet**: A/B cards and track progress bars on *Programm* (need blocks and exercise state, 1b/1e);
-  *+ Übung* and own photo upload (later, when wanted).
+- **Not built yet**: *+ Übung* and own photo upload (later, when wanted). The A/B cards and track progress bars came
+  with phase 2a.
 - `free-exercise-db` *Split_Squats* is a jumping split squat in the photos; kept, replace with an own photo if it
   bothers.
 
@@ -293,6 +295,27 @@ log 201 → same log 200 → week → upcoming; workout booked).
   a line *Vergleich: …*; *Quellen* lists both papers.
 - App: a `MAX_REPS` set with `targetSeconds` shows *max. Wdh. in 60 s*, a *1 Minute starten* button and a countdown
   with a signal at the end; the reps are entered in the log sheet.
+
+### Phase 2a: as built (2026-12-20)
+
+- Engine: `TrainingBlock.at(date)` rolls a block over by date (same length, numbered on, starting the day after the
+  old one ended); `deload(date)` is the last week of that block. `Engine.upcoming` turns a regular slot in the deload
+  week into `DELOAD`; `SessionGenerator` serves it with one round less (prehab keeps 2), the same load, reps at
+  `rep_min` (holds at `seconds_min`), RIR 4, no progression, and the notice *Deload-Woche: … Block n beginnt am …*.
+  Easy start (2 rounds, RIR 3) applies to weeks 1–2 of block 1 only.
+- Progression: a non-progressive exposure (deload, re-entry, pain flag) still records a better e1RM, without touching
+  the stall count. After `STALL_EXPOSURES` (3) exposures without 1 % e1RM progress, and only in a session that changed
+  nothing else, the stall ladder takes one step and resets the count: (1) dumbbell exercises outside prehab switch
+  the rep range once per block (catalog range ↔ 12–15 for ranges up to 12 reps, ↔ 6–10 above), load from the e1RM
+  (`STALL_RANGE`, `fitness_exercise_state.range_switched_block`, changelog 1_57); (2) a harder variation that fits
+  every superset (`VARIATION_SWITCH`, calibrating); (3) the technique ladder (`STALL_TECHNIQUE`); (4)
+  `STALL_NO_OPTION` for the block review. Bodyweight exercises have no e1RM and progress through the ceiling rules.
+- plan-man: `PlanningService.context` rolls the stored block over once its deload week is over: block n+1
+  (`origin RULES`) with copies of plans A and B, the old block `DONE`, event `NEW_BLOCK` (*Block n beginnt: …*).
+  Volume rules and the LLM review (phase 2b, 3) are not part of it yet.
+- *Programm*: block and week line, plan A/B cards (superset label, rounds × range, current dose, technique badge) and,
+  on each track, the engine's status (*aktuell* with dose, *gemeistert*, *bereit*) with the progress bar of the
+  current rung (`PlanningService.program`).
 
 ### First use (end of phase 1e)
 
@@ -855,7 +878,8 @@ on log with painFlag(location, side, severity, exercise?):
   only if the session estimate stays within the time cap; **−1 set** if ≥ 2 of its exercises stalled, soreness ≥ 2 in
   2 consecutive sessions or mean effort ≥ 9. Never outside the bounds.
 - **Planned deload:** last week of each block (block = 4–6 weeks, default 6: 5 build + 1 deload). Deload sessions:
-  rounds −1 (min 2 for prehab, min 1 otherwise), same load, reps at `rep_min`, RIR 4; no progression evaluation.
+  rounds −1 (min 2 for prehab, min 1 otherwise), same load, reps at `rep_min`, RIR 4; no progression evaluation
+  (built in phase 2a; then the next block starts by the rules).
 - **Early deload** (fatigue): ≥ 2 of — mean effort ≥ 8.5 over the last 3 sessions; ≥ 2 exercises with a load-down in
   2 weeks; soreness ≥ 2 in 2 consecutive sessions; 2 pain flags in 7 days. The next session becomes `DELOAD` and the
   current week becomes the deload week; the block then ends.

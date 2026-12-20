@@ -4,6 +4,7 @@ import at.v3rtumnus.planman.conf.CurrentUser;
 import at.v3rtumnus.planman.fitness.catalog.CatalogService;
 import at.v3rtumnus.planman.fitness.catalog.EquipmentService.BandInput;
 import at.v3rtumnus.planman.fitness.catalog.EquipmentService;
+import at.v3rtumnus.planman.fitness.catalog.dto.CatalogViews;
 import at.v3rtumnus.planman.fitness.catalog.dto.ExerciseForm;
 import at.v3rtumnus.planman.fitness.catalog.entity.Equipment;
 import at.v3rtumnus.planman.fitness.catalog.entity.EquipmentLoadModel;
@@ -36,6 +37,7 @@ import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -67,7 +69,16 @@ public class TrainingPageController {
     public ModelAndView program() {
         ModelAndView mav = new ModelAndView("training/program");
         String user = CurrentUser.require();
-        mav.addObject("movements", catalogService.program(user));
+        List<CatalogViews.Movement> movements = catalogService.program(user);
+        mav.addObject("movements", movements);
+        PlanningService.ProgramView program = planning.program(user);
+        mav.addObject("program", program);
+        Map<Long, String> images = new HashMap<>();
+        movements.forEach(m -> {
+            m.tracks().forEach(t -> t.rungs().forEach(r -> images.put(r.id(), r.imageUrl())));
+            m.alternatives().forEach(r -> images.put(r.id(), r.imageUrl()));
+        });
+        mav.addObject("images", images);
         FitnessProfile profile = planning.profile(user).orElse(null);
         mav.addObject("comparisonReady", PlanningService.comparison(profile) != null);
         mav.addObject("comparisons", comparisons(profile));

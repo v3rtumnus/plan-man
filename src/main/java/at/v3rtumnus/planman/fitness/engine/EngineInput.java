@@ -57,6 +57,28 @@ public record EngineInput(Catalog catalog, Gear gear, Scheduler.Settings setting
             long days = ChronoUnit.DAYS.between(startsOn, date);
             return days < 0 ? 1 : (int) (days / 7) + 1;
         }
+
+        /** First day after the block (the deload week is the block's last week). */
+        public LocalDate endsOn() {
+            return startsOn.plusWeeks(weeks);
+        }
+
+        /**
+         * The block a date falls into when blocks roll over by the rules (§ 8.1 step 7): the same length, numbered on,
+         * each starting the day after the previous one ended.
+         */
+        public TrainingBlock at(LocalDate date) {
+            long days = ChronoUnit.DAYS.between(startsOn, date);
+            int passed = days < 0 ? 0 : (int) (days / (weeks * 7L));
+            return passed == 0 ? this : new TrainingBlock(number + passed, startsOn.plusWeeks((long) passed * weeks),
+                    weeks);
+        }
+
+        /** The planned deload: the last week of the block the date falls into (§ 4.8). */
+        public boolean deload(LocalDate date) {
+            TrainingBlock block = at(date);
+            return block.week(date) >= block.weeks();
+        }
     }
 
     /** The current rung of a track: its exercise in plan A or B, else the stored one. */

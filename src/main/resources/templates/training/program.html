@@ -23,6 +23,28 @@
     <div class="alert alert-primary" role="alert" th:text="${successMessage}" th:if="${successMessage}"></div>
     <div class="alert alert-danger" role="alert" th:text="${errorMessage}" th:if="${errorMessage}"></div>
 
+    <div class="row" th:if="${program != null and !program.plans.isEmpty()}">
+        <div class="col-12 small text-muted mb-2" th:if="${program.blockDe}" th:text="${program.blockDe}">Block 1 · Woche 3 von 6</div>
+        <div class="col-lg-6" th:each="p : ${program.plans}">
+            <div class="card">
+                <div class="card-body pt-3">
+                    <h5 class="card-title pt-0 pb-2" th:text="'Plan ' + ${p.code}">Plan A</h5>
+                    <a class="fit-ex-row" th:each="row : ${p.rows}"
+                       th:href="@{/training/program/exercise/{id}(id=${row.exerciseId})}">
+                        <span class="fit-ss" th:text="${row.label}">A1</span>
+                        <img class="fit-thumb-s" th:if="${images.get(row.exerciseId)}" th:src="${images.get(row.exerciseId)}" alt="" loading="lazy">
+                        <span class="fit-grow">
+                            <b th:text="${row.nameDe}">Goblet Squat</b>
+                            <span th:if="${row.techniqueDe}" class="badge bg-warning text-dark" th:text="${row.techniqueDe}">Pause</span>
+                            <span class="d-block small text-muted"
+                                  th:text="${row.volumeDe + (row.doseDe != null ? ' · ' + row.doseDe : '')}">3 × 10–12 · 16 kg · 11 Wdh.</span>
+                        </span>
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <div class="card" id="fit-comparison">
         <div class="card-body pt-3">
             <h5 class="card-title pt-0 pb-2">Vergleich mit der Bevölkerung</h5>

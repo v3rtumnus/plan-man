@@ -56,6 +56,7 @@ final class SessionGenerator {
     static final int JUMP_GROUP = 0;
     static final int JUMP_ROUNDS = 2;
     static final int REST_JUMPS = 45;
+    static final int DELOAD_RIR = 4;
     /** Comparison tests (D21): one block per test after the jumps. */
     static final int TEST_GROUP = -1;
     static final int REST_TEST = 90;
@@ -99,11 +100,17 @@ final class SessionGenerator {
     static PlannedSession regular(EngineInput in, Scheduler.Slot slot, LocalDate today, Set<Modifier> modifiers) {
         Template template = in.templates().get(slot.templateCode());
         LocalDate date = slot.date() != null ? slot.date() : today;
-        int week = in.block() == null ? 1 : in.block().week(date);
-        boolean easyStart = in.block() == null || in.block().number() == 1 && week <= 2;
+        EngineInput.TrainingBlock block = in.block() == null ? null : in.block().at(date);
+        int week = block == null ? 1 : block.week(date);
+        boolean easyStart = block == null || block.number() == 1 && week <= 2;
         List<Notice> notices = new ArrayList<>();
         if (slot.kind() == SessionKind.REENTRY) {
             notices.add(new Notice(NoticeKind.REENTRY, "Wiedereinstieg: alles eine Stufe leichter."));
+        }
+        if (slot.kind() == SessionKind.DELOAD) {
+            notices.add(new Notice(NoticeKind.DELOAD, "Deload-Woche: eine Runde weniger, Wiederholungen unten im "
+                    + "Bereich, nichts wird gesteigert. Block " + (block.number() + 1) + " beginnt am "
+                    + Format.date(block.endsOn())));
         }
         if (modifiers.contains(Modifier.FOOTBALL_TOMORROW)) {
             notices.add(new Notice(NoticeKind.FOOTBALL_TOMORROW, "Fußball morgen: Beine heute leicht."));
@@ -208,6 +215,14 @@ final class SessionGenerator {
         if (kind == SessionKind.REENTRY) {
             dose = lighter(gear, exercise, dose);
             rir = Math.max(rir, 3);
+            progression = false;
+        }
+        if (kind == SessionKind.DELOAD) {
+            // § 4.8: one round less (prehab keeps 2), same load, reps at the bottom of the range, RIR 4
+            rounds = Math.max(Math.min(rounds, exercise.pattern() == MovementPattern.PREHAB ? 2 : 1), rounds - 1);
+            dose = new Dose(dose.load(), exercise.timed() ? null : state.repMin(),
+                    exercise.timed() ? exercise.secondsMin() : null);
+            rir = Math.max(rir, DELOAD_RIR);
             progression = false;
         }
         if (modifiers.contains(Modifier.FOOTBALL_TOMORROW) && exercise.legs()) {

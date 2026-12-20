@@ -331,4 +331,94 @@ class ProgressionTest {
         assertThat(Progression.repsAt(new BigDecimal("23.47"), new BigDecimal("18"), 2)).isEqualTo(7);
         assertThat(Progression.rir(new SetResult(0, "x", 1, 10, null, null, null, null, null))).isZero();
     }
+
+    // --- phase 2a: stall ladder below the ceiling (§ 4.6.1)
+
+    /** Three exposures without e1RM progress: the third one triggers the ladder. */
+    private static ExerciseState stalled(ExerciseState s) {
+        return s.withBestE1rm(new BigDecimal("40")).withStallCount(Progression.STALL_EXPOSURES - 1);
+    }
+
+    @Test
+    @DisplayName("T6 stall: the rep range switches once per block, load from the e1RM")
+    void stallSwitchesTheRange() {
+        Progression.Result r = evaluate(stalled(db("floor-press", "10", 10)),
+                sets("floor-press", Load.dumbbell("10"), 0, 10, 10, 10));
+
+        assertThat(r.events()).extracting(EngineEvent::type).containsExactly(Type.STALL_RANGE);
+        assertThat(r.state().repMin()).isEqualTo(12);
+        assertThat(r.state().repMax()).isEqualTo(15);
+        assertThat(r.state().targetReps()).isBetween(12, 15);
+        assertThat(r.state().load().kg()).isLessThan(new BigDecimal("10"));
+        assertThat(r.state().rangeSwitchedBlock()).isEqualTo(1);
+        assertThat(r.state().stallCount()).isZero();
+        assertThat(r.events().getFirst().messageDe()).startsWith("Floor Press: Stillstand, neuer Bereich 12–15 Wdh., "
+                + "nächstes Mal 2 × ");
+
+        // a range above 12 reps goes down to 6–10, the load up
+        Progression.Result rdl = evaluate(stalled(db("romanian-deadlift", "10", 15)),
+                sets("romanian-deadlift", Load.dumbbell("10"), 0, 15, 15));
+        assertThat(rdl.state().repMin()).isEqualTo(6);
+        assertThat(rdl.state().repMax()).isEqualTo(10);
+        assertThat(rdl.state().load().kg()).isGreaterThan(new BigDecimal("10"));
+    }
+
+    @Test
+    @DisplayName("T6 next stall in the same block: harder variation that fits the superset, calibrating")
+    void secondStallSwitchesTheVariation() {
+        ExerciseState rdl = stalled(db("romanian-deadlift", "13.5", 10)).withRangeSwitchedBlock(1);
+        Progression.Result r = evaluate(rdl, sets("romanian-deadlift", Load.dumbbell("13.5"), 0, 10, 10));
+
+        assertThat(r.events()).extracting(EngineEvent::type).containsExactly(Type.VARIATION_SWITCH);
+        assertThat(r.switched().exercise()).isEqualTo("single-leg-rdl");
+        assertThat(r.switched().calibrating()).isTrue();
+        assertThat(r.state().stallCount()).isZero();
+    }
+
+    @Test
+    @DisplayName("T31 stall without a fitting harder variation: technique ladder, then a topic for the review")
+    void stallWithoutVariation() {
+        ExerciseState row = stalled(db("one-arm-row", "13.5", 10)).withRangeSwitchedBlock(1);
+        Progression.Result r = evaluate(row, sets("one-arm-row", Load.dumbbell("13.5"), 0, 10, 10));
+
+        assertThat(r.events()).extracting(EngineEvent::type).containsExactly(Type.STALL_TECHNIQUE);
+        assertThat(r.state().technique()).isEqualTo(Technique.SLOW_ECCENTRIC);
+        assertThat(r.state().targetReps()).isEqualTo(r.state().repMin());
+        assertThat(r.switched()).isNull();
+
+        ExerciseState end = stalled(bandState("band-external-rotation", "Grün", 1, 15))
+                .withTechnique(Technique.ONE_AND_HALF);
+        Progression.Result none = evaluate(end, sets("band-external-rotation", band("Grün", 1), 0, 15, 15));
+        assertThat(none.events()).extracting(EngineEvent::type).containsExactly(Type.STALL_NO_OPTION);
+        assertThat(none.state().stallCount()).isZero();
+    }
+
+    @Test
+    @DisplayName("No stall step in a session that already changed the load")
+    void noStallStepWithALoadChange() {
+        Progression.Result r = evaluate(stalled(db("floor-press", "10", 12)),
+                sets("floor-press", Load.dumbbell("10"), 1, 12, 12, 12));
+        assertThat(r.events()).extracting(EngineEvent::type).containsExactly(Type.PROGRESS_LOAD);
+        assertThat(r.state().stallCount()).isEqualTo(Progression.STALL_EXPOSURES);
+    }
+
+    @Test
+    @DisplayName("T15 a deload session records a new best e1RM but changes nothing else")
+    void deloadRecordsARecord() {
+        ExerciseState state = db("floor-press", "10", 10).withBestE1rm(new BigDecimal("12")).withStallCount(2);
+        EngineInput in = new In().state(state).build();
+        PlannedExercise planned = planned("floor-press", Load.dumbbell("10"), 4);
+        PlannedExercise deload = new PlannedExercise(planned.slotId(), planned.exercise(), planned.labelDe(),
+                planned.load(), planned.loadTextDe(), planned.dumbbells(), planned.technique(), planned.sets(), false,
+                null, null);
+        Progression.Result r = Progression.evaluate(in, in.templates().values(), deload, state,
+                sets("floor-press", Load.dumbbell("10"), 4, 8, 8), WEDNESDAY);
+
+        assertThat(r.events()).isEmpty();
+        assertThat(r.state().bestE1rm()).isEqualByComparingTo("14.00");
+        assertThat(r.state().lastProgressOn()).isEqualTo(WEDNESDAY);
+        assertThat(r.state().stallCount()).isEqualTo(2);
+        assertThat(r.state().targetReps()).isEqualTo(10);
+        assertThat(r.state().load()).isEqualTo(Load.dumbbell("10"));
+    }
 }

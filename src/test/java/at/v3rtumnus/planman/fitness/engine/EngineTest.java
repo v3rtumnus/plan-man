@@ -136,6 +136,62 @@ class EngineTest {
     }
 
     @Test
+    @DisplayName("T15 planned deload: week 6 sessions lose a round, reps at the bottom, RIR 4, no progression")
+    void plannedDeload() {
+        In in = new In();
+        in.block = new EngineInput.TrainingBlock(1, WEDNESDAY.minusWeeks(5), 6);
+        PlannedSession normal = Engine.upcoming(new In().build(), WEDNESDAY).getFirst();
+        PlannedSession deload = Engine.upcoming(in.build(), WEDNESDAY).getFirst();
+
+        assertThat(deload.kind()).isEqualTo(SessionKind.DELOAD);
+        assertThat(deload.titleDe()).endsWith("· Deload");
+        assertThat(deload.notices()).extracting(PlannedSession.Notice::textDe).anyMatch(t -> t.startsWith(
+                "Deload-Woche: eine Runde weniger") && t.endsWith("Block 2 beginnt am 17.3."));
+        PlannedExercise goblet = deload.exercises().stream().filter(e -> e.exercise().equals("goblet-squat"))
+                .findFirst().orElseThrow();
+        PlannedExercise gobletBefore = normal.exercises().stream().filter(e -> e.exercise().equals("goblet-squat"))
+                .findFirst().orElseThrow();
+        assertThat(goblet.sets()).hasSize(gobletBefore.sets().size() - 1);
+        assertThat(goblet.sets()).allSatisfy(set -> {
+            assertThat(set.targetReps()).isEqualTo(set.repRangeMin());
+            assertThat(set.targetRir()).isEqualTo(4);
+        });
+        assertThat(goblet.load()).isEqualTo(gobletBefore.load());
+        assertThat(deload.exercises()).filteredOn(e -> e.assessment() == null).noneMatch(PlannedExercise::progression);
+        assertThat(deload.estimatedMinutes()).isLessThan(normal.estimatedMinutes());
+
+        LogOutcome outcome = Engine.applyLog(in.build(), deload, log(WEDNESDAY,
+                sets("goblet-squat", Load.dumbbell("16"), 4, 15, 15)));
+        assertThat(outcome.events()).isEmpty();
+        assertThat(outcome.states().get("goblet-squat").load()).isEqualTo(Load.dumbbell("16"));
+        assertThat(outcome.states().get("goblet-squat").targetReps()).isEqualTo(10);
+    }
+
+    @Test
+    @DisplayName("After the deload week the next block runs by the rules: block 2, normal sessions, no easy start")
+    void blockRollsOver() {
+        EngineInput.TrainingBlock block = new EngineInput.TrainingBlock(1, WEDNESDAY.minusWeeks(6), 6);
+        assertThat(block.at(WEDNESDAY)).isEqualTo(new EngineInput.TrainingBlock(2, WEDNESDAY, 6));
+        assertThat(block.at(WEDNESDAY.minusDays(1))).isEqualTo(block);
+        assertThat(block.deload(WEDNESDAY.minusDays(1))).isTrue();
+        assertThat(block.deload(WEDNESDAY)).isFalse();
+        assertThat(block.at(WEDNESDAY.plusWeeks(6))).isEqualTo(new EngineInput.TrainingBlock(3,
+                WEDNESDAY.plusWeeks(6), 6));
+        assertThat(block.deload(WEDNESDAY.plusWeeks(5))).isTrue();
+
+        In in = new In();
+        in.block = block;
+        PlannedSession session = Engine.upcoming(in.build(), WEDNESDAY).getFirst();
+        assertThat(session.kind()).isEqualTo(SessionKind.REGULAR);
+        // block 2, week 1: no easy start (3 rounds, RIR from the plan)
+        In early = new In();
+        early.block = new EngineInput.TrainingBlock(1, WEDNESDAY, 6);
+        PlannedSession easy = Engine.upcoming(early.build(), WEDNESDAY).getFirst();
+        assertThat(session.exercises().stream().mapToInt(e -> e.sets().size()).sum())
+                .isGreaterThan(easy.exercises().stream().mapToInt(e -> e.sets().size()).sum());
+    }
+
+    @Test
     @DisplayName("A variation switch moves every slot of the exercise (Copenhagen short → long lever)")
     void switchUpdatesTemplates() {
         In in = new In().state(hold("copenhagen-plank-short", 30));

@@ -351,6 +351,69 @@ class FitnessApiFlowTest {
     }
 
     @Test
+    @DisplayName("Phase 2a: week 6 is the deload, then block 2 starts by the rules with the same plans")
+    void deloadWeekThenTheNextBlock() {
+        Dto.Session ea = service.upcoming(USER, 3).sessions().getFirst();
+        service.log(USER, null, ea.id(), playAll(ea, MONDAY, 3));
+        LocalDate wednesday = MONDAY.plusDays(2);
+        clock.set(wednesday);
+        Dto.Session eb = service.next(USER).orElseThrow();
+        service.log(USER, null, eb.id(), playAll(eb, wednesday, 18));
+        LocalDate start = blockRepository.findAll().getFirst().getStartsOn();
+        assertThat(start).isEqualTo(wednesday.plusDays(1));
+
+        PlanningService.ProgramView program = planning.program(USER);
+        assertThat(program.blockDe()).isEqualTo("Block 1 · Woche 1 von 6");
+        assertThat(program.plans()).extracting(PlanningService.PlanCard::code).containsExactly("A", "B");
+        assertThat(program.plans().getFirst().rows()).isNotEmpty().allSatisfy(r -> {
+            assertThat(r.label()).startsWith("A");
+            assertThat(r.volumeDe()).contains(" × ");
+        });
+        assertThat(program.rungs().values()).extracting(PlanningService.RungView::css).contains("cur");
+        assertThat(program.rungs().values()).filteredOn(v -> v.css().equals("cur") && v.doseDe() != null)
+                .isNotEmpty();
+
+        LocalDate deloadDay = start.plusWeeks(5).plusDays(1);
+        // train through weeks 1–5 (no pause, so no re-entry or re-assessment)
+        LocalDate day = start;
+        while (day.isBefore(deloadDay)) {
+            clock.set(day);
+            Dto.Session s = service.next(USER).orElseThrow();
+            LocalDate on = s.suggestedDate() != null && s.suggestedDate().isAfter(day) ? s.suggestedDate() : day;
+            if (!on.isBefore(deloadDay)) {
+                break;
+            }
+            assertThat(s.kind()).isEqualTo("REGULAR");
+            clock.set(on);
+            service.log(USER, null, s.id(), playAll(s, on, 10));
+            day = on.plusDays(2);
+        }
+        clock.set(deloadDay);
+        Dto.Session deload = service.next(USER).orElseThrow();
+        assertThat(deload.kind()).isEqualTo("DELOAD");
+        assertThat(deload.notices()).extracting(Dto.Notice::kind).contains("DELOAD");
+        assertThat(planning.program(USER).blockDe()).isEqualTo("Block 1 · Woche 6 von 6 · Deload-Woche");
+
+        clock.set(start.plusWeeks(6));
+        Dto.Session next = service.next(USER).orElseThrow();
+        assertThat(next.kind()).isEqualTo("REGULAR");
+        assertThat(next.blockInfoDe()).isEqualTo("Block 2 · Woche 1 von 6");
+        assertThat(jdbc.queryForList("SELECT CONCAT(number, ' ', status, ' ', origin) FROM fitness_block ORDER BY number",
+                String.class)).containsExactly("1 DONE ASSESSMENT", "2 ACTIVE RULES");
+        assertThat(jdbc.queryForList("SELECT t.code || ':' || s.exercise_id FROM fitness_template_slot s "
+                + "JOIN fitness_template t ON t.id = s.template_id JOIN fitness_block b ON b.id = t.block_id "
+                + "WHERE b.number = 2 ORDER BY t.code, s.superset_group, s.position", String.class))
+                .isEqualTo(jdbc.queryForList("SELECT t.code || ':' || s.exercise_id FROM fitness_template_slot s "
+                        + "JOIN fitness_template t ON t.id = s.template_id JOIN fitness_block b ON b.id = t.block_id "
+                        + "WHERE b.number = 1 ORDER BY t.code, s.superset_group, s.position", String.class));
+        assertThat(jdbc.queryForObject("SELECT message_de FROM fitness_engine_event WHERE type = 'NEW_BLOCK'",
+                String.class)).isEqualTo("Block 2 beginnt: gleiche Pläne, 6 Wochen, die letzte ist die Deload-Woche.");
+        // the refresh is idempotent: no third block
+        service.next(USER);
+        assertThat(blockRepository.findAll()).hasSize(2);
+    }
+
+    @Test
     @DisplayName("D21 with birth date and sex the first regular session tests sit-to-stand; the result is compared")
     void comparisonTestAfterTheProfile() {
         Dto.Session ea = service.upcoming(USER, 3).sessions().getFirst();

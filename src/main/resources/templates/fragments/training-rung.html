@@ -1,17 +1,27 @@
 <html lang="de" xmlns:th="http://www.thymeleaf.org">
 <body>
-<!-- One exercise card on Programm (status classes: later, alt, locked, inactive). -->
-<a th:fragment="rung(r)" class="fit-rung" th:classappend="${r.status}"
+<!-- One exercise card on Programm (catalog status classes: later, alt, locked, inactive; engine: cur, done, ready). -->
+<a th:fragment="rung(r)" class="fit-rung" th:with="e=${program != null ? program.rungs.get(r.id) : null}"
+   th:classappend="${e != null ? e.css : r.status}"
    th:href="@{/training/program/exercise/{id}(id=${r.id})}" th:attr="data-name=${#strings.toLowerCase(r.name)}">
     <img th:if="${r.imageUrl}" th:src="${r.imageUrl}" alt="" loading="lazy">
     <div th:unless="${r.imageUrl}" class="fit-noimg"></div>
     <div class="nm" th:text="${r.name}">Goblet Squat</div>
     <div class="st">
         <i th:if="${r.status == 'locked'}" class="bi bi-lock" aria-label="gesperrt"></i>
-        <span th:text="${r.note}">ab 20 Wdh.</span>
+        <th:block th:if="${e != null}">
+            <span class="badge" th:classappend="${e.css == 'cur' ? 'bg-primary' : e.css == 'ready' ? 'bg-success' : 'bg-light text-dark'}"
+                  th:text="${e.labelDe}">aktuell</span>
+            <span th:if="${e.doseDe}" th:text="${e.doseDe}">16 kg · 11 Wdh.</span>
+        </th:block>
+        <span th:if="${e == null}" th:text="${r.note}">ab 20 Wdh.</span>
         <span th:if="${r.missingImages}" class="badge bg-warning text-dark">Bild fehlt</span>
         <span th:if="${r.figureCheck}" class="badge bg-info text-dark">3D prüfen</span>
     </div>
+    <th:block th:if="${e != null and e.percent != null}">
+        <div class="fit-prog" th:classappend="${e.percent >= 100 ? 'full' : ''}"><div th:style="'width:' + ${e.percent} + '%'"></div></div>
+        <div class="fit-pt" th:text="${e.progressDe}">noch 4 Stufen bis 24 kg</div>
+    </th:block>
 </a>
 </body>
 </html>

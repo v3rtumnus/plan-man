@@ -16,7 +16,9 @@ import at.v3rtumnus.planman.fitness.engine.PainFlag;
 import at.v3rtumnus.planman.fitness.engine.PlannedSession;
 import at.v3rtumnus.planman.fitness.engine.Scheduler;
 import at.v3rtumnus.planman.fitness.engine.SessionKind;
+import at.v3rtumnus.planman.fitness.engine.Technique;
 import at.v3rtumnus.planman.fitness.engine.Template;
+import at.v3rtumnus.planman.fitness.engine.Tracks;
 import at.v3rtumnus.planman.fitness.events.FootballCalendar;
 import at.v3rtumnus.planman.fitness.events.HealthPauseCalendar;
 import at.v3rtumnus.planman.fitness.planning.entity.BlockOrigin;
@@ -62,6 +64,7 @@ import java.time.LocalTime;
 import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
 import java.util.EnumSet;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -227,8 +230,8 @@ public class PlanningService {
         EngineCatalogService.Snapshot snapshot = catalogService.snapshot(user);
         Gear gear = catalogService.gear(user);
         ScheduleSettings settings = settings(user);
-        PlanBlock block = blockRepository.findFirstByUserProfileIdAndStatusOrderByNumberDesc(user,
-                BlockStatus.ACTIVE).orElse(null);
+        PlanBlock block = rollOver(user, blockRepository.findFirstByUserProfileIdAndStatusOrderByNumberDesc(user,
+                BlockStatus.ACTIVE).orElse(null), today);
         FitnessProfile profile = profileRepository.findById(user).orElse(null);
         EngineInput input = new EngineInput(snapshot.catalog(), gear, schedulerSettings(settings),
                 calendar(user, settings, today), history(user, block), trainingBlock(block),
@@ -236,6 +239,88 @@ public class PlanningService {
                 unlocked(user, snapshot), trackRungs(user, snapshot),
                 profile == null ? null : profile.getPushUpMax(), comparison(profile));
         return new Context(user, today, snapshot, gear, input, block, settings);
+    }
+
+    // --- Programm (phase 2a)
+
+    /** One exercise of plan A or B: label (superset number), rounds × range, current dose, technique if any. */
+    public record PlanRow(String label, long exerciseId, String nameDe, String volumeDe, String doseDe,
+                          String techniqueDe) {
+    }
+
+    public record PlanCard(String code, List<PlanRow> rows) {
+    }
+
+    /** The engine's view of a rung: status label and CSS class; current rung with dose and progress (0–100). */
+    public record RungView(String css, String labelDe, String doseDe, Integer percent, String progressDe) {
+    }
+
+    public record ProgramView(String blockDe, List<PlanCard> plans, Map<Long, RungView> rungs) {
+    }
+
+    /** Plans A/B of the current block and every track's rung status and progress (§ 4.6.2). */
+    @Transactional
+    public ProgramView program(String user) {
+        Context ctx = context(user);
+        EngineInput in = ctx.input();
+        Catalog catalog = ctx.catalog();
+        List<PlanCard> plans = new ArrayList<>();
+        for (Template template : in.templates().values().stream().sorted(Comparator.comparing(Template::code))
+                .toList()) {
+            List<PlanRow> rows = template.slots().stream()
+                    .sorted(Comparator.comparingInt(Template.Slot::group).thenComparingInt(Template.Slot::position))
+                    .map(slot -> planRow(ctx, template.code(), slot)).toList();
+            plans.add(new PlanCard(template.code(), rows));
+        }
+        Map<Long, RungView> rungs = new HashMap<>();
+        for (Tracks.TrackView track : Tracks.all(in)) {
+            for (Tracks.Rung rung : track.rungs()) {
+                Long id = ctx.snapshot().id(rung.exercise());
+                RungView view = switch (rung.status()) {
+                    case CURRENT -> new RungView("cur", "aktuell", dose(ctx, catalog.get(rung.exercise())),
+                            track.progress() == null ? null : (int) Math.round(track.progress().fraction() * 100),
+                            track.progress() == null ? null : track.progress().textDe());
+                    case MASTERED -> new RungView("done", "gemeistert", null, null, null);
+                    case READY -> new RungView("ready", "bereit", null, null, null);
+                    default -> null;   // next, later, locked: the catalog's own note
+                };
+                if (id != null && view != null) {
+                    rungs.put(id, view);
+                }
+            }
+        }
+        String blockDe = ctx.block() == null ? null : "Block " + ctx.block().getNumber() + " · Woche "
+                + Math.min(in.block().week(ctx.today()), ctx.block().getWeeks()) + " von " + ctx.block().getWeeks()
+                + (in.block().deload(ctx.today()) ? " · Deload-Woche" : "");
+        return new ProgramView(blockDe, plans, rungs);
+    }
+
+    private static PlanRow planRow(Context ctx, String code, Template.Slot slot) {
+        Catalog.Exercise e = ctx.catalog().get(slot.exercise());
+        ExerciseState state = ctx.input().states().get(e.slug());
+        String side = e.sides() > 1 ? " je Seite" : "";
+        String volume = slot.rounds() + " × " + (e.timed()
+                ? e.secondsMin() + "–" + e.secondsMax() + " s"
+                : (state != null ? state.repMin() : e.repMin()) + "–" + (state != null ? state.repMax() : e.repMax())
+                + side);
+        String technique = state == null || state.technique() == Technique.NORMAL ? null : state.technique().labelDe();
+        return new PlanRow(code + slot.group(), ctx.snapshot().id(e.slug()), e.nameDe(), volume, dose(ctx, e),
+                technique);
+    }
+
+    /** "16 kg · 11 Wdh.", "Grün · Griff kurz · 15 Wdh.", "45 s"; null without a state. */
+    private static String dose(Context ctx, Catalog.Exercise e) {
+        ExerciseState state = ctx.input().states().get(e.slug());
+        if (state == null) {
+            return null;
+        }
+        if (e.timed()) {
+            return state.targetSeconds() == null ? null : state.targetSeconds() + " s";
+        }
+        String load = state.load() == null || state.load().equals(Load.NONE) ? null
+                : ctx.gear().loadText(state.load(), e.dumbbells());
+        String reps = state.targetReps() == null ? null : state.targetReps() + " Wdh.";
+        return load == null ? reps : reps == null ? load : load + " · " + reps;
     }
 
     /** The comparison tests run once birth date and sex are set (D21). */
@@ -339,7 +424,8 @@ public class PlanningService {
             if (slug != null) {
                 states.put(slug, new ExerciseState(slug, load(e), e.getTargetReps(), e.getTargetSeconds(),
                         e.getRepMin(), e.getRepMax(), e.getTechnique(), e.getBestE1rm(), e.getStallCount(),
-                        e.getMissCount(), e.getExposures(), e.getLastProgressOn(), e.isCalibrating()));
+                        e.getMissCount(), e.getExposures(), e.getLastProgressOn(), e.isCalibrating(),
+                        e.getRangeSwitchedBlock()));
             }
         }
         return states;
@@ -730,7 +816,63 @@ public class PlanningService {
         e.setExposures(state.exposures());
         e.setLastProgressOn(state.lastProgressOn());
         e.setCalibrating(state.calibrating());
+        e.setRangeSwitchedBlock(state.rangeSwitchedBlock());
         stateRepository.save(e);
+    }
+
+    /**
+     * § 8.1 step 7 (no review yet): once the deload week is over, the next block starts by the rules, with the same
+     * plans; it starts the day after the old one ended, whenever plan-man notices.
+     */
+    private PlanBlock rollOver(String user, PlanBlock block, LocalDate today) {
+        while (block != null && !today.isBefore(block.getStartsOn().plusWeeks(block.getWeeks()))) {
+            PlanBlock next = new PlanBlock();
+            next.setUserProfileId(user);
+            next.setNumber(block.getNumber() + 1);
+            next.setStartsOn(block.getStartsOn().plusWeeks(block.getWeeks()));
+            next.setWeeks(block.getWeeks());
+            next.setDeloadWeek(block.getWeeks());
+            next.setStatus(BlockStatus.ACTIVE);
+            next.setOrigin(BlockOrigin.RULES);
+            next.setCreatedAt(now());
+            for (PlanTemplate old : block.getTemplates()) {
+                PlanTemplate t = new PlanTemplate();
+                t.setBlock(next);
+                t.setCode(old.getCode());
+                t.setNameDe(old.getNameDe());
+                for (PlanSlot o : old.getSlots()) {
+                    PlanSlot s = new PlanSlot();
+                    s.setTemplate(t);
+                    s.setPosition(o.getPosition());
+                    s.setSupersetGroup(o.getSupersetGroup());
+                    s.setPattern(o.getPattern());
+                    s.setTrackCode(o.getTrackCode());
+                    s.setPriority(o.getPriority());
+                    s.setExerciseId(o.getExerciseId());
+                    s.setSets(o.getSets());
+                    s.setRepMin(o.getRepMin());
+                    s.setRepMax(o.getRepMax());
+                    s.setRirTarget(o.getRirTarget());
+                    s.setRestSeconds(o.getRestSeconds());
+                    t.getSlots().add(s);
+                }
+                next.getTemplates().add(t);
+            }
+            block.setStatus(BlockStatus.DONE);
+            blockRepository.save(block);
+            next = blockRepository.save(next);
+            EngineEventEntity row = new EngineEventEntity();
+            row.setUserProfileId(user);
+            row.setAt(now());
+            row.setType(EngineEvent.Type.NEW_BLOCK.name());
+            row.setMessageDe("Block " + next.getNumber() + " beginnt: gleiche Pläne, " + next.getWeeks()
+                    + " Wochen, die letzte ist die Deload-Woche.");
+            eventRepository.save(row);
+            log.info("Fitness block {} created by the rules for {} ({} weeks from {})", next.getNumber(), user,
+                    next.getWeeks(), next.getStartsOn());
+            block = next;
+        }
+        return block;
     }
 
     private void createBlock(Context ctx, Engine.LogOutcome outcome) {

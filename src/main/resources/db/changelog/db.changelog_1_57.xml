@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-3.8.xsd">
+
+    <!-- Fitness, phase 2a: the stall ladder switches an exercise's rep range at most once per block. -->
+    <changeSet id="1_57_fitness_stall_range" author="plan-man">
+        <addColumn tableName="fitness_exercise_state">
+            <column name="range_switched_block" type="INT"/>
+        </addColumn>
+    </changeSet>
+</databaseChangeLog>
