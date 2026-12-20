@@ -14,7 +14,7 @@ samples = int(args[3]) if len(args) > 3 else (8 if mode == "preview" else 16)
 ex = E.REGISTRY[slug]
 sc = F.scene()
 fig = F.Figure()
-spec = ex.build(fig)                  # keyframes in fig.keys, returns marks and extra objects
+spec = ex.build(fig)                  # keyframes in fig.keys, returns marks, extra objects and frames to fit
 fig.bake()
 first, last = fig.keys[0][0], fig.keys[-1][0]
 sc.frame_start = first
@@ -22,7 +22,7 @@ sc.frame_end = max(first, last - 1)   # the last key equals the first: the clip 
 marks = spec["marks"]
 sc.render.resolution_x, sc.render.resolution_y = (480, 320) if mode == "preview" else (720, 480)
 sc.cycles.samples = samples
-F.frame_camera(sc, fig, ex.azimuth, ex.elevation, sorted(set(marks.values())),
+F.frame_camera(sc, fig, ex.azimuth, ex.elevation, sorted(set(marks.values()) | set(spec.get("fit", []))),
                extra=spec.get("extra", []), margin=ex.margin, aim_z=ex.aim_z, min_z=ex.min_z)
 sc.render.image_settings.file_format = "PNG"; sc.render.image_settings.color_mode = "RGBA"
 os.makedirs(out, exist_ok=True)

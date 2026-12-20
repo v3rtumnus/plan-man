@@ -54,6 +54,22 @@ class EngineTest {
     }
 
     @Test
+    @DisplayName("D19 jump block: its log stores no exercise state, the plan's exercises progress as before")
+    void jumpBlockKeepsNoState() {
+        In in = new In();
+        PlannedSession served = Engine.upcoming(in.build(), WEDNESDAY).getFirst();
+        assertThat(served.exercises().getFirst().exercise()).isEqualTo("squat-jump-stick");
+
+        List<SetResult> sets = new java.util.ArrayList<>(sets("squat-jump-stick", Load.NONE, 3, 5, 5));
+        sets.addAll(sets("goblet-squat", Load.dumbbell("16"), 1, 10, 10, 10));
+        LogOutcome outcome = Engine.applyLog(in.build(), served, log(WEDNESDAY, sets));
+
+        assertThat(outcome.states()).doesNotContainKey("squat-jump-stick");
+        assertThat(outcome.states().get("goblet-squat").exposures())
+                .isEqualTo(in.build().states().get("goblet-squat").exposures() + 1);
+    }
+
+    @Test
     @DisplayName("A variation switch moves every slot of the exercise (Copenhagen short → long lever)")
     void switchUpdatesTemplates() {
         In in = new In().state(hold("copenhagen-plank-short", 30));

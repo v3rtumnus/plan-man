@@ -80,6 +80,10 @@ public final class Engine {
         } else if (served.kind() != SessionKind.REPLACEMENT) {
             // the football replacement has no progression: its exercises are not part of the plans
             for (PlannedExercise planned : served.exercises()) {
+                if (planned.replaces() == null && templates.values().stream().flatMap(t -> t.slots().stream())
+                        .noneMatch(slot -> slot.exercise().equals(planned.exercise()))) {
+                    continue;   // the jump block: a fixed dose outside the plans, no state
+                }
                 List<SetResult> sets = log.setsOf(planned.exercise());
                 ExerciseState state = states.getOrDefault(planned.exercise(),
                         SessionGenerator.state(in, in.catalog().get(planned.exercise())));

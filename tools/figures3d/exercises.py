@@ -1043,16 +1043,21 @@ def leg_swing(fig):
         q = fig.pose().body(pelvis=(-0.03, 0, PELVIS_STAND), rot=(-0.12 * deg, 0, 0))
         q.stand("r", 0.10, 0.0, 6)
         a = math.radians(deg)
-        free = q.hip("l") + V(0.02, -math.sin(a), -math.cos(a)) * (fig.thigh + fig.shin) * 0.985
+        # nearly straight; a little shorter where the foot passes the floor
+        free = q.hip("l") + V(0.02, -math.sin(a), -math.cos(a)) * (fig.thigh + fig.shin) * (0.985 - 0.02 * math.cos(a))
         q.foot("l", free, toes=(0, -math.cos(a) * 0.4 - 0.2, 0.5 * math.sin(a) - 0.1), knee=(0, -math.cos(a), math.sin(a)))
         q.hand("r", (-0.47, -0.02, 1.30), fingers=(0, 0, 1), palm=(-1, 0, 0), grip="flat", elbow=(0, 1, -0.3))
         w = q.shoulder("l") + V(0.35, -0.05, -1).normalized() * (fig.upper + fig.fore) * 0.98
         q.hand("l", w, fingers=(0.3, 0, -1), palm=(-1, 0, 0), grip="relaxed")
         return q.done()
-    front, back = p(55), p(-30)
-    fig.key(front, 0, 0.15)
-    fig.key(back, 0.8, 0.1); e = fig.keys[-2][0]
-    fig.key(front, 0.8)
+    # keys along the arc: between two keys the foot moves in a straight line, so few keys would bend the knee
+    fig.key(p(55), 0, 0.15)
+    for deg in (35, 15, -5, -20):
+        fig.key(p(deg), 0.16)
+    fig.key(p(-30), 0.12, 0.1); e = fig.keys[-2][0]
+    for deg in (-20, -5, 15, 35):
+        fig.key(p(deg), 0.16)
+    fig.key(p(55), 0.12)
     return {"marks": {"start": 1, "end": e}}
 
 
@@ -1159,11 +1164,12 @@ def lateral_bound_stick(fig):
             q.hand(s, q.arm_to(s, d, bend=0.05), fingers=d, palm=(0, 0, -1), grip="relaxed", elbow=(xs, 0.4, -0.5))
         return q.done()
     fig.key(right, 0, 0.6)
-    fig.key(air(True), 0.32)
+    fig.key(air(True), 0.32); a1 = fig.keys[-1][0]
     fig.key(left, 0.28, 1.4); e1 = fig.keys[-2][0] + 12
-    fig.key(air(False), 0.32)
+    fig.key(air(False), 0.32); a2 = fig.keys[-1][0]
     fig.key(right, 0.28, 0.8); e2 = fig.keys[-2][0] + 12
-    return {"marks": {"start": 1, "end": e1, "end2": e2}}
+    # the camera also fits the flight (higher than the landings)
+    return {"marks": {"start": 1, "end": e1, "end2": e2}, "fit": [a1, a2]}
 
 
 def half_squat(fig, depth=0.32, arms_back=True):
@@ -1289,6 +1295,6 @@ def burpee(fig):
     fig.key(plank(), 0.3, 0.25); e = fig.keys[-2][0] + 3
     fig.key(c, 0.3, 0.05)
     fig.key(stand, 0.45)
-    fig.key(jump(), 0.25, 0.05)
+    fig.key(jump(), 0.25, 0.05); j = fig.keys[-2][0]
     fig.key(stand, 0.3, 0.3)
-    return {"marks": {"start": 1, "end": e}}
+    return {"marks": {"start": 1, "end": e}, "fit": [j]}

@@ -45,6 +45,14 @@ final class SessionGenerator {
     static final int CIRCUIT_PAUSE = 30;
     static final int REST_CIRCUIT = 60;
     static final String REPLACEMENT_CODE = "F";
+    /**
+     * The jump block at the start of plans A and B (D19): landings with a held stop, a fixed dose, no progression.
+     * Its group number 0 is below every template group.
+     */
+    static final Map<String, String> JUMPS = Map.of("A", "squat-jump-stick", "B", "lateral-bound-stick");
+    static final int JUMP_GROUP = 0;
+    static final int JUMP_ROUNDS = 2;
+    static final int REST_JUMPS = 45;
     static final String ROTATION = "SHOULDER_ROTATION";
     /** Tracks made lighter on the day after football. */
     static final Set<String> FOOTBALL_YESTERDAY_TRACKS = Set.of("NORDIC", "ADDUCTOR");
@@ -114,8 +122,12 @@ final class SessionGenerator {
                 .map(Catalog.Exercise::nameDe).sorted()
                 .forEach(name -> notices.add(new Notice(NoticeKind.CALIBRATION, "Neu: " + name + " · Gewicht prüfen.")));
         List<Draft> ordered = order(in.catalog(), drafts);
-        Warmup warmup = warmup(in, rampUp(in, ordered));
-        ordered = timeCap(in, ordered, warmup, (in.settings().sessionMinutes() + 2) * 60);
+        // the warm-up set belongs to the first lifting exercise; the jumps replace the warm-up's own jumps
+        Warmup warmup = warmup(in, rampUp(in, ordered), false);
+        List<Draft> withJumps = new ArrayList<>();
+        jumps(in, template.code(), slot.kind(), modifiers, notices).ifPresent(withJumps::add);
+        withJumps.addAll(ordered);
+        ordered = timeCap(in, withJumps, warmup, (in.settings().sessionMinutes() + 2) * 60);
         String title = "Plan " + template.code() + " · " + switch (slot.kind()) {
             case REENTRY -> "Wiedereinstieg";
             case DELOAD -> "Deload";
@@ -391,6 +403,9 @@ final class SessionGenerator {
     // --- time
 
     static int rest(Draft draft) {
+        if (draft.group() == JUMP_GROUP) {
+            return REST_JUMPS;
+        }
         if (draft.exercises().size() == 1) {
             return REST_SINGLE;
         }
@@ -432,6 +447,9 @@ final class SessionGenerator {
                         + (restOverride > 0 ? restOverride : rest(draft));
             }
             seconds += dial.apply(draft.exercises()).size() * REDIAL;
+            if (draft.group() == JUMP_GROUP) {
+                continue;
+            }
             Set<String> places = places(catalog, draft.exercises());
             if (previous != null && !previous.equals(places)) {
                 seconds += PLACE_CHANGE;
@@ -482,6 +500,11 @@ final class SessionGenerator {
      * open pain flag rules out are left out.
      */
     static Warmup warmup(EngineInput in, Optional<WarmupItem> rampUp) {
+        return warmup(in, rampUp, true);
+    }
+
+    /** With {@code jumps} false the pogo jumps and lateral bounds are left out (plans A and B have a jump block). */
+    static Warmup warmup(EngineInput in, Optional<WarmupItem> rampUp, boolean jumps) {
         Catalog catalog = in.catalog();
         Gear gear = in.gear();
         List<WarmupItem> items = new ArrayList<>();
@@ -491,7 +514,9 @@ final class SessionGenerator {
                 .noneMatch(s -> ROTATION.equals(s.trackCode()))) {
             slugs.add(Optional.ofNullable(in.currentRung(ROTATION)).orElse("band-external-rotation"));
         }
-        slugs.addAll(List.of("pogo-jump", "lateral-bound-stick"));
+        if (jumps) {
+            slugs.addAll(List.of("pogo-jump", "lateral-bound-stick"));
+        }
         for (String slug : slugs) {
             Optional<Catalog.Exercise> found = catalog.find(slug);
             if (found.isEmpty() || !Catalog.eligible(found.get(), gear.capabilities())
@@ -552,11 +577,11 @@ final class SessionGenerator {
         List<Notice> notices = new ArrayList<>();
         notices.add(new Notice(NoticeKind.REPLACEMENT, "Kein Fußball heute: Sprünge und Intervalle statt dem Spiel."));
         List<Draft> drafts = new ArrayList<>();
-        List<PlannedExercise> jumps = replacementExercises(in, REPLACEMENT_JUMPS, 10, notices);
+        List<PlannedExercise> jumps = fixedExercises(in, REPLACEMENT_JUMPS, 810, REPLACEMENT_ROUNDS, notices);
         if (!jumps.isEmpty()) {
             drafts.add(new Draft(1, Priority.MAIN, jumps));
         }
-        List<PlannedExercise> circuit = replacementExercises(in, REPLACEMENT_CIRCUIT, 20, notices);
+        List<PlannedExercise> circuit = fixedExercises(in, REPLACEMENT_CIRCUIT, 820, REPLACEMENT_ROUNDS, notices);
         if (!circuit.isEmpty()) {
             drafts.add(new Draft(2, Priority.MAIN, circuit));
         }
@@ -564,8 +589,25 @@ final class SessionGenerator {
                 warmup(in, Optional.empty()), drafts, true);
     }
 
-    private static List<PlannedExercise> replacementExercises(EngineInput in, List<String> slugs, int group,
-                                                              List<Notice> notices) {
+    /**
+     * The jump block of a plan: {@value #JUMP_ROUNDS} rounds, one round before football, in a deload and on
+     * re-entry; left out with a notice while a pain flag covers the jump.
+     */
+    static Optional<Draft> jumps(EngineInput in, String templateCode, SessionKind kind, Set<Modifier> modifiers,
+                                 List<Notice> notices) {
+        String slug = JUMPS.get(templateCode);
+        if (slug == null) {
+            return Optional.empty();
+        }
+        int rounds = modifiers.contains(Modifier.FOOTBALL_TOMORROW) || kind == SessionKind.DELOAD
+                || kind == SessionKind.REENTRY ? 1 : JUMP_ROUNDS;
+        List<PlannedExercise> exercises = fixedExercises(in, List.of(slug), 900, rounds, notices);
+        return exercises.isEmpty() ? Optional.empty() : Optional.of(new Draft(JUMP_GROUP, Priority.MAIN, exercises));
+    }
+
+    /** Exercises with a fixed dose (repetitions at rep_min, intervals at seconds_min) and no progression. */
+    private static List<PlannedExercise> fixedExercises(EngineInput in, List<String> slugs, long idBase, int rounds,
+                                                        List<Notice> notices) {
         List<PlannedExercise> exercises = new ArrayList<>();
         int position = 1;
         for (String slug : slugs) {
@@ -581,11 +623,11 @@ final class SessionGenerator {
                 continue;
             }
             List<PlannedSet> sets = new ArrayList<>();
-            for (int i = 1; i <= REPLACEMENT_ROUNDS; i++) {
+            for (int i = 1; i <= rounds; i++) {
                 sets.add(e.timed() ? new PlannedSet(i, null, null, null, e.secondsMin(), 0, null)
                         : new PlannedSet(i, e.repMin(), e.repMin(), e.repMax(), null, 3, null));
             }
-            exercises.add(new PlannedExercise(800L + group + position++, slug, null, Load.NONE, null, 0,
+            exercises.add(new PlannedExercise(idBase + position++, slug, null, Load.NONE, null, 0,
                     Technique.NORMAL, sets, false, null, null));
         }
         return exercises;
@@ -599,13 +641,17 @@ final class SessionGenerator {
         List<Block> blocks = new ArrayList<>();
         Set<String> previousPlaces = null;
         Set<String> allPlaces = new LinkedHashSet<>();
+        // the jump block is not counted: the supersets keep their letters and numbers A/1, B/2, …
+        int offset = !order.isEmpty() && order.getFirst().group() == JUMP_GROUP ? 1 : 0;
         for (int i = 0; i < order.size(); i++) {
             Draft draft = order.get(i);
-            char letter = (char) ('A' + i);
+            boolean jumpBlock = draft.group() == JUMP_GROUP;
+            int number = i + 1 - offset;
+            char letter = (char) ('A' + number - 1);
             List<PlannedExercise> labelled = new ArrayList<>();
             for (int p = 0; p < draft.exercises().size(); p++) {
                 PlannedExercise e = draft.exercises().get(p);
-                labelled.add(new PlannedExercise(e.slotId(), e.exercise(), "" + letter + (p + 1), e.load(),
+                labelled.add(new PlannedExercise(e.slotId(), e.exercise(), jumpBlock ? "Sprünge" : "" + letter + (p + 1), e.load(),
                         e.loadTextDe(), e.dumbbells(), e.technique(), e.sets(), e.progression(), e.replaces(),
                         e.assessment()));
             }
@@ -616,18 +662,20 @@ final class SessionGenerator {
             if (previousPlaces != null && !previousPlaces.equals(places) && !places.isEmpty()) {
                 actions.add(new Change(ChangeKind.PLACE, "Platz: " + String.join(", ", places)));
             }
-            previousPlaces = places;
+            if (!jumpBlock) {   // jumps need no place: the first superset starts where the setup put everything
+                previousPlaces = places;
+            }
             Changeover changeover = actions.isEmpty() ? null
                     : new Changeover(String.join(" · ", actions.stream().map(Change::textDe).toList()), actions);
             boolean superset = labelled.size() == 2;
             boolean circuit = labelled.size() > 2;
-            String label = labelSupersets ? (superset ? "Supersatz " : circuit ? "Zirkel " : "Übung ") + (i + 1)
-                    : null;
+            String label = !labelSupersets ? null : jumpBlock ? "Sprünge"
+                    : (superset ? "Supersatz " : circuit ? "Zirkel " : "Übung ") + number;
             blocks.add(new Block("S" + (i + 1), label, draft.priority(), rounds(draft),
                     superset || circuit ? rest(draft) : 0, superset ? TRANSITION : circuit ? CIRCUIT_PAUSE : 0,
                     changeover, superset || circuit ? labelled : labelled.stream().map(e -> withSets(e, e.sets().stream()
                             .map(s -> new PlannedSet(s.setNo(), s.targetReps(), s.repRangeMin(), s.repRangeMax(),
-                                    s.targetSeconds(), s.targetRir(), REST_SINGLE)).toList())).toList()));
+                                    s.targetSeconds(), s.targetRir(), rest(draft))).toList())).toList()));
         }
         if (warmup != null) {
             warmup.items().forEach(w -> places(catalog, List.of(new PlannedExercise(0, w.exercise(), null, w.load(),

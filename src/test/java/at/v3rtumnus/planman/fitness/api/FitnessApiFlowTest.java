@@ -273,9 +273,10 @@ class FitnessApiFlowTest {
         assertThat(regular.sessions()).extracting(Dto.Session::templateCode).containsExactly("A", "B", "A");
         Dto.Session a = regular.sessions().getFirst();
         assertThat(a.blockInfoDe()).startsWith("Block 1 · Woche 1 von ");
-        // slot ids are the stored template slots now
+        // slot ids are the stored template slots now (the jump block is not part of a plan)
         Set<Long> slots = Set.copyOf(jdbc.queryForList("SELECT id FROM fitness_template_slot", Long.class));
-        assertThat(a.blocks()).flatMap(Dto.Block::exercises).extracting(Dto.PlannedExercise::slotId)
+        assertThat(a.blocks().getFirst().labelDe()).isEqualTo("Sprünge");
+        assertThat(a.blocks().stream().skip(1)).flatMap(Dto.Block::exercises).extracting(Dto.PlannedExercise::slotId)
                 .allMatch(slots::contains);
         Dto.PlannedExercise squat = a.blocks().stream().flatMap(b -> b.exercises().stream())
                 .filter(e -> e.load() instanceof Dto.DumbbellLoad).findFirst().orElseThrow();
@@ -346,11 +347,11 @@ class FitnessApiFlowTest {
         assertThat(events.stream(SessionCompleted.class)).singleElement()
                 .satisfies(e -> assertThat(e.intervals()).isTrue());
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM fitness_exercise_state", Integer.class)).isZero();
-        // not offered again today; the assessment keeps its place and may still be today (no rest day after it)
+        // not offered again today; no rest day after it: the assessment stays on the next preferred day
         Dto.Upcoming after = service.upcoming(USER, 3);
         assertThat(after.sessions()).extracting(Dto.Session::templateCode).containsExactly("EA", "EB");
         assertThat(after.sessions().getFirst().sequenceNo()).isEqualTo(f.sequenceNo() + 1);
-        assertThat(after.sessions().getFirst().suggestedDate()).isEqualTo(tuesday);
+        assertThat(after.sessions().getFirst().suggestedDate()).isEqualTo(tuesday.plusDays(1));
     }
 
     @Test

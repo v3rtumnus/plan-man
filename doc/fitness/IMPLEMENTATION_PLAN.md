@@ -223,13 +223,35 @@ log 201 → same log 200 → week → upcoming; workout booked).
   unchecked (*3D prüfen*): until *Passt* the app shows the plain images (`image_start`, `image_end`) and no
   animation.
 
+### Coach review follow-up: as built (D19)
+
+- Changelog 1_52 (`fitness/1_52`): goblet squat and RDL 8–15 reps. Changelog 1_53 (`fitness/1_53`): track `CALF`
+  (*Verletzungsschutz · Waden*), 11 exercises (ids 49–59: leg swing; three calf raises on `STAIR_STEP`; pogo jump,
+  lateral bound, squat jump, high knees, side steps, mountain climber, burpee with the new pattern `PLYO`, shown on
+  *Programm* as *Sprünge & Intervalle*), requirements, muscles (`CALVES` is new; ankle pain covers it), variations.
+  Knee, hip and ankle pain cover `PLYO`.
+- Engine: `Assessment` (ramp, EB order, per-test set count), `TemplateRules` (B group 4: calves), `SessionGenerator`
+  (`warmup(in, rampUp, jumps)`, warm-up duration from its items, `FOOTBALL_YESTERDAY`, `jumps` (group 0, slot ids
+  901…, block and exercise label *Sprünge*, not counted in the superset numbers and place changes), `replacement`,
+  circuit blocks with 30 s pause and 60 s round rest), `Engine.applyLog` (an exercise outside every plan and not a
+  pain alternative stores no state), `Scheduler` (`replacementDue`, the queue with the replacement first,
+  `History.replacementDays`), `Engine` (no progression for `REPLACEMENT`), `PlanningService` (history without the
+  replacement, *Verschieben* refused), `Catalog.sides()` (a timed alternating exercise is one interval).
+- API 0.3.0: session kind `REPLACEMENT`, notice kinds `FOOTBALL_YESTERDAY` and `REPLACEMENT`, block type `CIRCUIT`
+  (up to 6 exercises), pattern `PLYO`, warm-up items with `laterality` and `loadTextDe`.
+- App: circuit intervals start and end by themselves (`isInterval`, `intervalStart`, `intervalDone`); the warm-up shows
+  *je Seite* and the load.
+- Health: workout type `INTERVALS` for the replacement.
+- Renderer: `wall()`, `rail()`, `ball_foot()` (a foot turned about its ball on the stair edge), `run_arms()`; 11 new
+  clips. They start unchecked (*3D prüfen*).
+
 ### First use (end of phase 1e)
 
 1. Equipment delivered: enter band colours and values, check the dumbbell steps and *Zu Hause* (*Einstellungen*).
 2. Pair the phone (*Einstellungen → Gerät koppeln*, scan the QR code).
 3. **Einstufung A**, then **Einstufung B** on the next suggested day (§ 4.9), ≈ 30 min each.
 4. plan-man creates block 1 (2 easy weeks: 2 rounds, 3 reps in reserve); regular sessions start on the next suggested
-   day. The push-up test repeats every 4 weeks; a full re-assessment is offered after > 21 days off.
+   day. (The push-up re-test every 4 weeks and the re-assessment offer after > 21 days off are not built yet.)
 
 ---
 
@@ -258,6 +280,7 @@ log 201 → same log 200 → week → upcoming; workout booked).
 | D16 | Pulling | **One-arm dumbbell row (on the chair) is the main pull in Plan A and Plan B.** Bands are too light for a main pull; they do prehab (face pull, external rotation), the warm-up (pull-apart, overhead pulldown) and lighter rungs. A real vertical pull waits for a pull-up bar (chin-up rungs locked, unlocked by adding the capability). |
 | D17 | Football prehab | **Nordic curl in Plan B (its prehab slot, next to the shoulder press) and Copenhagen plank in Plan A (core slot, next to the hip thrust)**, added 2026-12-14 after a literature check: the Nordic hamstring exercise has the strongest injury-prevention evidence in football (up to 51 % fewer hamstring injuries with good adherence), the Copenhagen adductor programme reduces groin injuries (lower-quality evidence). Each has a 3-rung track; the band external rotation moves to the warm-up. Both count as leg work the day before football. |
 | D18 | Chair, hamstrings | Decided 2026-12-19 after first use of the equipment. **Seven sofa exercises use the chair** (Bulgarian split squat, single-leg box squat, incline push-up, pike push-up feet elevated, the three Copenhagen rungs; chair against the wall): the user finds the chair easier. The hip thrusts stay on the sofa (a chair tips or slides backwards under the shoulders and is too high). **The Nordic curl does not work on the user's sofa:** three sliding leg curls (heels on a towel on a smooth floor: lowering only, full, single-leg) are ranks 1–3 of the hamstring track; the Nordic curls are ranks 4–6, switched off, and can be switched on again under *Programm → Übung*. Plan B starts on the first slider rung. The two prevention tracks are grouped as *Verletzungsschutz* instead of *Fußball*. The 3D figures stay barefoot; their feet (soles not flat, toes never bent) get fixed only when all clips are re-rendered for another reason. |
+| D19 | Coach review | Decided 2026-12-20 after a coach-style review of plan and assessment. **Goblet squat and RDL 8–15 reps** (one dumbbell step is 12–18 %: in 10–12 a load step overshoots the range). **Assessment ramp:** sets of `rep_min` reps (short, so the ramp does not tire before the working weight), ladder of 10 steps (8 → 24 kg), up to 5 sets, `RIR ≥ 6 → +3 steps`; push-up test first in *Einstufung B* (before the shoulder press tires the arms); external rotation 1 set. **Calves:** track *Waden* (stair step: both legs → one leg → one leg with a dumbbell), a small extra superset in Plan B (B is the shorter plan). **Warm-up for the legs:** squats, leg swings, the band items and a warm-up set of the first exercise (its working load, 5 reps); arm circles and the hip flexor stretch dropped. **Jump block** at the start of A and B (the user's wish: football must not be the only jump and landing training): A squat jumps, B lateral bounds, each landing held, 2 rounds at `rep_min`, 45 s rest, no progression. At 30 minutes the time cap then takes the third round of both main supersets of Plan B (35 minutes keep them). **Day after football:** the hamstring and adductor work (tracks NORDIC, ADDUCTOR) one round less, RIR ≥ 3, no progression. **Football replacement** (*Ersatz Fußball*): offered on the football day when football does not take place (*Fällt aus* or the week switched off): jumps with held landings and a circuit of 30 s intervals, ≈ 25 min, outside the A/B rotation, no progression, booked as an `INTERVALS` workout. |
 
 Relation to earlier decisions (`/opt/appl/plans/DISMISSED.md`, `plans/health.md`):
 
@@ -407,7 +430,7 @@ changelogs stay in the shared `db/changelog/` (one master changelog), tables are
 
 | Direction | Mechanism | Effect |
 |---|---|---|
-| fitness → health | `SessionCompleted(user, date, durationMin, effort, sessionId)` (Spring `ApplicationEvent`, `@TransactionalEventListener(AFTER_COMMIT)`) | `TrainingService` writes a `workout` row type `STRENGTH` (*Krafttraining*), MET from effort (≤4 → 3.5, 5–7 → 5, ≥8 → 6), bonus kcal like Freeletics; idempotent on `sessionId` |
+| fitness → health | `SessionCompleted(user, date, durationMin, effort, sessionId, intervals)` (Spring `ApplicationEvent`, `@TransactionalEventListener(AFTER_COMMIT)`) | `FitnessHealthBridge` writes a `workout` row type `STRENGTH` (*Krafttraining*), MET from effort (≤4 → 3.5, 5–7 → 5, ≥8 → 6); the football replacement (`intervals`) as type `INTERVALS` (*Intervalltraining*, MET 5 / 7 / 9); idempotent on `sessionId` |
 | fitness → health | `PushUpTestRecorded(user, date, reps)` | `body_measurement` row `PUSH_UPS`, source `FITNESS` |
 | health → fitness | port `FootballCalendar`: `actualFootball(date)` from *Gespielt / Fällt aus*; plan from `fitness_football_week` | scheduler avoids leg-heavy work the day before football |
 | health → fitness | port `HealthPauseCalendar`: *Pause* periods | no reminders, no "missed" sessions, adherence ignores paused days |
@@ -537,6 +560,12 @@ pattern ~1.5×/week; Monday, the day before football, stays free). Two changes t
 | 1 (main, 3 rounds) | **Knee:** Goblet Squat *(Hantel 1)* ↔ **H-pull:** one-arm row *(Hantel 2)* | **Hip:** Romanian deadlift *(both)* ↔ **Core:** dead bug |
 | 2 (main, 3 rounds) | **H-push:** floor press *(both)* ↔ **Prehab:** seated band face pull | **V-push:** shoulder press *(both)* ↔ **Prehab:** Nordic curl, half range (heels under the sofa) |
 | 3 (secondary, 2 rounds) | **Hip:** hip thrust on the sofa edge *(Hantel 1)* ↔ **Core:** Copenhagen plank, short lever | **Knee:** Bulgarian split squat, one dumbbell at the chest *(Hantel 1)* ↔ **H-pull:** one-arm row *(Hantel 2)* |
+| 4 (secondary, 2 rounds) | — | **Calves:** calf raise on the stair step (D19) |
+
+Both plans start with a **jump block** after the warm-up (D19): A squat jumps with a held landing (5), B lateral
+bounds with a held landing (4 per side); 2 rounds, 45 s rest, a fixed dose without progression. One round before
+football, in a deload and on re-entry; left out while a knee, hip or ankle pain flag is open. It is generated, not a
+template slot: the user cannot swap it, and its log stores no exercise state.
 
 **Pairing rule (no re-dial within a round):** two one-dumbbell exercises use Hantel 1 and Hantel 2; a two-dumbbell
 exercise is paired only with a band or bodyweight exercise. Template validation rejects anything else (T31). That is why
@@ -546,8 +575,10 @@ Re-dials between supersets with these pairs: Plan A 3 (both dumbbells before sup
 Plan B 4 (both before superset 2 and before superset 3), fewer when two weights happen to match. The generator
 counts them (§ 4.5).
 
-Time budget (beginner start: 2–3 rounds; the row and the Bulgarian split squat are per side): warm-up 3 min +
-superset 1 ≈ 9–10 min + superset 2 ≈ 8 min + superset 3 ≈ 5–7 min + changeovers ≈ 1–2 min → **≈ 27–30 min**.
+Time budget (beginner start: 2–3 rounds; the row and the Bulgarian split squat are per side): warm-up ≈ 4 min +
+jumps ≈ 2 min + superset 1 ≈ 9–10 min + superset 2 ≈ 8 min + superset 3 ≈ 5–7 min + changeovers ≈ 1–2 min →
+**≈ 31 min** for A; B with its calf block needs ≈ 36 min for 3 rounds of both main supersets, so at 30 minutes the time
+cap leaves them at 2 rounds.
 Per week (A/B/A or B/A/B) this gives ≈ 4–8 hard sets per main muscle group (back ≈ 7–8 from the row in both plans) —
 group — adequate for a beginner; growth comes from load first, sets second (§ 4.8).
 
@@ -606,7 +637,16 @@ function allowed(d):
 - **Training anyway on the day before football** (user starts it): the session is served with modifier
   `FOOTBALL_TOMORROW`: leg slots (`KNEE`, `HIP`) get −1 round (min 1), `rir_target ≥ 3`, no load progression for them;
   the app shows *„Fußball morgen: Beine heute leicht"*.
+- **Day after football** (football played or planned yesterday): modifier `FOOTBALL_YESTERDAY`: the exercises of the
+  tracks NORDIC and ADDUCTOR get −1 round (min 1), `rir_target ≥ 3`, no progression; notice *„Fußball gestern:
+  Beinbeuger und Adduktoren heute leicht."* (D19).
 - **Football cancelled** (*Fällt aus* or toggle off): the next recompute drops the restriction; suggestions move.
+- **Football replacement** (D19): on the planned football weekday (default or the week's override) when football does
+  not take place (*Fällt aus*, or the week switched off), and not paused, the queue starts with *Ersatz Fußball*
+  (kind `REPLACEMENT`, code `F`, today) and the regular sessions follow with dates from tomorrow. A replacement done
+  or skipped that day is not offered again. It counts only for the sequence number: not for the A/B alternation, the
+  rest day, the weekly count or re-entry. *Verschieben* refuses it (today only). Known edge: a session moved to that
+  day by *Verschieben* loses the fixed date when the replacement takes its sequence number.
 - **Missed days:** nothing is "missed" except in adherence. **> 10 days** since the last session → next session is
   `REENTRY` (loads one step down, RIR 3, no progression evaluation). **> 21 days** → plan-man suggests a re-assessment.
 - **Adherence:** per ISO week, sessions done vs target (3); ≥ 2 = on track; paused days reduce the target pro rata.
@@ -628,6 +668,18 @@ function generate(template, states, catalog, modifiers, settings):
     setupList = dumbbells for the first superset + every band the session uses (see below)
     changeovers = diff(stateAfter(block i), stateNeeded(block i+1)) as hint lines
 ```
+
+**Warm-up** (D19): bodyweight squats (10), leg swings (10 per side), band pull-apart, the current pulldown rung, the
+external rotation rung (unless a plan has it), and last a warm-up set of the first exercise if it uses dumbbells (its
+working load, 5 reps, no setup change). The assessment and the football replacement add pogo jumps (15) and lateral
+bounds with a held landing (5 per side) before it; plans A and B have their jump block instead. Items the
+equipment or an open pain flag rules out are left out. Duration: 2 s per rep (per side) + 10 s per item, ≈ 5 min.
+
+**Football replacement** (D19, *Ersatz Fußball · Sprünge & Intervalle*): the warm-up without the warm-up set; a
+superset of squat jumps and lateral bounds, each landing held 2 s (3 rounds); a circuit of high knees, side steps,
+mountain climbers and burpees, 30 s work and 30 s pause each, 60 s after a round, 3 rounds. Exercises an open pain
+flag rules out are left out with a notice. No progression. In the app a circuit block (`CIRCUIT`) plays itself: each
+interval starts, counts down and is logged with its seconds, *Weiter* ends it early.
 
 Changeover cost: dumbbell re-dial 1 per dumbbell · position change (floor ↔ standing ↔ sofa) 0.5.
 The **setup list** sets the dumbbells for the first superset and names **every band the session uses, warm-up
@@ -761,22 +813,24 @@ part ≈ 30 min:
 | Session | Ramp tests (paired like the supersets) | Max test |
 |---|---|---|
 | *Einstufung A* | Goblet Squat ↔ one-arm row; floor press ↔ seated band face pull | Copenhagen plank hold (short lever) |
-| *Einstufung B* | Romanian deadlift; shoulder press ↔ band external rotation | push-ups |
+| *Einstufung B* | push-ups first (max test); then Romanian deadlift; shoulder press ↔ band external rotation (1 set) | — |
 
 Exercises not tested (hip thrust, Bulgarian split squat, dead bug, Nordic curl) start `calibrating` from a related
 result (`load_factor`: hip thrust from the RDL, Bulgarian from the goblet squat); dead bug starts at 8 per side, the
 Nordic curl at 4. The external rotation is still tested in B: it sets the band for the warm-up.
 - **Ramp, decided in plan-man, played by the app:** the session payload carries per exercise a **ladder** of loads
-  and a **jump table** (`rir → steps`): e.g. Goblet Squat ladder 8 · 10 · 11.5 · 13.5 · 16 · 18 · 20.5 kg,
-  jump table `RIR ≥ 6 → +2 steps`, `RIR 4–5 → +1 step`, `RIR ≤ 3 → done`, max 4 ramp sets, 90 s rest. The app only
-  looks the next load up in the table; the table comes from the engine, so the app holds no training logic.
+  and a **jump table** (`rir → steps`): e.g. Goblet Squat ladder of 10 steps 8 · 9 · 10 · 11.5 · 13.5 · 16 · 18 ·
+  20.5 · 22.5 · 24 kg, jump table `RIR ≥ 6 → +3 steps`, `RIR 4–5 → +1 step`, `RIR ≤ 3 → done`, max 5 ramp sets of
+  `rep_min` reps each, 90 s rest (D19). The external rotation is 1 set at the lightest band. The app only looks the
+  next load up in the table; the table comes from the engine, so the app holds no training logic.
 - **Evaluation (plan-man, on log):** for each exercise the e1RM of the best ramp set → starting load = largest step
   giving `rep_min..rep_min+2` reps at RIR 3; push-ups max < 8 → incline push-up, 8–20 → push-up 6–12…, > 20 →
   feet-elevated; Copenhagen hold → starting seconds (⅔ of the hold). Writes `PushUpTestRecorded`.
 - **First plan:** after *Einstufung B* is logged: block 1 (`origin ASSESSMENT`), templates A/B from the default slot
   layout (§ 4.2) with the eligible exercises, weeks 1–2 at RIR 3 and 2 rounds. The app prototype plays a shortened
   single assessment (5 tests) as an example.
-- **Re-test:** every 4 weeks the first session of the week starts with a push-up max set (D2d).
+- **Re-test:** every 4 weeks the first session of the week starts with a push-up max set (D2d). **Not built yet**,
+  nor the re-assessment offer after > 21 days off (found in the review of 2026-12-20).
 
 ### 4.10 Test scenarios (golden tests, JSON fixtures: given state + logs → expected plan/events)
 
