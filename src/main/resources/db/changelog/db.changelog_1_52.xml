@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-3.8.xsd">
+
+    <!-- Fitness, D19: goblet squat and Romanian deadlift get the rep range 8-15, so one dumbbell step (12-18 %)
+         fits into the range. Stored exercise states keep their own range (none exist yet). -->
+    <changeSet id="1_52_fitness_rep_ranges" author="plan-man">
+        <loadUpdateData tableName="fitness_exercise" file="fitness/1_52/exercise.csv" relativeToChangelogFile="true"
+                        encoding="UTF-8" primaryKey="id">
+            <column name="id" type="NUMERIC"/>
+            <column name="slug" type="STRING"/>
+            <column name="name_de" type="STRING"/>
+            <column name="pattern" type="STRING"/>
+            <column name="load_model" type="STRING"/>
+            <column name="dumbbells" type="NUMERIC"/>
+            <column name="laterality" type="STRING"/>
+            <column name="band_hold" type="STRING"/>
+            <column name="difficulty" type="NUMERIC"/>
+            <column name="rep_min" type="NUMERIC"/>
+            <column name="rep_max" type="NUMERIC"/>
+            <column name="seconds_min" type="NUMERIC"/>
+            <column name="seconds_max" type="NUMERIC"/>
+            <column name="cues_de" type="STRING"/>
+            <column name="setup_de" type="STRING"/>
+            <column name="track_code" type="STRING"/>
+            <column name="track_rank" type="NUMERIC"/>
+            <column name="unlock_rule_json" type="STRING"/>
+            <column name="active" type="BOOLEAN"/>
+        </loadUpdateData>
+    </changeSet>
+</databaseChangeLog>

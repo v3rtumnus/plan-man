@@ -23,6 +23,7 @@
     <include file="db/changelog/db.changelog_1_48.xml"/>
     <include file="db/changelog/db.changelog_1_49.xml"/>
     <include file="db/changelog/db.changelog_1_51.xml"/>
+    <include file="db/changelog/db.changelog_1_52.xml"/>
 
     <!-- The seed inserts explicit ids; MariaDB moves AUTO_INCREMENT past them, H2 does not. -->
     <changeSet id="test_restart_identities" author="test">

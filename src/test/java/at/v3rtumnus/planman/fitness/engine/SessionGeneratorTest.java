@@ -69,8 +69,8 @@ class SessionGeneratorTest {
         assertThat(exercise(a, "copenhagen-plank-short").sets().getFirst().targetSeconds()).isEqualTo(20);
         assertThat(exercise(a, "goblet-squat").sets()).allSatisfy(s -> {
             assertThat(s.targetReps()).isEqualTo(10);
-            assertThat(s.repRangeMin()).isEqualTo(10);
-            assertThat(s.repRangeMax()).isEqualTo(12);
+            assertThat(s.repRangeMin()).isEqualTo(8);
+            assertThat(s.repRangeMax()).isEqualTo(15);
             assertThat(s.targetRir()).isEqualTo(2);
         });
         assertThat(a.warmup().items()).extracting(PlannedSession.WarmupItem::exercise)

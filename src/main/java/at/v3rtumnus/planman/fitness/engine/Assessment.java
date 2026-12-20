@@ -23,17 +23,24 @@ import java.util.Set;
  */
 final class Assessment {
 
-    static final int LADDER_LENGTH = 7;
-    static final int MAX_RAMP_SETS = 4;
+    /** Dumbbells from the start weight up to 2–3× of it (8 → 24 kg), so strong lifters reach their level too. */
+    static final int LADDER_LENGTH = 10;
+    static final int MAX_RAMP_SETS = 5;
     static final int RAMP_REST = 90;
     static final int START_RIR = 3;
-    static final List<Jump> JUMPS = List.of(new Jump(6, 2), new Jump(4, 1), new Jump(0, 0));
+    static final List<Jump> JUMPS = List.of(new Jump(6, 3), new Jump(4, 1), new Jump(0, 0));
     static final String PUSH_UP = "push-up";
 
-    private record Test(String exercise, AssessmentMode mode, String startKg) {
+    private record Test(String exercise, AssessmentMode mode, String startKg, int maxSets) {
+        Test(String exercise, AssessmentMode mode, String startKg) {
+            this(exercise, mode, startKg, MAX_RAMP_SETS);
+        }
     }
 
-    /** Einstufung A and B: supersets of tests; a single test is its own block. */
+    /**
+     * Einstufung A and B: supersets of tests; a single test is its own block. The push-up test comes first in B,
+     * before the shoulder press tires the arms; the external rotation needs one set only (small band steps).
+     */
     private static final Map<String, List<List<Test>>> SESSIONS = Map.of(
             "EA", List.of(
                     List.of(new Test("goblet-squat", AssessmentMode.RAMP, "8"),
@@ -42,10 +49,10 @@ final class Assessment {
                             new Test("face-pull-seated", AssessmentMode.RAMP, null)),
                     List.of(new Test("copenhagen-plank-short", AssessmentMode.MAX_HOLD, null))),
             "EB", List.of(
+                    List.of(new Test(PUSH_UP, AssessmentMode.MAX_REPS, null)),
                     List.of(new Test("romanian-deadlift", AssessmentMode.RAMP, "8")),
                     List.of(new Test("seated-shoulder-press", AssessmentMode.RAMP, "5.5"),
-                            new Test("band-external-rotation", AssessmentMode.RAMP, null)),
-                    List.of(new Test(PUSH_UP, AssessmentMode.MAX_REPS, null))));
+                            new Test("band-external-rotation", AssessmentMode.RAMP, null, 1))));
 
     private Assessment() {
     }
@@ -87,11 +94,12 @@ final class Assessment {
                     return Optional.empty();
                 }
                 load = ladder.getFirst();
-                protocol = new AssessmentProtocol(AssessmentMode.RAMP, exercise.repMax()
-                        + " saubere Wiederholungen, dann angeben, wie viele noch gegangen wären.", exercise.repMax(),
-                        ladder, 0, JUMPS, MAX_RAMP_SETS, RAMP_REST);
-                for (int i = 1; i <= MAX_RAMP_SETS; i++) {
-                    sets.add(new PlannedSet(i, exercise.repMax(), null, null, null, START_RIR, null));
+                // rep_min reps per set: short sets, so the ramp does not tire before it reaches the working weight
+                protocol = new AssessmentProtocol(AssessmentMode.RAMP, exercise.repMin()
+                        + " saubere Wiederholungen, dann angeben, wie viele noch gegangen wären.", exercise.repMin(),
+                        ladder, 0, JUMPS, test.maxSets(), RAMP_REST);
+                for (int i = 1; i <= test.maxSets(); i++) {
+                    sets.add(new PlannedSet(i, exercise.repMin(), null, null, null, START_RIR, null));
                 }
             }
             case MAX_HOLD -> {
@@ -112,7 +120,7 @@ final class Assessment {
                 null, protocol));
     }
 
-    /** Dumbbells: 7 steps from the start weight; bands: the levels from the lightest, grip 1. */
+    /** Dumbbells: 10 steps from the start weight; bands: the levels from the lightest, grip 1. */
     static List<Load> ladder(Gear gear, Catalog.Exercise exercise, String startKg) {
         if (exercise.loadModel() == ExerciseLoadModel.BAND) {
             return gear.bandLevels().stream().limit(LADDER_LENGTH).map(l -> Load.band(l.id(), 1)).toList();

@@ -30,7 +30,7 @@ final class EngineFixture {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
     /** Changesets after 1_43 that add or replace catalog rows in their own folder. */
-    private static final List<String> LATER_SEEDS = List.of("1_45/", "1_51/");
+    private static final List<String> LATER_SEEDS = List.of("1_45/", "1_51/", "1_52/");
     /** Key per file: a later row replaces the earlier rows with the same key (requirements: all of the exercise). */
     private static final Map<String, String> KEYS = Map.of("exercise.csv", "id", "track.csv", "code",
             "capability.csv", "code", "exercise_requirement.csv", "exercise_id");

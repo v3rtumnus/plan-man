@@ -49,13 +49,13 @@ class ProgressionTest {
     @Test
     @DisplayName("T2 load up on a real step, target from e1RM")
     void loadUp() {
-        Progression.Result r = evaluate(db("goblet-squat", "16", 12), sets("goblet-squat", Load.dumbbell("16"), 2, 12, 12, 12));
+        Progression.Result r = evaluate(db("goblet-squat", "16", 15), sets("goblet-squat", Load.dumbbell("16"), 2, 15, 15, 15));
 
         assertThat(r.state().load()).isEqualTo(Load.dumbbell("18"));
-        assertThat(r.state().targetReps()).isEqualTo(10);
+        assertThat(r.state().targetReps()).isEqualTo(9);
         assertThat(r.events()).singleElement().satisfies(e -> {
             assertThat(e.type()).isEqualTo(Type.PROGRESS_LOAD);
-            assertThat(e.messageDe()).isEqualTo("Goblet Squat: nächstes Mal 18 kg, 10 Wdh.");
+            assertThat(e.messageDe()).isEqualTo("Goblet Squat: nächstes Mal 18 kg, 9 Wdh.");
         });
     }
 
@@ -73,13 +73,13 @@ class ProgressionTest {
     @DisplayName("T4 top reached at RIR 0: hold load and target")
     void topAtRirZero() {
         Load load = Load.dumbbell("16");
-        List<SetResult> sets = List.of(set("goblet-squat", 12, 1, load), set("goblet-squat", 12, 1, load),
-                set("goblet-squat", 12, 0, load));
+        List<SetResult> sets = List.of(set("goblet-squat", 15, 1, load), set("goblet-squat", 15, 1, load),
+                set("goblet-squat", 15, 0, load));
 
-        Progression.Result r = evaluate(db("goblet-squat", "16", 12), sets);
+        Progression.Result r = evaluate(db("goblet-squat", "16", 15), sets);
 
         assertThat(r.state().load()).isEqualTo(load);
-        assertThat(r.state().targetReps()).isEqualTo(12);
+        assertThat(r.state().targetReps()).isEqualTo(15);
         assertThat(r.state().missCount()).isZero();
         assertThat(r.events()).isEmpty();
     }
@@ -138,12 +138,12 @@ class ProgressionTest {
     @Test
     @DisplayName("T22 the logged load counts, not the regenerated plan")
     void loggedLoadCounts() {
-        ExerciseState state = db("goblet-squat", "18", 12);
+        ExerciseState state = db("goblet-squat", "18", 15);
         PlannedExercise planVersion2 = planned("goblet-squat", Load.dumbbell("18"), 2);
         EngineInput in = new In().state(state).build();
 
         Progression.Result r = Progression.evaluate(in, in.templates().values(), planVersion2, state,
-                sets("goblet-squat", Load.dumbbell("16"), 2, 12, 12, 12), WEDNESDAY);
+                sets("goblet-squat", Load.dumbbell("16"), 2, 15, 15, 15), WEDNESDAY);
 
         assertThat(r.state().load()).isEqualTo(Load.dumbbell("18"));
         assertThat(r.events().getFirst().messageDe()).startsWith("Goblet Squat: nächstes Mal 18 kg");
@@ -219,20 +219,20 @@ class ProgressionTest {
         In in = new In();
         in.templates.remove("B");
         in.states.remove("bulgarian-split-squat");
-        ExerciseState state = db("goblet-squat", "24", 12);
-        List<SetResult> top = sets("goblet-squat", Load.dumbbell("24"), 1, 12, 12, 12);
+        ExerciseState state = db("goblet-squat", "24", 15);
+        List<SetResult> top = sets("goblet-squat", Load.dumbbell("24"), 1, 15, 15, 15);
 
         Progression.Result slow = evaluate(in.state(state).build(), state, top, 2);
         assertThat(slow.state().technique()).isEqualTo(Technique.SLOW_ECCENTRIC);
-        assertThat(slow.state().targetReps()).isEqualTo(10);
+        assertThat(slow.state().targetReps()).isEqualTo(8);
         assertThat(slow.events().getFirst().messageDe())
                 .isEqualTo("Goblet Squat: oberste Stufe erreicht, jetzt 3 Sekunden absenken.");
-        ExerciseState pause = evaluate(in.build(), slow.state().withTargetReps(12), top, 2).state();
+        ExerciseState pause = evaluate(in.build(), slow.state().withTargetReps(15), top, 2).state();
         assertThat(pause.technique()).isEqualTo(Technique.PAUSE);
-        ExerciseState oneAndHalf = evaluate(in.build(), pause.withTargetReps(12), top, 2).state();
+        ExerciseState oneAndHalf = evaluate(in.build(), pause.withTargetReps(15), top, 2).state();
         assertThat(oneAndHalf.technique()).isEqualTo(Technique.ONE_AND_HALF);
 
-        Progression.Result bulgarian = evaluate(in.build(), oneAndHalf.withTargetReps(12), top, 2);
+        Progression.Result bulgarian = evaluate(in.build(), oneAndHalf.withTargetReps(15), top, 2);
         assertThat(bulgarian.switched().exercise()).isEqualTo("bulgarian-split-squat");
         assertThat(bulgarian.switched().load()).isEqualTo(Load.dumbbell("10"));
         assertThat(bulgarian.switched().calibrating()).isTrue();
@@ -242,9 +242,9 @@ class ProgressionTest {
     @Test
     @DisplayName("Ceiling switch keeps an existing state of the harder variation")
     void ceilingKeepsState() {
-        ExerciseState state = db("goblet-squat", "24", 12).withTechnique(Technique.ONE_AND_HALF);
+        ExerciseState state = db("goblet-squat", "24", 15).withTechnique(Technique.ONE_AND_HALF);
 
-        Progression.Result r = evaluate(state, sets("goblet-squat", Load.dumbbell("24"), 1, 12, 12));
+        Progression.Result r = evaluate(state, sets("goblet-squat", Load.dumbbell("24"), 1, 15, 15));
 
         assertThat(r.switched()).isEqualTo(new In().states.get("bulgarian-split-squat"));
     }

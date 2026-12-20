@@ -1,0 +1,3 @@
+id,slug,name_de,pattern,load_model,dumbbells,laterality,band_hold,difficulty,rep_min,rep_max,seconds_min,seconds_max,cues_de,setup_de,track_code,track_rank,unlock_rule_json,active
+2,goblet-squat,Goblet Squat,KNEE,DUMBBELL,1,BILATERAL,NULL,2,8,15,NULL,NULL,"[""Hantel senkrecht vor der Brust"",""Ellbogen zwischen die Knie sinken lassen"",""Rücken gerade, Fersen am Boden""]",Eine Hantel senkrecht vor der Brust,KNEE_BILATERAL,2,"{""from"":""bodyweight-squat"",""reps"":20,""rir_min"":2}",true
+11,romanian-deadlift,Rumänisches Kreuzheben,HIP,DUMBBELL,2,BILATERAL,NULL,2,8,15,NULL,NULL,"[""Hüfte nach hinten schieben, Knie leicht gebeugt"",""Hanteln nah an den Beinen"",""Rücken gerade""]",Zwei Hanteln vor den Oberschenkeln,HIP_HINGE,1,NULL,true

@@ -189,19 +189,27 @@ class EngineTest {
         PlannedSession.AssessmentProtocol goblet = exercise(ea, "goblet-squat").assessment();
         assertThat(goblet.mode()).isEqualTo(AssessmentMode.RAMP);
         assertThat(goblet.ladder()).extracting(Load::kg).extracting(BigDecimal::toPlainString)
-                .containsExactly("8", "9", "10", "11.5", "13.5", "16", "18");
-        assertThat(goblet.jump()).containsExactly(new PlannedSession.Jump(6, 2), new PlannedSession.Jump(4, 1),
+                .containsExactly("8", "9", "10", "11.5", "13.5", "16", "18", "20.5", "22.5", "24");
+        assertThat(goblet.jump()).containsExactly(new PlannedSession.Jump(6, 3), new PlannedSession.Jump(4, 1),
                 new PlannedSession.Jump(0, 0));
-        assertThat(goblet.targetReps()).isEqualTo(12);
-        assertThat(goblet.maxSets()).isEqualTo(4);
-        assertThat(exercise(ea, "face-pull-seated").assessment().ladder()).hasSize(7).first()
+        assertThat(goblet.targetReps()).isEqualTo(8);
+        assertThat(goblet.maxSets()).isEqualTo(5);
+        assertThat(exercise(ea, "goblet-squat").sets()).hasSize(5).allSatisfy(s -> assertThat(s.targetReps()).isEqualTo(8));
+        assertThat(exercise(ea, "face-pull-seated").assessment().ladder())
+                .hasSize(Math.min(Assessment.LADDER_LENGTH, in.gear.bandLevels().size())).first()
                 .isEqualTo(band("Grün", 1));
         assertThat(exercise(ea, "copenhagen-plank-short").assessment().mode()).isEqualTo(AssessmentMode.MAX_HOLD);
         assertThat(ea.notices()).extracting(PlannedSession.Notice::kind)
                 .containsExactly(PlannedSession.NoticeKind.ASSESSMENT);
         PlannedSession eb = upcoming.get(1);
+        // the push-up test first, before the shoulder press tires the arms
+        assertThat(eb.blocks()).extracting(b -> b.exercises().stream().map(PlannedExercise::exercise).toList())
+                .containsExactly(List.of("push-up"), List.of("romanian-deadlift"),
+                        List.of("seated-shoulder-press", "band-external-rotation"));
         assertThat(exercise(eb, "push-up").assessment().mode()).isEqualTo(AssessmentMode.MAX_REPS);
         assertThat(eb.blocks().getFirst().superset()).isFalse();
+        assertThat(exercise(eb, "band-external-rotation").assessment().maxSets()).isEqualTo(1);
+        assertThat(exercise(eb, "band-external-rotation").sets()).hasSize(1);
 
         in.gear = gear(java.util.Set.of("FLOOR"));
         PlannedSession bodyweightOnly = Engine.upcoming(in.build(), WEDNESDAY).getFirst();
@@ -227,7 +235,7 @@ class EngineTest {
                 List.of()));
 
         assertThat(a.states().get("goblet-squat")).extracting(ExerciseState::load, ExerciseState::targetReps)
-                .containsExactly(Load.dumbbell("13.5"), 11);
+                .containsExactly(Load.dumbbell("13.5"), 10);
         assertThat(a.states().get("one-arm-row")).extracting(ExerciseState::load, ExerciseState::targetReps)
                 .containsExactly(Load.dumbbell("8"), 10);
         assertThat(a.states().get("face-pull-seated")).extracting(ExerciseState::load, ExerciseState::targetReps)
