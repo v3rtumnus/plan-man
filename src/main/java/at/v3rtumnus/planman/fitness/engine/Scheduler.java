@@ -19,7 +19,7 @@ public final class Scheduler {
 
     /** Days without training after which the next session is a re-entry. */
     public static final int REENTRY_DAYS = 10;
-    /** Days without training after which plan-man suggests a re-assessment. */
+    /** Days without training after which the next sessions are a re-assessment (Einstufung A and B). */
     public static final int REASSESSMENT_DAYS = 21;
     /** Search horizon for suggestions; beyond it (e.g. a long pause) the queue stays unscheduled. */
     public static final int HORIZON_DAYS = 120;
@@ -159,6 +159,12 @@ public final class Scheduler {
             for (int i = history.assessmentsDone(); i < 2; i++) {
                 codes.add(i == 0 ? "EA" : "EB");
             }
+        } else if ("EA".equals(history.lastTemplateCode())) {
+            codes.add("EB");   // the second part of a re-assessment
+        } else if (reassessmentDue(history, today) && !"EB".equals(history.lastTemplateCode())) {
+            // more than 3 weeks off: measure the start loads again (a skipped re-assessment is not offered again)
+            codes.add("EA");
+            codes.add("EB");
         } else {
             String last = history.lastTemplateCode();
             for (int i = 0; i < count; i++) {

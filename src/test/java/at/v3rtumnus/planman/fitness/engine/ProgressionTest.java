@@ -161,7 +161,8 @@ class ProgressionTest {
         EngineInput in = new In().state(state).build();
         Progression.Result r = Progression.evaluate(in, in.templates().values(), reentry, state,
                 sets("goblet-squat", Load.dumbbell("13.5"), 3, 12, 12), WEDNESDAY);
-        assertThat(r.state().load()).isEqualTo(Load.dumbbell("13.5"));
+        // D20: the lighter re-entry dose does not become the stored load
+        assertThat(r.state().load()).isEqualTo(Load.dumbbell("16"));
         assertThat(r.state().targetReps()).isEqualTo(12);
         assertThat(r.state().exposures()).isEqualTo(1);
         assertThat(r.events()).isEmpty();

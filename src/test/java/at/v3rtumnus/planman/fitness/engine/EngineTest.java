@@ -328,6 +328,63 @@ class EngineTest {
         assertThat(outcome.unlocked()).contains("feet-elevated-push-up", "pike-push-up");
     }
 
+    @Test
+    @DisplayName("D20 re-assessment: B recalibrates the plans' untested exercises one step lighter")
+    void reassessmentRecalibrates() {
+        In in = new In().state(db("hip-thrust-sofa", "16", 12).withExposures(5));
+        in.history = new Scheduler.History(List.of(WEDNESDAY.minusDays(30)), 20, "B", 2);
+        PlannedSession ea = Engine.upcoming(in.build(), WEDNESDAY).getFirst();
+        assertThat(ea.templateCode()).isEqualTo("EA");
+        assertThat(ea.notices()).extracting(PlannedSession.Notice::textDe)
+                .startsWith("Nach der Pause: Startgewichte werden neu gemessen.");
+
+        in.history = new Scheduler.History(List.of(WEDNESDAY.minusDays(30), WEDNESDAY), 21, "EA", 2);
+        PlannedSession eb = Engine.upcoming(in.build(), WEDNESDAY.plusDays(2)).getFirst();
+        assertThat(eb.templateCode()).isEqualTo("EB");
+        LogOutcome b = Engine.applyLog(in.build(), eb, new SessionLog(WEDNESDAY.plusDays(2), List.of(
+                ramp("romanian-deadlift", Load.dumbbell("8"), 12, 5, 0),
+                ramp("romanian-deadlift", Load.dumbbell("11.5"), 12, 3, 2),
+                new SetResult(0, "push-up", 1, 15, null, null, null, Load.NONE, null)), 6, 0, List.of(),
+                List.of()));
+
+        assertThat(b.block()).isNull();
+        assertThat(b.templates()).isEqualTo(in.templates);
+        assertThat(b.states().get("romanian-deadlift")).extracting(ExerciseState::load, ExerciseState::calibrating)
+                .containsExactly(Load.dumbbell("11.5"), false);
+        assertThat(b.states().get("hip-thrust-sofa")).extracting(ExerciseState::load, ExerciseState::calibrating)
+                .containsExactly(Load.dumbbell("13.5"), true);
+        assertThat(b.states().get("bulgarian-split-squat").load()).isEqualTo(Load.dumbbell("10"));
+        // untested in B, tested in A: A's own result counts, B leaves it alone
+        assertThat(b.states().get("goblet-squat")).isEqualTo(in.states.get("goblet-squat"));
+
+        in.states.clear();
+        in.states.putAll(b.states());
+        in.history = new Scheduler.History(List.of(WEDNESDAY.minusDays(30), WEDNESDAY, WEDNESDAY.plusDays(2)), 22,
+                "EB", 2);
+        PlannedSession a = Engine.upcoming(in.build(), WEDNESDAY.plusDays(3)).getFirst();
+        assertThat(a.kind()).isEqualTo(SessionKind.REGULAR);
+        assertThat(a.notices()).extracting(PlannedSession.Notice::textDe)
+                .contains("Nach der Pause: Hip Thrust an der Sofakante · Gewicht prüfen.");
+    }
+
+    @Test
+    @DisplayName("D20 a lighter dose under a pain flag or on re-entry keeps the stored load")
+    void lighterDoseKeepsLoad() {
+        In in = new In();
+        in.painFlags.add(new PainFlag(7, PainLocation.KNEE, PainSide.LEFT, 1, "goblet-squat",
+                WEDNESDAY.minusDays(3), 0, null));
+        PlannedSession served = Engine.upcoming(in.build(), WEDNESDAY).getFirst();
+        PlannedExercise goblet = exercise(served, "goblet-squat");
+        assertThat(goblet.progression()).isFalse();
+        assertThat(goblet.load()).isEqualTo(Load.dumbbell("13.5"));
+
+        LogOutcome outcome = Engine.applyLog(in.build(), served, log(WEDNESDAY,
+                sets("goblet-squat", Load.dumbbell("13.5"), 3, 10, 10)));
+        assertThat(outcome.states().get("goblet-squat").load()).isEqualTo(Load.dumbbell("16"));
+        assertThat(outcome.states().get("goblet-squat").exposures())
+                .isEqualTo(in.states.get("goblet-squat").exposures() + 1);
+    }
+
     private static In assessmentInput() {
         In in = new In();
         in.history = Scheduler.History.NONE;

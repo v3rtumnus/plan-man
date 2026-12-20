@@ -16,6 +16,7 @@ import java.util.Map;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 class SchedulerTest {
 
@@ -140,6 +141,32 @@ class SchedulerTest {
         assertThat(Scheduler.reassessmentDue(old, SAT)).isFalse();
         assertThat(Scheduler.reassessmentDue(old, SAT.plusDays(10))).isTrue();
         assertThat(Scheduler.reassessmentDue(History.NONE, SAT)).isFalse();
+    }
+
+    @Test
+    @DisplayName("D20 more than 21 days off: Einstufung A and B again, then the plans; skipping it ends it")
+    void reassessmentQueue() {
+        LocalDate later = SAT.plusDays(10);
+        History old = new History(List.of(SAT.minusDays(12)), 30, "B", 2);
+        assertThat(Scheduler.queue(old, Settings.DEFAULT, Calendar.EMPTY, later, 3))
+                .extracting(Slot::sequenceNo, Slot::templateCode, Slot::kind)
+                .containsExactly(tuple(31, "EA", SessionKind.ASSESSMENT), tuple(32, "EB", SessionKind.ASSESSMENT));
+
+        History aDone = new History(List.of(SAT.minusDays(12), later), 31, "EA", 2);
+        assertThat(Scheduler.queue(aDone, Settings.DEFAULT, Calendar.EMPTY, later.plusDays(1), 3))
+                .extracting(Slot::templateCode).containsExactly("EB");
+        History bDone = new History(List.of(SAT.minusDays(12), later, later.plusDays(2)), 32, "EB", 2);
+        assertThat(Scheduler.queue(bDone, Settings.DEFAULT, Calendar.EMPTY, later.plusDays(3), 3))
+                .extracting(Slot::templateCode, Slot::kind).containsExactly(tuple("A", SessionKind.REGULAR),
+                        tuple("B", SessionKind.REGULAR), tuple("A", SessionKind.REGULAR));
+
+        // skipped (no new done date): A skipped → B is offered; B skipped too → plans again, as a re-entry
+        History aSkipped = new History(List.of(SAT.minusDays(12)), 31, "EA", 2);
+        assertThat(Scheduler.queue(aSkipped, Settings.DEFAULT, Calendar.EMPTY, later, 3))
+                .extracting(Slot::templateCode).containsExactly("EB");
+        History bSkipped = new History(List.of(SAT.minusDays(12)), 32, "EB", 2);
+        assertThat(Scheduler.queue(bSkipped, Settings.DEFAULT, Calendar.EMPTY, later, 3))
+                .extracting(Slot::templateCode, Slot::kind).first().isEqualTo(tuple("A", SessionKind.REENTRY));
     }
 
     @Test

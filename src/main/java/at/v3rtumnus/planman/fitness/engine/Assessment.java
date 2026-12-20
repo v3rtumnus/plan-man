@@ -71,7 +71,11 @@ final class Assessment {
             group++;
         }
         String title = "Einstufung " + slot.templateCode().substring(1);
-        List<Notice> notices = List.of(new Notice(NoticeKind.ASSESSMENT,
+        List<Notice> notices = new ArrayList<>();
+        if (!in.templates().isEmpty()) {
+            notices.add(new Notice(NoticeKind.ASSESSMENT, "Nach der Pause: Startgewichte werden neu gemessen."));
+        }
+        notices.add(new Notice(NoticeKind.ASSESSMENT,
                 "Einstufung: Gewicht steigt, bis noch 2–3 Wiederholungen gingen."));
         return SessionGenerator.assemble(in, slot, title, Set.of(), notices, SessionGenerator.warmup(in, Optional.empty()), drafts,
                 true);
@@ -197,6 +201,24 @@ final class Assessment {
             }
         }
         return pushUps;
+    }
+
+    /**
+     * Re-assessment after a long break, on logging B: the plans' exercises that no test measured start one load step
+     * lighter and calibrating, so their first session sets the target again. Tested exercises got new start values.
+     */
+    static void recalibrate(EngineInput in, Map<String, ExerciseState> states, Iterable<String> exercises) {
+        Set<String> tested = SESSIONS.values().stream().flatMap(List::stream).flatMap(List::stream)
+                .map(Test::exercise).collect(java.util.stream.Collectors.toSet());
+        for (String slug : exercises) {
+            ExerciseState state = states.get(slug);
+            if (tested.contains(slug) || state == null) {
+                continue;
+            }
+            Load load = in.gear().down(state.load()).orElse(state.load());
+            states.put(slug, state.withLoad(load).withMissCount(0).withStallCount(0).withCalibrating(true));
+        }
+        derive(in, states, exercises);
     }
 
     /**

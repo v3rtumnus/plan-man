@@ -41,10 +41,12 @@ final class Progression {
             return new Result(state, List.of(), null);
         }
         Load used = work.getLast().load() != null ? work.getLast().load() : state.load();
-        ExerciseState s = state.withLoad(used).withExposures(state.exposures() + 1);
         if (!planned.progression()) {
-            return new Result(s, List.of(), null);
+            // a lighter dose (pain flag, re-entry) must not become the new normal: keep the stored load
+            Load keep = in.states().containsKey(exercise.slug()) ? state.load() : used;
+            return new Result(state.withLoad(keep).withExposures(state.exposures() + 1), List.of(), null);
         }
+        ExerciseState s = state.withLoad(used).withExposures(state.exposures() + 1);
         int rirTarget = planned.sets().isEmpty() ? 2 : planned.sets().getFirst().targetRir();
         return exercise.timed() ? hold(in, templates, exercise, s, work)
                 : reps(in, templates, exercise, s, work, rirTarget, date);

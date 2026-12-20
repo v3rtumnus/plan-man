@@ -76,6 +76,9 @@ public final class Engine {
                 int number = in.block() == null ? 1 : in.block().number() + 1;
                 block = new TrainingBlock(number, log.date().plusDays(1), TrainingBlock.DEFAULT_WEEKS);
                 events.add(new EngineEvent(Type.FIRST_BLOCK, null, "Block " + number + " erstellt."));
+            } else if ("EB".equals(served.templateCode())) {
+                Assessment.recalibrate(in, states, templates.values().stream()
+                        .flatMap(t -> t.slots().stream()).map(Template.Slot::exercise).distinct().sorted().toList());
             }
         } else if (served.kind() != SessionKind.REPLACEMENT) {
             // the football replacement has no progression: its exercises are not part of the plans

@@ -120,7 +120,8 @@ final class SessionGenerator {
         drafts.stream().flatMap(d -> d.exercises().stream()).filter(e -> e.replaces() == null)
                 .map(e -> in.catalog().get(e.exercise())).filter(e -> state(in, e).calibrating())
                 .sorted(Comparator.comparing(Catalog.Exercise::nameDe))
-                .forEach(e -> notices.add(new Notice(NoticeKind.CALIBRATION, "Neu: " + e.nameDe() + " · "
+                .forEach(e -> notices.add(new Notice(NoticeKind.CALIBRATION,
+                        (state(in, e).exposures() == 0 ? "Neu: " : "Nach der Pause: ") + e.nameDe() + " · "
                         + calibrationCheck(e) + " prüfen.")));
         List<Draft> ordered = order(in.catalog(), drafts);
         // the warm-up set belongs to the first lifting exercise; the jumps replace the warm-up's own jumps
