@@ -28,7 +28,7 @@ Effort in person-days (pd), rough. One phase per session, each ends with a revie
 | **1e — Deploy & plan-man *Woche* page** | Forgejo repo, Jenkins job, compose stack, DNS, probe, docs (ARCHITECTURE, README, plans), sidebar section *Training*, *Woche* (week, football toggle, next session, recent adjustments), devices + schedule on *Einstellungen*, reminder rule | 1.5 pd | **M1: assessment done, first block generated, sessions logged for 2 weeks** |
 | **2 — Analytics, stall, deload** | *Fortschritt* page (strength trend: e1RM labelled *Kraft* with an info popover and the best set, volume per muscle/week vs bounds, adherence, PRs), stall ladder + ceiling + technique, volume adjustment, planned + early deload, full pain-flag follow-up; tests T5, T6, T15, T16 | 4 pd | **M2: first deload played, stall handled automatically** |
 | **3 — LLM review** | Changelog 1_47 (review + review changes), block aggregation, gateway call, per-change + combined validator, *Review* page (tick change by change, own edits as changes, discard, history), apply → next block, deload-week trigger, notifications; tests T24, T25, T28–T30 + validator suite | 3 pd | **M3: first block review approved and applied** |
-| **Check** | 30-day usage check after M1: **pass** = ≥ 2 logged sessions/week in 3 of 4 weeks (paused weeks excluded). Fail → remove app stack, keep data, entry in DISMISSED.md. Then remove the Freeletics chip (D2b) | — | dated item in `master-plan.md` |
+| **Check** | 30-day usage check after M1: **pass** = ≥ 2 logged sessions/week in 3 of 4 weeks (paused weeks excluded). Fail → remove app stack, keep data, entry in DISMISSED.md. (The Freeletics parts went in D20.) | — | dated item in `master-plan.md` |
 
 Total ≈ 24–25 pd. Phases 1a–1e are the MVP; use it for 2 weeks before phase 2.
 
@@ -255,13 +255,32 @@ log 201 → same log 200 → week → upcoming; workout booked).
   event.
 - Renderer: `tabletop_legs()`, `hollow()`; 3 new clips, unchecked until the user's *Passt*.
 
+### Review fixes: as built (D20)
+
+- Engine: `Progression` keeps the stored load when the served exercise had no progression (pain flag, re-entry);
+  `Scheduler` queues EA + EB after > 21 days off (EB alone after EA); `Engine.applyLog` calls
+  `Assessment.recalibrate` on EB when plans exist; `Assessment` adds the notice *Nach der Pause: Startgewichte
+  werden neu gemessen.*
+- Changelog 1_55: `fitness_session_plan` (earlier versions of a planned session, written by `PlanningService.refresh`),
+  `fitness_session_log.booked_at` (backfilled where a workout exists), `weekly_review.training_sessions`
+  (`freeletics_sessions` stays with default 0, unmapped).
+- API: `FitnessAppService.log` judges against `PlanningService.played(session, planVersion)`, rejects a finish more
+  than 10 min ahead, books at most `max(30, 2 × estimate)` minutes. `WorkoutBookingDispatcher` calls the health
+  port `WorkoutBooking` after commit and retries unbooked logs every 15 min for 7 days.
+- Health: `TrainingSchedule` port (`TrainingScheduleService`, repositories only, so no bean cycle with
+  `PlanningService`) for the football question, the football nudge and the weekly target; *Training* shows football,
+  links to the app and the *Woche* page, and lists the booked sessions; `ActivityEstimator` and the `activity` AI
+  metrics are gone; `WorkoutType` is `FOOTBALL`, `STRENGTH`, `INTERVALS`.
+- App: the log sheet has no RIR (rep sets) or reserve (holds) preselected on an exercise's first set; later sets
+  start from the last answer; *Speichern* needs the answer.
+
 ### First use (end of phase 1e)
 
 1. Equipment delivered: enter band colours and values, check the dumbbell steps and *Zu Hause* (*Einstellungen*).
 2. Pair the phone (*Einstellungen → Gerät koppeln*, scan the QR code).
 3. **Einstufung A**, then **Einstufung B** on the next suggested day (§ 4.9), ≈ 30 min each.
 4. plan-man creates block 1 (2 easy weeks: 2 rounds, 3 reps in reserve); regular sessions start on the next suggested
-   day. (The push-up re-test every 4 weeks and the re-assessment offer after > 21 days off are not built yet.)
+   day. After more than 21 days without training plan-man queues Einstufung A and B again (D20).
 
 ---
 
@@ -271,9 +290,9 @@ log 201 → same log 200 → week → upcoming; workout booked).
 |---|---|---|
 | D1 | LLM for the block review | **Claude Opus 5.5 through plan-man's existing `AnthropicGateway`** (structured output, cost metrics, billing/outage handling); there is no separate AI gateway. |
 | D2a | Freeletics | The module **replaces Freeletics Coach**. |
-| D2b | Health section | A finished session writes a `workout` row (new type `STRENGTH`, *Krafttraining*): duration from the log, intensity from effort, so the calorie bonus and the weekly Opus review keep working. The Freeletics chip is removed after the 30-day check. |
+| D2b | Health section | A finished session writes a `workout` row (new type `STRENGTH`, *Krafttraining*): duration from the log, intensity from effort, so the calorie bonus and the weekly Opus review keep working. The Freeletics parts were removed in D20. |
 | D2c | Football | The existing *Fußball heute? Gespielt / Fällt aus* answer is the actual; a per-week toggle *Fußball diese Woche* (default: on, Tuesday) is the plan. |
-| D2d | Push-up test | Moves into the module (assessment + re-test every 4 weeks), still written to `body_measurement` (`PUSH_UPS`). |
+| D2d | Push-up test | Moves into the module (assessment; the re-test every 4 weeks comes with D21), still written to `body_measurement` (`PUSH_UPS`). |
 | D3 | Scheduling | **Rolling queue** (next session is always the next A/B; dates are suggestions). Target **3/week**, **2 = on track**. |
 | D4 | Session length | **≈ 30 min** including a 3-min warm-up (skippable). **Supersets** of non-competing exercises with the same setup. |
 | D5 | App URL + login | `training.altenburger.io`, LAN + Headscale only (`internal-only`), static container; Traefik routes `/api/fitness/*` and `/media/fitness/*` on that host to plan-man (same origin, no CORS). **Device pairing** (QR from plan-man) → long-lived, revocable, hashed device token; no Authelia in front of the app. |
@@ -292,6 +311,8 @@ log 201 → same log 200 → week → upcoming; workout booked).
 | D18 | Chair, hamstrings | Decided 2026-12-19 after first use of the equipment. **Seven sofa exercises use the chair** (Bulgarian split squat, single-leg box squat, incline push-up, pike push-up feet elevated, the three Copenhagen rungs; chair against the wall): the user finds the chair easier. The hip thrusts stay on the sofa (a chair tips or slides backwards under the shoulders and is too high). **The Nordic curl does not work on the user's sofa:** three sliding leg curls (heels on a towel on a smooth floor: lowering only, full, single-leg) are ranks 1–3 of the hamstring track; the Nordic curls are ranks 4–6, switched off, and can be switched on again under *Programm → Übung*. Plan B starts on the first slider rung. The two prevention tracks are grouped as *Verletzungsschutz* instead of *Fußball*. The 3D figures stay barefoot; their feet (soles not flat, toes never bent) get fixed only when all clips are re-rendered for another reason. |
 | D19 | Coach review | Decided 2026-12-20 after a coach-style review of plan and assessment. **Goblet squat and RDL 8–15 reps** (one dumbbell step is 12–18 %: in 10–12 a load step overshoots the range). **Assessment ramp:** sets of `rep_min` reps (short, so the ramp does not tire before the working weight), ladder of 10 steps (8 → 24 kg), up to 5 sets, `RIR ≥ 6 → +3 steps`; push-up test first in *Einstufung B* (before the shoulder press tires the arms); external rotation 1 set. **Calves:** track *Waden* (stair step: both legs → one leg → one leg with a dumbbell), a small extra superset in Plan B (B is the shorter plan). **Warm-up for the legs:** squats, leg swings, the band items and a warm-up set of the first exercise (its working load, 5 reps); arm circles and the hip flexor stretch dropped. **Jump block** at the start of A and B (the user's wish: football must not be the only jump and landing training): A squat jumps, B lateral bounds, each landing held, 2 rounds at `rep_min`, 45 s rest, no progression. At 30 minutes the time cap then takes the third round of both main supersets of Plan B (35 minutes keep them). **Day after football:** the hamstring and adductor work (tracks NORDIC, ADDUCTOR) one round less, RIR ≥ 3, no progression. **Football replacement** (*Ersatz Fußball*): offered on the football day when football does not take place (*Fällt aus* or the week switched off): jumps with held landings and a circuit of 30 s intervals, ≈ 25 min, outside the A/B rotation, no progression, booked as an `INTERVALS` workout. |
 | D19b | Abs in Plan A | Decided 2026-12-20 after the user's first session: Plan A had no front core work (B has the dead bug, A's Copenhagen plank covers the obliques). Track *Bauch* (`CORE_FRONT`): reverse crunch (8–15) → hollow hold (20–40 s) → hollow rocks (10–20), a single block of 2 rounds in A; lower back pain covers the track. Sit-ups left out (spinal flexion under load, little carry-over). The floor press setup tells how to get the dumbbells into position. The new-exercise notice names what to check by load model (*Gewicht*, *Band*, *Wiederholungen*, *Haltezeit*). |
+| D20 | Review fixes | Decided 2026-12-20 after the review of the health and training parts. A lighter dose (pain flag, re-entry) keeps the stored load; a log is judged against the plan version the app played; finishes in the future are rejected and the booked workout is capped at twice the estimate (≥ 30 min); failed workout bookings are retried; the football weekday and the weekly target come from the training schedule; **more than 21 days off → Einstufung A and B again** (B recalibrates the untested plan exercises one step lighter); the log sheet preselects no RIR (and no hold reserve) on the first set of an exercise; health's *Training* keeps football and the app's sessions only (Freeletics, walks, cycling, *Sonstiges* removed). |
+| D21 | Population comparison (planned) | Decided 2026-12-20: no trusted norms exist for single dumbbell or band exercises, so two standard tests are compared by age group and sex: push-ups to failure (CSEP-PATH, Canadian adults 20–69, 5 categories) and the 1-minute sit-to-stand on the chair (Strassmann et al. 2013, 6,926 Swiss adults, percentiles by 5-year group). A 3-minute test at the start of the first session every 4 weeks; birth year and sex on *Einstellungen*; results on *Fortschritt*. No hand grip test (needs a dynamometer). |
 
 Relation to earlier decisions (`/opt/appl/plans/DISMISSED.md`, `plans/health.md`):
 
@@ -393,6 +414,7 @@ flowchart LR
     API --> MEDIA
     API -- "SessionCompleted event" --> HEALTH
     HEALTH -- "FootballCalendar port" --> ENG
+    HEALTH -- "TrainingSchedule port" --> ENG
     REV --> NOTI
 ```
 
@@ -421,7 +443,7 @@ flowchart LR
 | `fitness.device` | Pairing codes, device tokens, security filter chain for `/api/fitness/**` | `UserProfile` |
 | `fitness.api` | REST controllers + DTOs implementing `openapi.yaml`, media endpoint | all of the above (application layer) |
 | `fitness.web` | Thymeleaf controllers for the plan-man pages | all of the above (application layer) |
-| `fitness.events` | Published events (`SessionCompleted`, `PushUpTestRecorded`) and ports (`FootballCalendar`, `HealthPauseCalendar`) | — |
+| `fitness.events` | Published events (`SessionCompleted`, `PushUpTestRecorded`) and ports (`FootballCalendar`, `HealthPauseCalendar`, `WorkoutBooking`, `TrainingSchedule`) | — |
 
 Rules, enforced by an **ArchUnit** test (`testImplementation 'com.tngtech.archunit:archunit-junit5'`):
 
@@ -441,9 +463,10 @@ changelogs stay in the shared `db/changelog/` (one master changelog), tables are
 
 | Direction | Mechanism | Effect |
 |---|---|---|
-| fitness → health | `SessionCompleted(user, date, durationMin, effort, sessionId, intervals)` (Spring `ApplicationEvent`, `@TransactionalEventListener(AFTER_COMMIT)`) | `FitnessHealthBridge` writes a `workout` row type `STRENGTH` (*Krafttraining*), MET from effort (≤4 → 3.5, 5–7 → 5, ≥8 → 6); the football replacement (`intervals`) as type `INTERVALS` (*Intervalltraining*, MET 5 / 7 / 9); idempotent on `sessionId` |
+| fitness → health | `SessionCompleted(user, date, durationMin, effort, sessionId, intervals)` after commit through the port `WorkoutBooking` (`WorkoutBookingDispatcher`; `booked_at` marks success, failures are retried every 15 min for 7 days; D20) | `FitnessHealthBridge` writes a `workout` row type `STRENGTH` (*Krafttraining*), MET from effort (≤4 → 3.5, 5–7 → 5, ≥8 → 6); the football replacement (`intervals`) as type `INTERVALS` (*Intervalltraining*, MET 5 / 7 / 9); idempotent on `sessionId` |
 | fitness → health | `PushUpTestRecorded(user, date, reps)` | `body_measurement` row `PUSH_UPS`, source `FITNESS` |
 | health → fitness | port `FootballCalendar`: `actualFootball(date)` from *Gespielt / Fällt aus*; plan from `fitness_football_week` | scheduler avoids leg-heavy work the day before football |
+| fitness → health | port `TrainingSchedule`: football planned on a day, sessions per week (D20) | health's football question and nudge, the weekly line on *Training* |
 | health → fitness | port `HealthPauseCalendar`: *Pause* periods | no reminders, no "missed" sessions, adherence ignores paused days |
 | weekly Opus review | `workout` rows of type `STRENGTH` appear in the existing review input automatically | nothing else to change |
 
@@ -660,7 +683,8 @@ function allowed(d):
   rest day, the weekly count or re-entry. *Verschieben* refuses it (today only). Known edge: a session moved to that
   day by *Verschieben* loses the fixed date when the replacement takes its sequence number.
 - **Missed days:** nothing is "missed" except in adherence. **> 10 days** since the last session → next session is
-  `REENTRY` (loads one step down, RIR 3, no progression evaluation). **> 21 days** → plan-man suggests a re-assessment.
+  `REENTRY` (loads one step down, RIR 3, no progression evaluation; the stored load stays). **> 21 days** → the
+  next sessions are *Einstufung A* and *B* (D20); a skipped re-assessment is not offered again (re-entry instead).
 - **Adherence:** per ISO week, sessions done vs target (3); ≥ 2 = on track; paused days reduce the target pro rata.
 
 ### 4.5 Session generation and changeover optimisation
@@ -841,8 +865,11 @@ Nordic curl at 4. The external rotation is still tested in B: it sets the band f
 - **First plan:** after *Einstufung B* is logged: block 1 (`origin ASSESSMENT`), templates A/B from the default slot
   layout (§ 4.2) with the eligible exercises, weeks 1–2 at RIR 3 and 2 rounds. The app prototype plays a shortened
   single assessment (5 tests) as an example.
-- **Re-test:** every 4 weeks the first session of the week starts with a push-up max set (D2d). **Not built yet**,
-  nor the re-assessment offer after > 21 days off (found in the review of 2026-12-20).
+- **Re-assessment (D20):** after > 21 days off. *Einstufung B* then gives the plan exercises no test measured
+  (e.g. hip thrust, a harder variation) one load step less and `calibrating`; their notice reads *Nach der Pause:
+  … prüfen*. The plans and the block stay.
+- **Re-test:** every 4 weeks a push-up max set and the 1-minute sit-to-stand, compared with population norms: D21,
+  not built yet.
 
 ### 4.10 Test scenarios (golden tests, JSON fixtures: given state + logs → expected plan/events)
 

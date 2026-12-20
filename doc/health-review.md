@@ -35,7 +35,7 @@ The user is `michael` (`user_profile.username`). Health data belongs to this one
 | `health_day` | per-day snapshot of the targets in force (`kcal_target`, `protein_target_g`), `paused`, `football_cancelled` |
 | `health_pause` | `start_date`, `end_date` (inclusive; NULL = running), `reason` |
 | `meal`, `meal_item` | logged meals (`eaten_on`, `slot`, `kcal`, `protein_g`, …) and their items |
-| `workout` | `done_on`, `type` (FREELETICS / FOOTBALL / WALK / CYCLING / OTHER), `duration_min`, `intensity`, `bonus_kcal` (what it added to the day's target) |
+| `workout` | `done_on`, `type` (FOOTBALL from the health section; STRENGTH / INTERVALS booked by the training app, `fitness_session_id` set), `duration_min`, `intensity`, `bonus_kcal` (what it added to the day's target) |
 | `body_measurement` | `measured_on`, `type` (WEIGHT / WAIST / PUSH_UPS), `measured_value` |
 | `weekly_review` | one row per week (`week_start` = Monday): the week's numbers, Opus' `headline` / `feedback`, and every 4 weeks `goal_check`, `goal_status` (ON_TRACK / RECOMPOSITION / TOO_FAST / STALLED), `goal_reason`, the proposal (`proposed_kcal_target`, `proposed_protein_target_g`, `proposed_target_date`, `proposal_reason`) and your `decision` (TALK / KEEP / ACCEPTED) |
 
@@ -53,7 +53,7 @@ Last 12 weekly reviews (the long-term record):
 
 ```sql
 SELECT week_start, logged_days, paused_days, kcal_avg, kcal_target_avg, protein_avg_g, protein_days,
-       freeletics_sessions, football_played, weight_trend_kg, weight_change_kg, weekly_rate_kg,
+       training_sessions, football_played, weight_trend_kg, weight_change_kg, weekly_rate_kg,
        waist_cm, waist_change_cm, push_ups, goal_check, goal_status, decision
 FROM weekly_review WHERE user_profile_id = 'michael' ORDER BY week_start DESC LIMIT 12;
 
