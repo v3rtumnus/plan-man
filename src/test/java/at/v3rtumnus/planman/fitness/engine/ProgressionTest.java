@@ -421,4 +421,36 @@ class ProgressionTest {
         assertThat(r.state().targetReps()).isEqualTo(10);
         assertThat(r.state().load()).isEqualTo(Load.dumbbell("10"));
     }
+
+    @Test
+    @DisplayName("Far too easy (5+ in reserve on every set): one dumbbell step, reps from the e1RM")
+    void farTooEasy() {
+        // 10 kg × 10 with 5+ in reserve: e1RM 15, 11.5 kg allows 7 reps at RIR 2 → bottom of the range
+        Progression.Result r = evaluate(db("romanian-deadlift", "10", 10),
+                sets("romanian-deadlift", Load.dumbbell("10"), 5, 10, 10));
+        assertThat(r.state().load()).isEqualTo(Load.dumbbell("11.5"));
+        assertThat(r.state().targetReps()).isEqualTo(8);
+        assertThat(r.events()).singleElement().satisfies(e -> {
+            assertThat(e.type()).isEqualTo(Type.PROGRESS_LOAD);
+            assertThat(e.messageDe()).isEqualTo("Rumänisches Kreuzheben: viel Reserve, nächstes Mal 2 × 11,5 kg, 8 Wdh.");
+        });
+        // more reps done: more reps at the new load
+        assertThat(evaluate(db("romanian-deadlift", "10", 10), sets("romanian-deadlift", Load.dumbbell("10"), 5, 14, 14))
+                .state().targetReps()).isEqualTo(10);
+    }
+
+    @Test
+    @DisplayName("4 in reserve, a band or a missed set: the normal steps")
+    void easyButNotFarTooEasy() {
+        Progression.Result r = evaluate(db("romanian-deadlift", "10", 10),
+                sets("romanian-deadlift", Load.dumbbell("10"), 4, 10, 10));
+        assertThat(r.state().load()).isEqualTo(Load.dumbbell("10"));
+        assertThat(r.state().targetReps()).isEqualTo(12);
+        assertThat(r.events()).extracting(EngineEvent::type).containsExactly(Type.PROGRESS_REPS);
+
+        assertThat(evaluate(bandState("face-pull-seated", "Grün", 1, 15), sets("face-pull-seated", band("Grün", 1), 5, 15, 15))
+                .state().load()).isEqualTo(band("Grün", 1));
+        assertThat(evaluate(db("romanian-deadlift", "10", 10), sets("romanian-deadlift", Load.dumbbell("10"), 5, 10, 9))
+                .state().load()).isEqualTo(Load.dumbbell("10"));
+    }
 }

@@ -356,6 +356,7 @@ log 201 → same log 200 → week → upcoming; workout booked).
 | D19b | Abs in Plan A | Decided 2026-12-20 after the user's first session: Plan A had no front core work (B has the dead bug, A's Copenhagen plank covers the obliques). Track *Bauch* (`CORE_FRONT`): reverse crunch (8–15) → hollow hold (20–40 s) → hollow rocks (10–20), a single block of 2 rounds in A; lower back pain covers the track. Sit-ups left out (spinal flexion under load, little carry-over). The floor press setup tells how to get the dumbbells into position. The new-exercise notice names what to check by load model (*Gewicht*, *Band*, *Wiederholungen*, *Haltezeit*). |
 | D20 | Review fixes | Decided 2026-12-20 after the review of the health and training parts. A lighter dose (pain flag, re-entry) keeps the stored load; a log is judged against the plan version the app played; finishes in the future are rejected and the booked workout is capped at twice the estimate (≥ 30 min); failed workout bookings are retried; the football weekday and the weekly target come from the training schedule; **more than 21 days off → Einstufung A and B again** (B recalibrates the untested plan exercises one step lighter); the log sheet preselects no RIR (and no hold reserve) on the first set of an exercise; health's *Training* keeps football and the app's sessions only (Freeletics, walks, cycling, *Sonstiges* removed). |
 | D21 | Population comparison | Decided 2026-12-20: no trusted norms exist for single dumbbell or band exercises, so two standard tests are compared by age group and sex: push-ups to failure (CSEP-PATH 2019, Canadian adults 15–69, 5 categories) and the 1-minute sit-to-stand on the chair (Strassmann et al. 2013, 6,926 Swiss adults, percentiles by 5-year group, 20–79). Every 4 weeks a *Vergleichstest* block in a regular session; birth date and sex on *Einstellungen*; results on *Programm* (later *Fortschritt*) and in the app after the session. No hand grip test (needs a dynamometer). Built as described in *Population comparison: as built (D21)*. |
+| D22 | Far too easy | Decided 2026-12-23 after the first assessment (RDL ramp with sore thighs): reps in reserve up to "5+" in regular sets; every set at the target with "5+" → one dumbbell step up, reps from the e1RM (at least `rep_min`). Bands and bodyweight keep their steps. |
 
 Relation to earlier decisions (`/opt/appl/plans/DISMISSED.md`, `plans/health.md`):
 
@@ -785,6 +786,9 @@ function evaluate(exerciseState s, setLogs sets, session):
         s.target_reps = clamp(repsFor(e1rm, s.load, rirTarget), s.rep_min, s.rep_max)
         if s.load unchanged (ceiling): applyCeiling(s)           # § 4.6.1
         event(PROGRESS_LOAD)
+    elif allAtTarget and minRir >= 5 and s.load is a dumbbell with a step up:   # "5+" logged on every set
+        s.load = stepUp(s)                                       # one step, not up the range 2 reps at a time
+        s.target_reps = clamp(repsFor(e1rm, s.load, rirTarget), s.rep_min, s.rep_max); event(PROGRESS_LOAD)
     elif allAtTarget and minRir >= 1:
         s.target_reps = min(s.target_reps + (2 if minRir >= 3 else 1), s.rep_max); event(PROGRESS_REPS)
     elif mean(reps) < s.rep_min or (minRir == 0 and any(r.reps < s.target_reps)):
@@ -795,6 +799,9 @@ function evaluate(exerciseState s, setLogs sets, session):
     else: s.stall_count += 1
     if s.stall_count >= 3: handleStall(s)                      # 3 exposures without progress
 ```
+
+The log sheet offers reps in reserve 0–5 ("5+") in regular sets, 0–6 in the assessment ramp. The "5+" step (D22)
+catches start loads the assessment set too low, e.g. when sore muscles ended the ramp early.
 
 **Beginner start values:** sets 2–3 (start 2 rounds in weeks 1–2, 3 from week 3), reps 8–12 (upper body DB),
 10–15 (legs, bands), 12–20 (prehab), RIR target 3 in weeks 1–2, then 2, main lifts 1–2 from block 2.

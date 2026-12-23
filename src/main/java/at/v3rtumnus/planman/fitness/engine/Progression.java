@@ -26,6 +26,8 @@ final class Progression {
     static final int HOLD_STEP = 5;
     /** Exposures without e1RM progress that make a stall (§ 4.6). */
     static final int STALL_EXPOSURES = 3;
+    /** Far too easy: every set at the target with this reserve ("5+" in the app) → one dumbbell step up. */
+    static final int TOO_EASY_RIR = 5;
 
     /** {@code switched}: the harder variation the slots move to, with its (new or existing) state. */
     record Result(ExerciseState state, List<EngineEvent> events, ExerciseState switched) {
@@ -94,6 +96,15 @@ final class Progression {
                 switched = ceiling.switched();
                 events.addAll(ceiling.events());
             }
+        } else if (atTarget && minRir >= TOO_EASY_RIR && e1rm != null && s.load().isDumbbell()
+                && gear.up(s.load()).isPresent()) {
+            // far too easy (often right after the assessment): one dumbbell step now instead of climbing the range
+            // 2 reps at a time; the reps from the e1RM, at least rep_min
+            Load load = gear.up(s.load()).get();
+            int reps = clamp(repsAt(e1rm, gear.effectiveKg(load), rirTarget), s.repMin(), s.repMax());
+            next = s.withLoad(load).withTargetReps(reps).withMissCount(0);
+            events.add(new EngineEvent(Type.PROGRESS_LOAD, exercise.slug(), exercise.nameDe() + ": viel Reserve, "
+                    + "nächstes Mal " + gear.loadText(load, exercise.dumbbells()) + ", " + reps + " Wdh."));
         } else if (atTarget && minRir >= 1) {
             int reps = Math.min(target + (minRir >= 3 ? 2 : 1), s.repMax());
             next = s.withTargetReps(reps).withMissCount(0);
