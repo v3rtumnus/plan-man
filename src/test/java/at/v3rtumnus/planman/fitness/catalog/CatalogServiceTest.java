@@ -201,7 +201,7 @@ class CatalogServiceTest {
 
         Exercise loaded = service.exercise(row.getId());
 
-        assertThat(CatalogService.cues(loaded)).hasSize(3).first().isEqualTo("Hand und Knie auf dem Stuhl");
+        assertThat(CatalogService.cues(loaded)).hasSize(3).first().isEqualTo("Freie Hand auf dem Stuhl, das Bein der Hantelseite hinten");
         assertThat(service.requirementLabels(loaded)).containsExactly("Stuhl", "Kurzhanteln");
         assertThat(service.ruleText("michael", loaded)).isEqualTo("ab 20 Wdh.");
         assertThat(service.ruleText("michael", slug("bodyweight-squat"))).isNull();

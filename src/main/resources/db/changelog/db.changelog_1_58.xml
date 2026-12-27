@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-3.8.xsd">
+
+    <!-- Fitness: texts that did not match the 3D figure (found by the user on 2026-12-27, then all exercises checked).
+         The one-arm row is done in a split stance with the free hand on the chair, the single-leg hip thrust with
+         the free leg straight, the single-arm shoulder press with the palm facing forward. -->
+    <changeSet id="1_58_fitness_texts_match_figures" author="plan-man">
+        <update tableName="fitness_exercise">
+            <column name="setup_de" value="Eine Hantel, freie Hand auf dem Stuhl, Füße in Schrittstellung"/>
+            <column name="cues_de"
+                    value='["Freie Hand auf dem Stuhl, das Bein der Hantelseite hinten","Hantel zur Hüfte ziehen","Rücken gerade, nicht verdrehen"]'/>
+            <where>slug = 'one-arm-row'</where>
+        </update>
+        <update tableName="fitness_exercise">
+            <column name="cues_de"
+                    value='["Schulterblätter an der Sofakante","Freies Bein gestreckt in der Luft","Hüfte bleibt waagrecht"]'/>
+            <where>slug = 'single-leg-hip-thrust'</where>
+        </update>
+        <update tableName="fitness_exercise">
+            <column name="cues_de"
+                    value='["Hantel neben der Schulter, Handfläche nach vorne","Rumpf fest, nicht zur Seite lehnen","Senkrecht nach oben drücken"]'/>
+            <where>slug = 'single-arm-shoulder-press'</where>
+        </update>
+    </changeSet>
+</databaseChangeLog>

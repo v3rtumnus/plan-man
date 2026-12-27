@@ -402,7 +402,8 @@ def hip_thrust_sofa(fig):
     F.sofa((0, 0.32, 0))
     F.dumbbell("db_hip", 10)
     def p(up):
-        q = supine_from(fig, 0.40, 0.50, 0.48 if up else 0.20, neck=18 if up else 6)
+        # chin to the chest (cue): the eyes look along the body to the knees
+        q = supine_from(fig, 0.40, 0.50, 0.48 if up else 0.20, neck=45 if up else 30)
         feet_flat_supine(q, -0.53)
         db = q.pelvis() + q.dir(0, -0.15, -0.04)
         q.prop("db_hip", db, axis_quat((1, 0, 0), (0, 0, 1)))
@@ -805,8 +806,9 @@ def side_body(fig, sh_z, ankle_z=0.11, ankle_y=0.80):
 
 
 def forearm_support(q):
-    """Left elbow under the left shoulder, forearm on the floor pointing to the body's front (-X)."""
-    q.elbow_fixed("l", (0, 0.04, -1), (-0.75, -0.66, 0), fingers=(-0.75, -0.66, 0), palm=(0, 0, -1), grip="fist")
+    """Left elbow under the left shoulder, forearm on the floor pointing to the body's front (-X), across the
+    picture (pointing towards the head it pointed at the camera and looked like a straight arm)."""
+    q.elbow_fixed("l", (0, 0.04, -1), (-1, -0.12, 0), fingers=(-1, -0.12, 0), palm=(0, 0, -1), grip="fist")
     return q
 
 
@@ -816,7 +818,7 @@ def top_hand_on_hip(q):
     return q
 
 
-@ex("side-plank", kind="hold", azimuth=-50, elevation=30)
+@ex("side-plank", kind="hold", azimuth=-30, elevation=30)
 def side_plank(fig):
     F.mat_floor((0, 0.25))
     q = side_body(fig, 0.50)
@@ -854,19 +856,19 @@ def copenhagen(fig, knee_on_sofa, hips_up=True):
     return q.done()
 
 
-@ex("copenhagen-plank-short", kind="hold", azimuth=-50, elevation=30)
+@ex("copenhagen-plank-short", kind="hold", azimuth=-30, elevation=30)
 def copenhagen_plank_short(fig):
     copenhagen_setup(fig, True)
     return {"marks": hold(fig, copenhagen(fig, True))}
 
 
-@ex("copenhagen-plank", kind="hold", azimuth=-50, elevation=30)
+@ex("copenhagen-plank", kind="hold", azimuth=-30, elevation=30)
 def copenhagen_plank(fig):
     copenhagen_setup(fig, False)
     return {"marks": hold(fig, copenhagen(fig, False))}
 
 
-@ex("copenhagen-adduction", azimuth=-50, elevation=30)
+@ex("copenhagen-adduction", azimuth=-30, elevation=30)
 def copenhagen_adduction(fig):
     copenhagen_setup(fig, False)
     up, down = copenhagen(fig, False, True), copenhagen(fig, False, False)

@@ -1186,6 +1186,9 @@ Steps in 1d:
   lengths and the IK target sits at the real forearm or shin length; otherwise IK moves the "fixed" joint.
 - Camera per exercise: the moving part has to move across the picture, not towards the camera. Rotations and
   pull-aparts are seen from the front, a little above and to the side; hinges, squats and lunges from the side.
+- Supports must read as what the text says: a forearm on the floor that points at the camera is foreshortened and
+  looks like a straight arm (side plank and Copenhagen planks until 2026-12-27). Every figure is checked against its
+  setup text and cues (knee on the chair or not, free leg bent or straight, grip, head position).
 
 **As built (2026-12-17)**, differences from steps 2–6:
 

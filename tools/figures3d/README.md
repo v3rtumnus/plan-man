@@ -36,7 +36,8 @@ tools/figures3d/preview.sh ~/src/fitness-figures/preview goblet-squat bird-dog  
 
 Posing rules (plan § 7.4): give every hand an orientation; hands match the load (dumbbell, fist around the band,
 open hand); compute joints that must stay still from the bone lengths (`elbow_fixed`, `knee_fixed`); the moving part
-moves across the picture, not towards the camera.
+moves across the picture, not towards the camera. A support (forearm, knee, hand) must be visible as such: a forearm that points at the camera looks like a
+straight arm. Check the stills against the exercise's setup text and cues.
 
 ## Render
 
