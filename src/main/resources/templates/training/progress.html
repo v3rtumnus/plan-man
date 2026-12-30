@@ -1,0 +1,160 @@
+<!DOCTYPE HTML>
+<html lang="de" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <title>Fortschritt · Plan-Man</title>
+    <th:block th:replace="~{fragments/header :: header-css}"/>
+</head>
+<body>
+
+<div th:replace="~{fragments/header :: header}"/>
+
+<div th:replace="~{fragments/sidebar :: sidebar}"/>
+
+<main id="main" class="main">
+
+    <div class="pagetitle">
+        <h1>Fortschritt</h1>
+        <nav><ol class="breadcrumb"><li class="breadcrumb-item">Training</li>
+            <li class="breadcrumb-item active">Fortschritt</li></ol></nav>
+    </div>
+
+    <div th:replace="~{fragments/training-tabs :: training-tabs}"></div>
+
+    <div class="card" th:unless="${progress.started}">
+        <div class="card-body pt-3">
+            <p class="mb-0">Noch keine Einheit gespielt. Nach der ersten Einheit siehst du hier deine Stufen, die Kraft
+                je Bewegung und deine Wochen.</p>
+        </div>
+    </div>
+
+    <th:block th:if="${progress.started}">
+    <div class="row">
+        <div class="col-md-6">
+            <div class="card info-card">
+                <div class="card-body pt-3">
+                    <h5 class="card-title pt-0 pb-1">Trainingslevel</h5>
+                    <div class="fit-big" th:text="${progress.level}">23</div>
+                    <div class="small text-muted">
+                        <span th:if="${progress.levelWeek > 0}" th:text="'+' + ${progress.levelWeek} + ' in den letzten 7 Tagen'">+4 in den letzten 7 Tagen</span>
+                        <span th:if="${progress.levelWeek <= 0}">Summe aller Stufen seit dem Start</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="card info-card">
+                <div class="card-body pt-3">
+                    <h5 class="card-title pt-0 pb-1">Serie</h5>
+                    <div class="fit-big" th:text="${progress.consistency.streak} + (${progress.consistency.streak == 1} ? ' Woche' : ' Wochen')">2 Wochen</div>
+                    <div class="small text-muted"
+                         th:text="'in Folge mit mindestens ' + ${progress.consistency.minimum} + ' Einheiten · längste: ' + ${progress.consistency.best}">
+                        in Folge mit mindestens 2 Einheiten · längste: 2</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-body pt-3">
+            <h5 class="card-title pt-0 pb-1">Stufen je Übung</h5>
+            <p class="small text-muted">Jede Wiederholung mehr, jedes schwerere Gewicht und jeder Griff ist eine Stufe.
+                Der Balken zeigt, wie weit die Übung mit deiner Ausrüstung schon ist.</p>
+            <div class="fit-srow" th:each="r : ${progress.steps}">
+                <a class="fit-grow" th:href="@{/training/program/exercise/{id}(id=${r.exerciseId})}">
+                    <b th:text="${r.nameDe}">Goblet Squat</b>
+                    <span class="d-block small text-muted" th:text="'Nächstes Ziel: ' + ${r.goalDe}">Nächstes Ziel: 13,5 kg · 12 Wdh.</span>
+                    <div class="fit-prog" th:classappend="${r.percent >= 100 ? 'full' : ''}"><div th:style="'width:' + ${r.percent} + '%'"></div></div>
+                    <span class="fit-pt" th:text="${r.left == 0 ? 'Ende der Leiter erreicht' : 'noch ' + r.left + ' Stufen ' + r.topDe}">noch 45 Stufen bis 24 kg · 15 Wdh.</span>
+                </a>
+                <span class="badge fit-gain" th:classappend="${r.gained > 0 ? 'bg-success' : 'bg-light text-dark'}"
+                      th:text="${r.gained > 0 ? '+' + r.gained : r.gained}">+2</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-lg-6">
+            <div class="card">
+                <div class="card-body pt-3">
+                    <h5 class="card-title pt-0 pb-1">Kraft seit dem Start</h5>
+                    <p class="small text-muted">Geschätzte Maximalkraft aus deinen Sätzen (Gewicht, Wiederholungen,
+                        Reserve), erste gegen letzte Einheit, gemittelt je Bewegung. Ein voller Balken ist der größte Zuwachs, mindestens +20 %.</p>
+                    <div class="fit-move" th:each="m : ${progress.movements}">
+                        <span class="fit-move-l" th:text="${m.labelDe}">Knie</span>
+                        <div class="fit-prog fit-move-bar">
+                            <div th:if="${m.width > 0}" th:style="'width:' + ${m.width} + '%'"></div>
+                        </div>
+                        <span class="fit-move-v" th:text="${m.percent == null ? 'noch offen' : (m.percent > 0 ? '+' : '') + m.percent + ' %'}">+8 %</span>
+                    </div>
+                    <th:block th:if="${!progress.curves.isEmpty()}">
+                        <select class="form-select form-select-sm mt-3" id="fit-curve-select" aria-label="Übung">
+                            <option th:each="c, i : ${progress.curves}" th:value="${i.index}" th:text="${c.nameDe}">Goblet Squat</option>
+                        </select>
+                        <canvas id="fit-curve" height="180" aria-label="Kraftverlauf der Übung"></canvas>
+                    </th:block>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-6">
+            <div class="card">
+                <div class="card-body pt-3">
+                    <h5 class="card-title pt-0 pb-1">Wochen</h5>
+                    <div class="fit-weeks">
+                        <div class="fit-wk-row fit-wk-head"><span></span>
+                            <span th:each="d : ${ {'Mo','Di','Mi','Do','Fr','Sa','So'} }" th:text="${d}">Mo</span><span></span></div>
+                        <div class="fit-wk-row" th:each="w : ${progress.consistency.weeks}" th:classappend="'fit-wk-' + ${w.state}">
+                            <span class="fit-wk-l" th:text="${w.labelDe}">KW 52</span>
+                            <span th:each="d : ${w.days}" class="fit-cell"
+                                  th:classappend="${d.future ? 'future' : ''}"
+                                  th:title="${#temporals.format(d.date, 'd.M.')}">
+                                <i th:if="${d.session}" class="bi bi-check-circle-fill" aria-label="Einheit"></i>
+                                <span th:if="${d.football}" aria-label="Fußball">⚽</span>
+                                <i th:if="${d.paused}" class="bi bi-pause-circle" aria-label="Pause"></i>
+                                <i th:if="${d.sick}" class="bi bi-bandaid" aria-label="krank oder Schmerzen"></i>
+                            </span>
+                            <span class="fit-wk-n" th:text="${w.sessions}">2</span>
+                        </div>
+                    </div>
+                    <p class="small text-muted mt-2 mb-0">Grün: Minimum erreicht. Grau: Pause, krank oder Deload, das zählt
+                        nicht gegen die Serie. Fußball zählt hier nicht als Einheit.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card" th:if="${!progress.milestones.isEmpty()}">
+        <div class="card-body pt-3">
+            <h5 class="card-title pt-0 pb-1">Meilensteine</h5>
+            <div class="fit-ms" th:each="m : ${progress.milestones}">
+                <span class="fit-ms-d" th:text="${#temporals.format(m.on, 'd.M.')}">25.12.</span>
+                <i class="bi" th:classappend="${m.icon}"></i>
+                <span th:text="${m.textDe}">Floor Press: jetzt 2 × 10 kg</span>
+            </div>
+        </div>
+    </div>
+    </th:block>
+
+</main>
+
+<th:block th:replace="~{fragments/footer :: footer-js}"/>
+<script th:if="${progress.started and !progress.curves.isEmpty()}" th:inline="javascript">
+    (function () {
+        const curves = /*[[${progress.curves}]]*/ [];
+        const select = document.getElementById('fit-curve-select');
+        const chart = new Chart(document.getElementById('fit-curve'), {
+            type: 'line',
+            data: {labels: [], datasets: [{label: 'geschätzte Maximalkraft (kg)', data: [], borderColor: '#4154f1',
+                backgroundColor: '#4154f1', tension: 0.2}]},
+            options: {plugins: {legend: {display: false}}, scales: {y: {title: {display: true, text: 'kg'}}}}
+        });
+        function show(i) {
+            chart.data.labels = curves[i].dates;
+            chart.data.datasets[0].data = curves[i].values;
+            chart.update();
+        }
+        select.addEventListener('change', () => show(select.value));
+        show(0);
+    })();
+</script>
+</body>
+</html>

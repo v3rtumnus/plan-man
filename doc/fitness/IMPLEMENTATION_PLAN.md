@@ -4,8 +4,8 @@ Status: final (2026-12-13); phase 0 done and deployed (2026-12-13); phase 1a dep
 as built*); phase 1b deployed (2026-12-14, see *Phase 1b: as built*); football prehab addendum built on branch
 `fitness-plan` and deployed (2026-12-14, see *Phase 1b addendum*); phase 1c deployed (2026-12-16, see
 *Phase 1c: as built*); phases 1d and 1e deployed (2026-12-18, Jenkins #76; see *Phase 1d: as built so far* and *Phase 1e: as
-built so far*); phase 2a built 2026-12-20 (see *Phase 2a: as built*); next: first use and M1, then phase 2b after
-the gate D23.
+built so far*); phase 2a built 2026-12-20 (see *Phase 2a: as built*); phase 2b-1 part 1 built 2026-12-30 (see
+*Phase 2b-1: as built so far*); next: M1, the rest of 2b-1, then phase 2b-2 after the gate D23.
 
 | File | Content |
 |---|---|
@@ -28,7 +28,8 @@ Effort in person-days (pd), rough. One phase per session, each ends with a revie
 | **1d — Training app** | Svelte PWA: pairing, *Heute*, player (warm-up, exercise, log sheet, rest, changeover), finish + feedback, assessment, offline (IndexedDB, media cache, outbox, background sync), wake lock, vibration/sound; **animated exercise figures** (§ 7.4: 3D spike first, then all 45 exercises) | 5.5–6.5 pd | Full session offline on the phone, synced afterwards |
 | **1e — Deploy & plan-man *Woche* page** | Forgejo repo, Jenkins job, compose stack, DNS, probe, docs (ARCHITECTURE, README, plans), sidebar section *Training*, *Woche* (week, football toggle, next session, recent adjustments), devices + schedule on *Einstellungen*, reminder rule | 1.5 pd | **M1: assessment done, first block generated, sessions logged for 2 weeks** |
 | **2a — Deload, stall, block rollover** (built 2026-12-20, no usage data needed) | Planned deload in the last block week, next block by the rules (same plans) after it, stall ladder below the ceiling (range → harder variation → technique → review topic), records during deloads; *Programm*: plan A/B cards and per-track status with progress bars; tests T6, T15, T31 | 1 pd | Live before week 6 of block 1 |
-| **2b — Analytics, volume, early deload** (gate D23 in the homelab master plan, ~2027-01-10) | *Fortschritt* page (strength trend: e1RM labelled *Kraft* with an info popover and the best set, volume per muscle/week vs bounds, adherence, PRs, comparison tests), volume adjustment, early deload, full pain-flag follow-up; thresholds checked against the first logs; tests T5, T16 | 3 pd | **M2: first deload played, stall handled automatically** |
+| **2b-1 — Progress, loaded end rungs** (no usage data needed) | *Fortschritt* page (steps per exercise, *Trainingslevel*, strength per movement with a curve per exercise, milestones, weeks and streak), personal records in the log result; app result card (new steps, records, level); loaded end rungs (single-leg hip thrust with a dumbbell, Bulgarian split squat and single-leg RDL with 2 dumbbells) | 1.5 pd | Live during block 1 |
+| **2b-2 — Volume, early deload** (gate D23 in the homelab master plan, ~2027-01-10) | Volume per muscle/week vs bounds and its adjustment, early deload, full pain-flag follow-up; thresholds checked against the first logs; tests T5, T16 | 1.5 pd | **M2: first deload played, stall handled automatically** |
 | **3 — LLM review** | Changelog 1_47 (review + review changes), block aggregation, gateway call, per-change + combined validator, *Review* page (tick change by change, own edits as changes, discard, history), apply → next block, deload-week trigger, notifications; tests T24, T25, T28–T30 + validator suite | 3 pd | **M3: first block review approved and applied** |
 | **Check** | 30-day usage check after M1: **pass** = ≥ 2 logged sessions/week in 3 of 4 weeks (paused weeks excluded). Fail → remove app stack, keep data, entry in DISMISSED.md. (The Freeletics parts went in D20.) | — | dated item in `master-plan.md` |
 
@@ -317,6 +318,30 @@ log 201 → same log 200 → week → upcoming; workout booked).
   on each track, the engine's status (*aktuell* with dose, *gemeistert*, *bereit*) with the progress bar of the
   current rung (`PlanningService.program`).
 
+### Phase 2b-1: as built so far (2026-12-30)
+
+- Engine: `Ladder` puts a dose on the exercise's ladder: one step per rep within the catalog range, the next load
+  (dumbbell step, band grip, band level) starts the range again, holds step by 5 s, bodyweight has one load.
+  `Ladder.top` is the heaviest load of the equipment at the top of the range. `Strength` exposes the engine's e1RM
+  (Epley with RIR) and the best set.
+- Records: `FitnessAppService.records` fills `LogResult.personalRecords` when the engine raised an exercise's
+  `best_e1rm` (after the assessment's value or an earlier session's), with the best set (*Floor Press: Bestwert
+  2 × 11,5 kg × 9 Wdh.*). `fitness_personal_record` stays unused.
+- *Fortschritt* (`/training/progress`, tab and sidebar entry, `ProgressService`, `TrainingProgressController`):
+  1. *Trainingslevel*: the sum of steps of every exercise played, from its first regular prescription
+     (`plan_json` of `REGULAR` sessions; deload and re-entry prescribe less on purpose) to its current state, and the
+     gain of the last 7 days.
+  2. *Serie*: ISO weeks in a row with at least `min_per_week` done sessions; weeks with a pause day, a skip for
+     `SICK`/`PAIN` or the deload week, the running week and the first week (it starts mid-week) do not break it.
+  3. *Stufen je Übung*: every exercise of the current plans with its next goal, steps gained, steps left and a bar to
+     `Ladder.top`.
+  4. *Kraft seit dem Start*: best e1RM per day and exercise from the set logs of regular sessions (no assessment
+     ramp, which estimates high), first against last day, averaged per movement (knee, hip, pull, push); bars full at
+     the largest gain, at least +20 %. A Chart.js curve per exercise.
+  5. *Wochen*: the last 12 weeks, day by day: session, football played, pause, sick/pain skip.
+  6. *Meilensteine*: the last 20 engine events of the types `PROGRESS_LOAD` (*jetzt <load>*), `VARIATION_SWITCH`,
+     `UNLOCKED`, stall steps, blocks and comparison tests (with the D21 rating).
+
 ### First use (end of phase 1e)
 
 1. Equipment delivered: enter band colours and values, check the dumbbell steps and *Zu Hause* (*Einstellungen*).
@@ -355,7 +380,7 @@ log 201 → same log 200 → week → upcoming; workout booked).
 | D19 | Coach review | Decided 2026-12-20 after a coach-style review of plan and assessment. **Goblet squat and RDL 8–15 reps** (one dumbbell step is 12–18 %: in 10–12 a load step overshoots the range). **Assessment ramp:** sets of `rep_min` reps (short, so the ramp does not tire before the working weight), ladder of 10 steps (8 → 24 kg), up to 5 sets, `RIR ≥ 6 → +3 steps`; push-up test first in *Einstufung B* (before the shoulder press tires the arms); external rotation 1 set. **Calves:** track *Waden* (stair step: both legs → one leg → one leg with a dumbbell), a small extra superset in Plan B (B is the shorter plan). **Warm-up for the legs:** squats, leg swings, the band items and a warm-up set of the first exercise (its working load, 5 reps); arm circles and the hip flexor stretch dropped. **Jump block** at the start of A and B (the user's wish: football must not be the only jump and landing training): A squat jumps, B lateral bounds, each landing held, 2 rounds at `rep_min`, 45 s rest, no progression. At 30 minutes the time cap then takes the third round of both main supersets of Plan B (35 minutes keep them). **Day after football:** the hamstring and adductor work (tracks NORDIC, ADDUCTOR) one round less, RIR ≥ 3, no progression. **Football replacement** (*Ersatz Fußball*): offered on the football day when football does not take place (*Fällt aus* or the week switched off): jumps with held landings and a circuit of 30 s intervals, ≈ 25 min, outside the A/B rotation, no progression, booked as an `INTERVALS` workout. |
 | D19b | Abs in Plan A | Decided 2026-12-20 after the user's first session: Plan A had no front core work (B has the dead bug, A's Copenhagen plank covers the obliques). Track *Bauch* (`CORE_FRONT`): reverse crunch (8–15) → hollow hold (20–40 s) → hollow rocks (10–20), a single block of 2 rounds in A; lower back pain covers the track. Sit-ups left out (spinal flexion under load, little carry-over). The floor press setup tells how to get the dumbbells into position. The new-exercise notice names what to check by load model (*Gewicht*, *Band*, *Wiederholungen*, *Haltezeit*). |
 | D20 | Review fixes | Decided 2026-12-20 after the review of the health and training parts. A lighter dose (pain flag, re-entry) keeps the stored load; a log is judged against the plan version the app played; finishes in the future are rejected and the booked workout is capped at twice the estimate (≥ 30 min); failed workout bookings are retried; the football weekday and the weekly target come from the training schedule; **more than 21 days off → Einstufung A and B again** (B recalibrates the untested plan exercises one step lighter); the log sheet preselects no RIR (and no hold reserve) on the first set of an exercise; health's *Training* keeps football and the app's sessions only (Freeletics, walks, cycling, *Sonstiges* removed). |
-| D21 | Population comparison | Decided 2026-12-20: no trusted norms exist for single dumbbell or band exercises, so two standard tests are compared by age group and sex: push-ups to failure (CSEP-PATH 2019, Canadian adults 15–69, 5 categories) and the 1-minute sit-to-stand on the chair (Strassmann et al. 2013, 6,926 Swiss adults, percentiles by 5-year group, 20–79). Every 4 weeks a *Vergleichstest* block in a regular session; birth date and sex on *Einstellungen*; results on *Programm* (later *Fortschritt*) and in the app after the session. No hand grip test (needs a dynamometer). Built as described in *Population comparison: as built (D21)*. |
+| D21 | Population comparison | Decided 2026-12-20: no trusted norms exist for single dumbbell or band exercises, so two standard tests are compared by age group and sex: push-ups to failure (CSEP-PATH 2019, Canadian adults 15–69, 5 categories) and the 1-minute sit-to-stand on the chair (Strassmann et al. 2013, 6,926 Swiss adults, percentiles by 5-year group, 20–79). Every 4 weeks a *Vergleichstest* block in a regular session; birth date and sex on *Einstellungen*; results on *Programm* and *Fortschritt* and in the app after the session. No hand grip test (needs a dynamometer). Built as described in *Population comparison: as built (D21)*. |
 | D22 | Far too easy | Decided 2026-12-23 after the first assessment (RDL ramp with sore thighs): reps in reserve up to "5+" in regular sets; every set at the target with "5+" → one dumbbell step up, reps from the e1RM (at least `rep_min`). Bands and bodyweight keep their steps. |
 
 Relation to earlier decisions (`/opt/appl/plans/DISMISSED.md`, `plans/health.md`):
@@ -585,9 +610,9 @@ Global catalog rows have `USER_PROFILE_ID` null (shared); per-person data always
 | `fitness_exercise_state` | `user_profile_id`, `exercise_id`, `dumbbell_kg`, `band_level_id`, `band_grip` (1–3), `variation_label`, `target_reps`, `target_seconds`, `rep_min`, `rep_max`, `technique` (`NORMAL` · `SLOW_ECCENTRIC` · `PAUSE` · `ONE_AND_HALF`), `best_e1rm`, `stall_count`, `miss_count`, `exposures`, `last_progress_on`, `calibrating` | The engine's memory per exercise |
 | `fitness_session` | `id`, `user_profile_id`, `block_id`, `sequence_no`, `template_code`, `kind` (`REGULAR` · `DELOAD` · `ASSESSMENT` · `REENTRY`), `status` (`PLANNED` · `STARTED` · `DONE` · `SKIPPED`), `suggested_date`, `plan_version`, `plan_json` (resolved session as served), `modifiers` (JSON, e.g. `FOOTBALL_TOMORROW`, `PAIN_SHOULDER_R`), `engine_version`, `generated_at` | Planned sessions are regenerated until `STARTED`; `plan_json` is the frozen snapshot |
 | `fitness_session_log` | `id`, `session_id`, `user_profile_id`, `client_log_id` UNIQUE(user, client_log_id), `device_id`, `started_at`, `finished_at`, `duration_min`, `effort` 1–10, `soreness` 0–3, `note`, `app_version`, `received_at`, `payload_json` | Logs are facts: always accepted if well-formed |
-| `fitness_set_log` | `id`, `log_id`, `slot_id`, `exercise_id`, `set_no`, `reps`, `seconds`, `dumbbell_kg`, `band_level_id`, `band_grip`, `rir` (0–3, 3 = "3+"; reps sets only), `reserve_seconds` (0 / 10 / 20; holds only), `skipped`, `assessment_step`, `completed_at` | |
+| `fitness_set_log` | `id`, `log_id`, `slot_id`, `exercise_id`, `set_no`, `reps`, `seconds`, `dumbbell_kg`, `band_level_id`, `band_grip`, `rir` (0–5, 5 = "5+"; ramp sets 0–6; reps sets only), `reserve_seconds` (0 / 10 / 20; holds only), `skipped`, `assessment_step`, `completed_at` | |
 | `fitness_pain_flag` | `id`, `log_id`, `user_profile_id`, `location` (`SHOULDER`, `ELBOW`, `WRIST`, `NECK`, `UPPER_BACK`, `LOWER_BACK`, `HIP`, `KNEE`, `ANKLE`, `OTHER`), `side` (`LEFT` · `RIGHT` · `BOTH` · `NONE`), `severity` 1–3, `exercise_id`, `note`, `pain_free_sessions`, `resolved_on` | |
-| `fitness_personal_record` | `id`, `user_profile_id`, `exercise_id`, `kind` (`E1RM` · `REPS_AT_LOAD` · `LOAD` · `SECONDS` · `MAX_REPS`), `value`, `load`, `set_log_id`, `achieved_on` | |
+| `fitness_personal_record` | `id`, `user_profile_id`, `exercise_id`, `kind` (`E1RM` · `REPS_AT_LOAD` · `LOAD` · `SECONDS` · `MAX_REPS`), `value`, `load`, `set_log_id`, `achieved_on` | Unused: records come from `fitness_exercise_state.best_e1rm` (phase 2b-1) |
 | `fitness_engine_event` | `id`, `user_profile_id`, `at`, `type` (`PROGRESS_REPS`, `PROGRESS_LOAD`, `STALL`, `VARIATION_SWITCH`, `DELOAD`, `PAIN_REGRESS`, `PAIN_RESOLVED`, `VOLUME_CHANGE`, `REENTRY`, …), `exercise_id`, `session_id`, `details_json`, `message_de` | Audit trail "why did this change", shown in plan-man |
 
 **Review (changelog 1_47)**

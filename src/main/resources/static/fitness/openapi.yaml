@@ -843,6 +843,7 @@ components:
         duplicate: { type: boolean }
         personalRecords:
           type: array
+          description: Exercises whose best e1RM this log raised, with the best set (phase 2b-1); kind E1RM so far
           items:
             type: object
             required: [exerciseId, nameDe, kind, textDe]
@@ -850,7 +851,7 @@ components:
               exerciseId: { type: string }
               nameDe: { type: string }
               kind: { type: string, enum: [E1RM, REPS_AT_LOAD, LOAD, SECONDS, MAX_REPS] }
-              textDe: { type: string, examples: ['16 kg × 12 (vorher 16 kg × 11)'] }
+              textDe: { type: string, examples: ['Floor Press: Bestwert 2 × 11,5 kg × 9 Wdh.'] }
         assessmentResults:
           type: array
           description: Only after an assessment session

@@ -10,7 +10,9 @@ import at.v3rtumnus.planman.fitness.engine.Catalog;
 import at.v3rtumnus.planman.fitness.engine.Engine;
 import at.v3rtumnus.planman.fitness.engine.EngineEvent;
 import at.v3rtumnus.planman.fitness.engine.Gear;
+import at.v3rtumnus.planman.fitness.engine.ExerciseState;
 import at.v3rtumnus.planman.fitness.engine.Load;
+import at.v3rtumnus.planman.fitness.engine.Strength;
 import at.v3rtumnus.planman.fitness.engine.PainFlag;
 import at.v3rtumnus.planman.fitness.engine.PainLocation;
 import at.v3rtumnus.planman.fitness.engine.PainSide;
@@ -36,6 +38,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.math.BigDecimal;
 import java.time.DateTimeException;
 import java.time.DayOfWeek;
 import java.time.Duration;
@@ -46,6 +49,7 @@ import java.time.temporal.IsoFields;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -237,12 +241,42 @@ public class FitnessAppService {
                 outcome.pushUpTested() == null ? null : new PushUpTestRecorded(user, date, outcome.pushUpTested()));
 
         List<FitnessSession> upcoming = planning.refresh(planning.context(user));
-        Dto.LogResult result = new Dto.LogResult(row.getId(), false, List.of(),
+        Dto.LogResult result = new Dto.LogResult(row.getId(), false, records(ctx, outcome, results),
                 served.kind() == SessionKind.ASSESSMENT ? assessmentResults(ctx, outcome) : null,
                 messages(user, date, outcome), upcoming.isEmpty() ? null : next(upcoming.getFirst()));
         logs.storeResult(row, json.writeValueAsString(result));
         log.info("Fitness session {} logged by {} ({} sets, {} min)", sessionId, user, results.size(), minutes);
         return new Logged(result, true);
+    }
+
+    /**
+     * New personal records: exercises whose best e1RM the engine raised, with the set that did it. An exercise
+     * without a best yet (first exposure, bodyweight, holds) has no record.
+     */
+    static List<Dto.PersonalRecord> records(PlanningService.Context ctx, Engine.LogOutcome outcome,
+                                            List<SessionLog.SetResult> results) {
+        List<Dto.PersonalRecord> records = new ArrayList<>();
+        for (Map.Entry<String, ExerciseState> e : outcome.states().entrySet()) {
+            ExerciseState before = ctx.input().states().get(e.getKey());
+            BigDecimal old = before == null ? null : before.bestE1rm();
+            BigDecimal now = e.getValue().bestE1rm();
+            if (old == null || now == null || now.compareTo(old) <= 0) {
+                continue;
+            }
+            Catalog.Exercise exercise = ctx.catalog().get(e.getKey());
+            List<SessionLog.SetResult> sets = results.stream().filter(r -> r.exercise().equals(e.getKey())).toList();
+            SessionLog.SetResult best = Strength.best(ctx.gear(), sets, before.load());
+            if (best == null) {
+                continue;
+            }
+            Load load = best.load() != null ? best.load() : before.load();
+            String loadText = load == null || load.equals(Load.NONE) ? "" : ctx.gear().loadText(load, exercise.dumbbells())
+                    + " × ";
+            records.add(new Dto.PersonalRecord(exercise.slug(), exercise.nameDe(), "E1RM",
+                    exercise.nameDe() + ": Bestwert " + loadText + best.reps() + " Wdh."));
+        }
+        records.sort(java.util.Comparator.comparing(Dto.PersonalRecord::nameDe));
+        return records;
     }
 
     /** The engine's messages; a comparison test also gets its place in the age group (D21). */

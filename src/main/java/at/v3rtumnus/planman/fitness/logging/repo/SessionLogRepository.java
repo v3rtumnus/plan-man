@@ -14,4 +14,6 @@ public interface SessionLogRepository extends JpaRepository<SessionLogEntity, Lo
     Optional<SessionLogEntity> findBySessionId(long sessionId);
 
     List<SessionLogEntity> findByBookedAtIsNullAndReceivedAtBetweenOrderById(LocalDateTime from, LocalDateTime to);
+
+    List<SessionLogEntity> findByUserProfileIdOrderById(String userProfileId);
 }

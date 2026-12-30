@@ -132,6 +132,11 @@
               </a>
             </li>
             <li>
+              <a th:href="@{/training/progress}" th:class="${currentPath == '/training/progress'} ? 'active' : ''">
+                <i class="bi bi-circle"></i><span>Fortschritt</span>
+              </a>
+            </li>
+            <li>
               <a th:href="@{/training/settings}" th:class="${currentPath == '/training/settings'} ? 'active' : ''">
                 <i class="bi bi-circle"></i><span>Einstellungen</span>
               </a>

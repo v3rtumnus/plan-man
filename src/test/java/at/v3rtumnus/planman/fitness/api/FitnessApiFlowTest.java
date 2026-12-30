@@ -16,6 +16,7 @@ import at.v3rtumnus.planman.fitness.catalog.EngineCatalogService;
 import at.v3rtumnus.planman.fitness.catalog.EquipmentService;
 import at.v3rtumnus.planman.fitness.device.DeviceService;
 import at.v3rtumnus.planman.fitness.events.FootballCalendar;
+import at.v3rtumnus.planman.fitness.progress.ProgressService;
 import at.v3rtumnus.planman.fitness.events.HealthPauseCalendar;
 import at.v3rtumnus.planman.fitness.events.PushUpTestRecorded;
 import at.v3rtumnus.planman.fitness.events.SessionCompleted;
@@ -69,7 +70,7 @@ import static org.mockito.Mockito.when;
 @RecordApplicationEvents
 @Import({PlanningService.class, EngineCatalogService.class, EquipmentService.class, LogService.class,
         DeviceService.class, FitnessAppService.class, TrainingReminderService.class, NormService.class,
-        FitnessApiFlowTest.Config.class})
+        ProgressService.class, FitnessApiFlowTest.Config.class})
 class FitnessApiFlowTest {
 
     static final String USER = "michael";
@@ -411,6 +412,57 @@ class FitnessApiFlowTest {
         // the refresh is idempotent: no third block
         service.next(USER);
         assertThat(blockRepository.findAll()).hasSize(2);
+    }
+
+    @Test
+    @DisplayName("2b-1 Fortschritt: steps, level, strength curves, milestones, weeks and streak; records on log")
+    void progressPage(@Autowired ProgressService progress) {
+        assertThat(progress.progress(USER).started()).isFalse();
+        Dto.Session ea = service.upcoming(USER, 3).sessions().getFirst();
+        service.log(USER, null, ea.id(), playAll(ea, MONDAY, 3));
+        LocalDate wednesday = MONDAY.plusDays(2);
+        clock.set(wednesday);
+        Dto.Session eb = service.next(USER).orElseThrow();
+        service.log(USER, null, eb.id(), playAll(eb, wednesday, 18));
+
+        // two weeks of A/B: every set done as planned, so the reps go up
+        LocalDate day = wednesday.plusDays(2);
+        List<Dto.LogResult> results = new ArrayList<>();
+        for (int i = 0; i < 5; i++) {
+            clock.set(day);
+            Dto.Session s = service.next(USER).orElseThrow();
+            LocalDate on = s.suggestedDate() != null && s.suggestedDate().isAfter(day) ? s.suggestedDate() : day;
+            clock.set(on);
+            results.add(service.log(USER, null, s.id(), playAll(s, on, 10)).result());
+            day = on.plusDays(2);
+        }
+        // a record beats the best e1RM so far (the assessment's or an earlier session's)
+        assertThat(results.stream().flatMap(r -> r.personalRecords().stream())).isNotEmpty()
+                .allSatisfy(r -> {
+                    assertThat(r.kind()).isEqualTo("E1RM");
+                    assertThat(r.textDe()).contains(": Bestwert ").endsWith(" Wdh.");
+                });
+
+        ProgressService.ProgressView view = progress.progress(USER);
+        assertThat(view.started()).isTrue();
+        assertThat(view.level()).isPositive();
+        assertThat(view.steps()).isNotEmpty().allSatisfy(r -> {
+            assertThat(r.goalDe()).isNotBlank();
+            assertThat(r.percent()).isBetween(0, 100);
+            assertThat(r.topDe()).startsWith("bis ");
+        });
+        assertThat(view.steps()).anyMatch(r -> r.gained() > 0);
+        assertThat(view.curves()).isNotEmpty().allSatisfy(c -> assertThat(c.dates()).hasSameSizeAs(c.values()));
+        assertThat(view.movements()).extracting(ProgressService.MovementBar::labelDe)
+                .containsExactly("Knie", "Hüfte", "Ziehen", "Drücken");
+        assertThat(view.movements()).anyMatch(m -> m.percent() != null && m.percent() > 0);
+        assertThat(view.milestones()).extracting(ProgressService.Milestone::textDe)
+                .anyMatch(t -> t.startsWith("Block 1 erstellt"));
+        // EA + EB in week 1 reach the minimum of 2; so do the A/B sessions of the next week
+        assertThat(view.consistency().weeks()).hasSizeGreaterThanOrEqualTo(2);
+        assertThat(view.consistency().weeks().getFirst().state()).isEqualTo("ok");
+        assertThat(view.consistency().streak()).isGreaterThanOrEqualTo(2);
+        assertThat(view.consistency().weeks().getFirst().days().getFirst().session()).isTrue();
     }
 
     @Test

@@ -11,4 +11,6 @@ public interface EngineEventRepository extends JpaRepository<EngineEventEntity, 
     List<EngineEventEntity> findBySessionIdOrderById(long sessionId);
 
     List<EngineEventEntity> findByUserProfileIdOrderByIdDesc(String userProfileId, Limit limit);
+
+    List<EngineEventEntity> findByUserProfileIdOrderById(String userProfileId);
 }

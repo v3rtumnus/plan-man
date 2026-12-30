@@ -12,4 +12,6 @@ public interface PlanBlockRepository extends JpaRepository<PlanBlock, Long> {
     Optional<PlanBlock> findFirstByUserProfileIdAndStatusOrderByNumberDesc(String userProfileId, BlockStatus status);
 
     List<PlanBlock> findByUserProfileIdAndStatus(String userProfileId, BlockStatus status);
+
+    List<PlanBlock> findByUserProfileIdOrderByNumber(String userProfileId);
 }

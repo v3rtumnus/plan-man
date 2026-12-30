@@ -8,4 +8,6 @@ import java.util.List;
 public interface SetLogRepository extends JpaRepository<SetLogEntity, Long> {
 
     List<SetLogEntity> findByLogIdOrderById(long logId);
+
+    List<SetLogEntity> findByLogIdInOrderById(java.util.Collection<Long> logIds);
 }
