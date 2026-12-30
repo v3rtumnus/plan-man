@@ -251,7 +251,7 @@ final class Progression {
     }
 
     /** The harder variation the exercise can switch to: eligible and fitting every superset it is in. */
-    private static Optional<Catalog.Edge> harderEdge(EngineInput in, Collection<Template> templates,
+    static Optional<Catalog.Edge> harderEdge(EngineInput in, Collection<Template> templates,
                                                      Catalog.Exercise exercise) {
         return in.catalog().edgesFrom(exercise.slug(), VariationKind.HARDER).stream()
                 .filter(e -> Catalog.eligible(in.catalog().get(e.to()), in.gear().capabilities()))

@@ -1,5 +1,6 @@
 package at.v3rtumnus.planman.fitness.web;
 
+import at.v3rtumnus.planman.fitness.engine.NextStep;
 import at.v3rtumnus.planman.fitness.progress.ProgressService;
 import at.v3rtumnus.planman.fitness.progress.ProgressService.Consistency;
 import at.v3rtumnus.planman.fitness.progress.ProgressService.Curve;
@@ -66,8 +67,11 @@ class TrainingProgressControllerTest {
             days.add(new DayCell(monday.plusDays(i), i == 2 || i == 4, i == 1, false, i == 6, false));
         }
         when(progressService.progress("michael")).thenReturn(new ProgressView(true, 23, 4,
-                List.of(new StepRow(2, "Goblet Squat", "13,5 kg · 12 Wdh.", 5, 77, "bis 24 kg · 15 Wdh.", 31),
-                        new StepRow(9, "Seitstütz", "30 s", 0, 6, "bis 60 s", 50)),
+                List.of(new StepRow(2, "Goblet Squat", "13,5 kg · 12 Wdh.", 5, 77, "bis 24 kg · 15 Wdh.", 31,
+                        new NextStep("goblet-squat", "13,5 kg", "Wdh.", List.of(new NextStep.Pip(11, "done"),
+                                new NextStep.Pip(12, "next"), new NextStep.Pip(13, "open")), "16 kg", 2, 2),
+                        "noch 2 erfolgreiche Einheiten bis 16 kg"),
+                        new StepRow(9, "Seitstütz", "30 s", 0, 6, "bis 60 s", 50, null, null)),
                 List.of(new MovementBar("Knie", 8, 40, 2), new MovementBar("Ziehen", null, 0, 0)),
                 List.of(new Curve(2, "Goblet Squat", List.of("25.12.", "30.12."),
                         List.of(new BigDecimal("15.33"), new BigDecimal("16.50")))),
@@ -78,8 +82,10 @@ class TrainingProgressControllerTest {
                 .andExpect(content().string(containsString("Trainingslevel")))
                 .andExpect(content().string(containsString("+4 in den letzten 7 Tagen")))
                 .andExpect(content().string(containsString("2 Wochen")))
-                .andExpect(content().string(containsString("Nächstes Ziel: 13,5 kg · 12 Wdh.")))
-                .andExpect(content().string(containsString("noch 77 Stufen bis 24 kg · 15 Wdh.")))
+                                .andExpect(content().string(containsString("Leiter: noch 77 Stufen bis 24 kg · 15 Wdh.")))
+                .andExpect(content().string(containsString("fit-pip next")))
+                .andExpect(content().string(containsString("→ 16 kg")))
+                .andExpect(content().string(containsString("noch 2 erfolgreiche Einheiten bis 16 kg")))
                 .andExpect(content().string(containsString("href=\"/training/program/exercise/2\"")))
                 .andExpect(content().string(containsString("+8 %")))
                 .andExpect(content().string(containsString("noch offen")))

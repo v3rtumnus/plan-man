@@ -4,7 +4,7 @@ Status: final (2026-12-13); phase 0 done and deployed (2026-12-13); phase 1a dep
 as built*); phase 1b deployed (2026-12-14, see *Phase 1b: as built*); football prehab addendum built on branch
 `fitness-plan` and deployed (2026-12-14, see *Phase 1b addendum*); phase 1c deployed (2026-12-16, see
 *Phase 1c: as built*); phases 1d and 1e deployed (2026-12-18, Jenkins #76; see *Phase 1d: as built so far* and *Phase 1e: as
-built so far*); phase 2a built 2026-12-20 (see *Phase 2a: as built*); phase 2b-1 part 1 built 2026-12-30 (see
+built so far*); phase 2a built 2026-12-20 (see *Phase 2a: as built*); phase 2b-1 progress parts built 2026-12-30 (see
 *Phase 2b-1: as built so far*); next: M1, the rest of 2b-1, then phase 2b-2 after the gate D23.
 
 | File | Content |
@@ -333,14 +333,23 @@ log 201 → same log 200 → week → upcoming; workout booked).
      gain of the last 7 days.
   2. *Serie*: ISO weeks in a row with at least `min_per_week` done sessions; weeks with a pause day, a skip for
      `SICK`/`PAIN` or the deload week, the running week and the first week (it starts mid-week) do not break it.
-  3. *Stufen je Übung*: every exercise of the current plans with its next goal, steps gained, steps left and a bar to
-     `Ladder.top`.
+  3. *Nächster Schritt je Übung*: every exercise of the current plans with its next step (below), steps gained and
+     the steps left to `Ladder.top`.
   4. *Kraft seit dem Start*: best e1RM per day and exercise from the set logs of regular sessions (no assessment
      ramp, which estimates high), first against last day, averaged per movement (knee, hip, pull, push); bars full at
      the largest gain, at least +20 %. A Chart.js curve per exercise.
   5. *Wochen*: the last 12 weeks, day by day: session, football played, pause, sick/pain skip.
   6. *Meilensteine*: the last 20 engine events of the types `PROGRESS_LOAD` (*jetzt <load>*), `VARIATION_SWITCH`,
      `UNLOCKED`, stall steps, blocks and comparison tests (with the D21 rating).
+- Next step (`NextStep`, engine): per exercise one pip per rep of the current range (holds per 5 s) with the target,
+  what the top of the range leads to by `Progression`'s rules (next dumbbell or band step; at the ceiling the
+  technique ladder for loaded exercises, the harder variation first for bodyweight and holds), and the successful
+  sessions until then at +1 rep (+5 s) and at +2 reps (+10 s) with 3+ reps (20 s) in reserve; none while calibrating.
+  *Fortschritt* shows it per exercise of the plans (the ladder line below it).
+- Log result (`LogResult.nextSteps`, `LogResult.level`; not after an assessment): the next step of every progressing
+  exercise of the session from the states after the log, the *Trainingslevel* after it and the ladder steps the
+  session added. The app's result card shows records, level and the pip rows; plain new targets (*nächstes Mal
+  N Wdh.*) drop out of the engine messages there.
 
 ### First use (end of phase 1e)
 

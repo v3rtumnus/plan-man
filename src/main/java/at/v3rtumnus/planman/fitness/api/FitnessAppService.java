@@ -11,7 +11,9 @@ import at.v3rtumnus.planman.fitness.engine.Engine;
 import at.v3rtumnus.planman.fitness.engine.EngineEvent;
 import at.v3rtumnus.planman.fitness.engine.Gear;
 import at.v3rtumnus.planman.fitness.engine.ExerciseState;
+import at.v3rtumnus.planman.fitness.engine.Ladder;
 import at.v3rtumnus.planman.fitness.engine.Load;
+import at.v3rtumnus.planman.fitness.engine.NextStep;
 import at.v3rtumnus.planman.fitness.engine.Strength;
 import at.v3rtumnus.planman.fitness.engine.PainFlag;
 import at.v3rtumnus.planman.fitness.engine.PainLocation;
@@ -27,6 +29,7 @@ import at.v3rtumnus.planman.fitness.logging.entity.SetLogEntity;
 import at.v3rtumnus.planman.fitness.norms.NormService;
 import at.v3rtumnus.planman.fitness.norms.NormTest;
 import at.v3rtumnus.planman.fitness.planning.PlanningService;
+import at.v3rtumnus.planman.fitness.progress.ProgressService;
 import at.v3rtumnus.planman.fitness.planning.Weekdays;
 import at.v3rtumnus.planman.fitness.planning.entity.FitnessProfile;
 import at.v3rtumnus.planman.fitness.planning.entity.FitnessSession;
@@ -49,6 +52,8 @@ import java.time.temporal.IsoFields;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Matcher;
@@ -70,13 +75,15 @@ public class FitnessAppService {
     private final DeviceService devices;
     private final JsonMapper json;
     private final NormService norms;
+    private final ProgressService progress;
     private final String minAppVersion;
 
     public FitnessAppService(PlanningService planning, EngineCatalogService catalog, LogService logs,
-                             DeviceService devices, JsonMapper json, NormService norms,
+                             DeviceService devices, JsonMapper json, NormService norms, ProgressService progress,
                              @Value("${planman.fitness.min-app-version:1.0.0}") String minAppVersion) {
         this.planning = planning;
         this.norms = norms;
+        this.progress = progress;
         this.catalog = catalog;
         this.logs = logs;
         this.devices = devices;
@@ -241,9 +248,12 @@ public class FitnessAppService {
                 outcome.pushUpTested() == null ? null : new PushUpTestRecorded(user, date, outcome.pushUpTested()));
 
         List<FitnessSession> upcoming = planning.refresh(planning.context(user));
+        boolean assessment = served.kind() == SessionKind.ASSESSMENT;
         Dto.LogResult result = new Dto.LogResult(row.getId(), false, records(ctx, outcome, results),
-                served.kind() == SessionKind.ASSESSMENT ? assessmentResults(ctx, outcome) : null,
-                messages(user, date, outcome), upcoming.isEmpty() ? null : next(upcoming.getFirst()));
+                assessment ? assessmentResults(ctx, outcome) : null,
+                messages(user, date, outcome), upcoming.isEmpty() ? null : next(upcoming.getFirst()),
+                assessment ? null : nextSteps(ctx, served, outcome),
+                assessment ? null : new Dto.Level(progress.level(user), gained(ctx, served, outcome)));
         logs.storeResult(row, json.writeValueAsString(result));
         log.info("Fitness session {} logged by {} ({} sets, {} min)", sessionId, user, results.size(), minutes);
         return new Logged(result, true);
@@ -277,6 +287,45 @@ public class FitnessAppService {
         }
         records.sort(java.util.Comparator.comparing(Dto.PersonalRecord::nameDe));
         return records;
+    }
+
+    /** The progressing exercises of the session, in plan order, still in the plans after the log. */
+    private static List<String> played(PlannedSession served, Engine.LogOutcome outcome) {
+        Set<String> inPlans = new HashSet<>();
+        outcome.templates().values().forEach(t -> t.slots().forEach(slot -> inPlans.add(slot.exercise())));
+        return served.blocks().stream().flatMap(b -> b.exercises().stream())
+                .filter(e -> e.progression() && e.assessment() == null && inPlans.contains(e.exercise()))
+                .map(PlannedSession.PlannedExercise::exercise).distinct().toList();
+    }
+
+    /** The next enhancement of each exercise of the session, from the states after the log (phase 2b-1). */
+    static List<Dto.NextStep> nextSteps(PlanningService.Context ctx, PlannedSession served,
+                                        Engine.LogOutcome outcome) {
+        List<Dto.NextStep> steps = new ArrayList<>();
+        for (String slug : played(served, outcome)) {
+            Catalog.Exercise e = ctx.catalog().get(slug);
+            NextStep.of(ctx.input(), outcome.templates().values(), e, outcome.states().get(slug))
+                    .ifPresent(n -> steps.add(new Dto.NextStep(slug, e.nameDe(), n.nowDe(), n.unit(),
+                            n.pips().stream().map(p -> new Dto.Pip(p.value(), p.state())).toList(), n.nextDe(),
+                            n.sessions(), n.sessionsFast(), n.textDe())));
+        }
+        return steps;
+    }
+
+    /** Ladder steps the session added (negative after a load down). */
+    static int gained(PlanningService.Context ctx, PlannedSession served, Engine.LogOutcome outcome) {
+        int gained = 0;
+        for (String slug : played(served, outcome)) {
+            ExerciseState before = ctx.input().states().get(slug);
+            ExerciseState after = outcome.states().get(slug);
+            if (before == null || after == null || before.calibrating()) {
+                continue;
+            }
+            Catalog.Exercise e = ctx.catalog().get(slug);
+            gained += Ladder.position(e, ctx.gear(), after.load(), after.targetReps(), after.targetSeconds())
+                    - Ladder.position(e, ctx.gear(), before.load(), before.targetReps(), before.targetSeconds());
+        }
+        return gained;
     }
 
     /** The engine's messages; a comparison test also gets its place in the age group (D21). */

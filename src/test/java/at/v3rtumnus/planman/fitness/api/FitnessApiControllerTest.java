@@ -254,7 +254,11 @@ class FitnessApiControllerTest {
     @Test
     void logCreatedOrDuplicate() throws Exception {
         Dto.LogResult result = new Dto.LogResult(11, false, List.of(), null, List.of("Goblet Squat: 10 Wdh."),
-                new Dto.Next(6, "Plan B · Ganzkörper", LocalDate.of(2027, 3, 5)));
+                new Dto.Next(6, "Plan B · Ganzkörper", LocalDate.of(2027, 3, 5)),
+                List.of(new Dto.NextStep("floor-press", "Floor Press", "2 × 11,5 kg", "Wdh.",
+                        List.of(new Dto.Pip(8, "done"), new Dto.Pip(9, "next"), new Dto.Pip(10, "open")), "2 × 13,5 kg",
+                        2, 2, "noch 2 erfolgreiche Einheiten bis 2 × 13,5 kg")),
+                new Dto.Level(31, 1));
         when(service.log(eq("michael"), eq(7L), eq(5L), any()))
                 .thenReturn(new FitnessAppService.Logged(result, true))
                 .thenReturn(new FitnessAppService.Logged(result.asDuplicate(), false));
@@ -271,7 +275,7 @@ class FitnessApiControllerTest {
 
     @Test
     void concurrentDuplicateLogs() throws Exception {
-        Dto.LogResult stored = new Dto.LogResult(11, true, List.of(), null, List.of(), null);
+        Dto.LogResult stored = new Dto.LogResult(11, true, List.of(), null, List.of(), null, null, null);
         when(service.log(any(), any(), anyLong(), any())).thenThrow(new DataIntegrityViolationException("dup"));
         when(service.duplicate("michael", 5L, LOG_ID))
                 .thenReturn(Optional.of(new FitnessAppService.Logged(stored, false)));

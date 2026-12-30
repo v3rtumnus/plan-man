@@ -443,9 +443,22 @@ class FitnessApiFlowTest {
                     assertThat(r.textDe()).contains(": Bestwert ").endsWith(" Wdh.");
                 });
 
+        // result card: the way to the next enhancement per exercise, and the level
+        Dto.LogResult last = results.getLast();
+        assertThat(last.nextSteps()).isNotEmpty().allSatisfy(n -> {
+            assertThat(n.pips()).isNotEmpty();
+            assertThat(n.pips()).filteredOn(p -> p.state().equals("next")).hasSizeLessThanOrEqualTo(1);
+            assertThat(n.textDe()).isNotBlank();
+            assertThat(n.nextDe()).isNotBlank();
+        });
+        assertThat(last.nextSteps()).anyMatch(n -> n.textDe().startsWith("noch ") && n.textDe().contains(" kg"));
+        assertThat(results.stream().mapToInt(r -> r.level().gained()).sum()).isPositive();
+
         ProgressService.ProgressView view = progress.progress(USER);
         assertThat(view.started()).isTrue();
         assertThat(view.level()).isPositive();
+        assertThat(last.level().value()).isEqualTo(view.level());
+        assertThat(view.steps()).anyMatch(r -> r.next() != null && r.nextTextDe().startsWith("noch "));
         assertThat(view.steps()).isNotEmpty().allSatisfy(r -> {
             assertThat(r.goalDe()).isNotBlank();
             assertThat(r.percent()).isBetween(0, 100);

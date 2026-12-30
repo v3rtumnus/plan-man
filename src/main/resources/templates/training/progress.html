@@ -56,18 +56,28 @@
 
     <div class="card">
         <div class="card-body pt-3">
-            <h5 class="card-title pt-0 pb-1">Stufen je Übung</h5>
-            <p class="small text-muted">Jede Wiederholung mehr, jedes schwerere Gewicht und jeder Griff ist eine Stufe.
-                Der Balken zeigt, wie weit die Übung mit deiner Ausrüstung schon ist.</p>
+            <h5 class="card-title pt-0 pb-1">Nächster Schritt je Übung</h5>
+            <p class="small text-muted">Ein Punkt je Wiederholung (bei Halteübungen je 5 s) beim aktuellen Gewicht; der
+                blaue Rahmen ist das nächste Ziel. Erfolgreich ist eine Einheit, wenn alle Sätze das Ziel mit mindestens
+                1 Wdh. Reserve schaffen (Halten: 10 s). Mit 3+ Reserve (20 s) geht es zwei Punkte weiter, mit 5+
+                bei Hanteln gleich zum nächsten Gewicht.</p>
             <div class="fit-srow" th:each="r : ${progress.steps}">
                 <a class="fit-grow" th:href="@{/training/program/exercise/{id}(id=${r.exerciseId})}">
-                    <b th:text="${r.nameDe}">Goblet Squat</b>
-                    <span class="d-block small text-muted" th:text="'Nächstes Ziel: ' + ${r.goalDe}">Nächstes Ziel: 13,5 kg · 12 Wdh.</span>
-                    <div class="fit-prog" th:classappend="${r.percent >= 100 ? 'full' : ''}"><div th:style="'width:' + ${r.percent} + '%'"></div></div>
-                    <span class="fit-pt" th:text="${r.left == 0 ? 'Ende der Leiter erreicht' : 'noch ' + r.left + ' Stufen ' + r.topDe}">noch 45 Stufen bis 24 kg · 15 Wdh.</span>
+                    <b th:text="${r.nameDe}">Floor Press</b>
+                    <div class="fit-pips" th:if="${r.next != null}">
+                        <span class="fit-now" th:if="${r.next.nowDe != null}" th:text="${r.next.nowDe}">2 × 11,5 kg</span>
+                        <span th:each="p : ${r.next.pips}" class="fit-pip" th:classappend="${p.state}"
+                              th:text="${p.value}">8</span>
+                        <span class="fit-unit" th:text="${r.next.unit}">Wdh.</span>
+                        <span class="fit-to" th:text="'→ ' + ${r.next.nextDe}">→ 2 × 13,5 kg</span>
+                    </div>
+                    <span class="d-block small text-muted" th:if="${r.next == null}" th:text="'Nächstes Ziel: ' + ${r.goalDe}">Nächstes Ziel: 8 Wdh.</span>
+                    <span class="d-block small" th:if="${r.nextTextDe != null}" th:text="${r.nextTextDe}">noch 5 erfolgreiche Einheiten bis 2 × 13,5 kg (3 mit viel Reserve)</span>
+                    <span class="fit-pt" th:text="${r.left == 0 ? 'Leiter: Ende erreicht' : 'Leiter: noch ' + r.left + ' Stufen ' + r.topDe}">Leiter: noch 34 Stufen bis 2 × 24 kg · 12 Wdh.</span>
                 </a>
                 <span class="badge fit-gain" th:classappend="${r.gained > 0 ? 'bg-success' : 'bg-light text-dark'}"
-                      th:text="${r.gained > 0 ? '+' + r.gained : r.gained}">+2</span>
+                      th:title="'Stufen seit dem Start'"
+                      th:text="${r.gained > 0 ? '+' + r.gained : r.gained}">+8</span>
             </div>
         </div>
     </div>

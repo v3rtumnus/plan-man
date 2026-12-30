@@ -6,6 +6,7 @@ import at.v3rtumnus.planman.fitness.engine.Gear;
 import at.v3rtumnus.planman.fitness.engine.Ladder;
 import at.v3rtumnus.planman.fitness.engine.Load;
 import at.v3rtumnus.planman.fitness.engine.MovementPattern;
+import at.v3rtumnus.planman.fitness.engine.NextStep;
 import at.v3rtumnus.planman.fitness.engine.PlannedSession;
 import at.v3rtumnus.planman.fitness.engine.SessionKind;
 import at.v3rtumnus.planman.fitness.engine.SessionLog;
@@ -93,7 +94,7 @@ public class ProgressService {
 
     /** One exercise of the current plans: next goal, steps since its start, steps left to the ladder's top. */
     public record StepRow(long exerciseId, String nameDe, String goalDe, int gained, int left, String topDe,
-                          int percent) {
+                          int percent, NextStep next, String nextTextDe) {
     }
 
     /**
@@ -134,6 +135,51 @@ public class ProgressService {
         Map<String, List<Dose>> history = history(done);
 
         List<String> planned = plannedSlugs(ctx);
+        Map<String, Dose> now = now(ctx, history, planned);
+        int[] levels = levels(ctx, history, now);
+        int level = levels[0];
+        int levelBefore = levels[1];
+
+        List<StepRow> steps = new ArrayList<>();
+        for (String slug : planned) {
+            Catalog.Exercise e = ctx.catalog().find(slug).orElse(null);
+            Dose current = now.get(slug);
+            if (e == null || current == null) {
+                continue;
+            }
+            List<Dose> past = history.getOrDefault(slug, List.of());
+            int pos = position(ctx.gear(), e, current);
+            int gained = past.isEmpty() ? 0 : pos - position(ctx.gear(), e, past.getFirst());
+            int top = Ladder.top(e, ctx.gear());
+            NextStep next = NextStep.of(ctx.input(), ctx.input().templates().values(), e,
+                    ctx.input().states().get(slug)).orElse(null);
+            steps.add(new StepRow(ctx.snapshot().id(slug), e.nameDe(), dose(ctx.gear(), e, current), gained,
+                    Math.max(0, top - pos), topDe(ctx.gear(), e), top <= 0 ? 100 : Math.min(100, pos * 100 / top),
+                    next, next == null ? null : next.textDe()));
+        }
+
+        Set<Long> regular = new HashSet<>();
+        done.stream().filter(s -> s.getKind() == SessionKind.REGULAR).forEach(s -> regular.add(s.getId()));
+        List<Curve> curves = curves(ctx, user, planned, regular);
+        return new ProgressView(!done.isEmpty(), level, level - levelBefore, steps, movementBars(ctx, curves),
+                curves, milestones(ctx, user), consistency(ctx, user, sessions, done));
+    }
+
+    /** The *Trainingslevel* now (for the app's result card). */
+    @Transactional
+    public int level(String user) {
+        PlanningService.Context ctx = planning.context(user);
+        List<FitnessSession> done = sessionRepository.findByUserProfileIdAndStatusInOrderBySequenceNo(user,
+                EnumSet.of(SessionStatus.DONE)).stream().filter(s -> s.getDoneOn() != null).toList();
+        Map<String, List<Dose>> history = history(done);
+        return levels(ctx, history, now(ctx, history, plannedSlugs(ctx)))[0];
+    }
+
+    // --- steps
+
+    /** The current dose per exercise: its state, else its last prescription. */
+    private static Map<String, Dose> now(PlanningService.Context ctx, Map<String, List<Dose>> history,
+                                         List<String> planned) {
         Map<String, Dose> now = new HashMap<>();
         Set<String> slugs = new LinkedHashSet<>(history.keySet());
         slugs.addAll(planned);
@@ -146,6 +192,11 @@ public class ProgressService {
                 now.put(slug, past.getLast());
             }
         }
+        return now;
+    }
+
+    /** The level now and 7 days ago: the sum of steps from each exercise's first regular prescription. */
+    private static int[] levels(PlanningService.Context ctx, Map<String, List<Dose>> history, Map<String, Dose> now) {
         LocalDate weekAgo = ctx.today().minusDays(7);
         int level = 0;
         int levelBefore = 0;
@@ -160,30 +211,8 @@ public class ProgressService {
             Dose then = past.stream().filter(d -> !d.on().isBefore(weekAgo)).findFirst().orElse(now.get(slug));
             levelBefore += position(ctx.gear(), e, then) - first;
         }
-
-        List<StepRow> steps = new ArrayList<>();
-        for (String slug : planned) {
-            Catalog.Exercise e = ctx.catalog().find(slug).orElse(null);
-            Dose current = now.get(slug);
-            if (e == null || current == null) {
-                continue;
-            }
-            List<Dose> past = history.getOrDefault(slug, List.of());
-            int pos = position(ctx.gear(), e, current);
-            int gained = past.isEmpty() ? 0 : pos - position(ctx.gear(), e, past.getFirst());
-            int top = Ladder.top(e, ctx.gear());
-            steps.add(new StepRow(ctx.snapshot().id(slug), e.nameDe(), dose(ctx.gear(), e, current), gained,
-                    Math.max(0, top - pos), topDe(ctx.gear(), e), top <= 0 ? 100 : Math.min(100, pos * 100 / top)));
-        }
-
-        Set<Long> regular = new HashSet<>();
-        done.stream().filter(s -> s.getKind() == SessionKind.REGULAR).forEach(s -> regular.add(s.getId()));
-        List<Curve> curves = curves(ctx, user, planned, regular);
-        return new ProgressView(!done.isEmpty(), level, level - levelBefore, steps, movementBars(ctx, curves),
-                curves, milestones(ctx, user), consistency(ctx, user, sessions, done));
+        return new int[] {level, levelBefore};
     }
-
-    // --- steps
 
     /** The prescription of each exercise in every regular session played, oldest first (deload and re-entry
      * sessions prescribe less on purpose and are left out). */

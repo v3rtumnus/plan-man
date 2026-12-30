@@ -872,6 +872,39 @@ components:
             sessionId: { type: integer, format: int64 }
             titleDe: { type: string }
             suggestedDate: { type: string, format: date }
+        nextSteps:
+          type: array
+          description: >-
+            Not after an assessment (phase 2b-1). Per progressing exercise of the session, in plan order: the way to
+            its next enhancement by the progression rules, from the state after this log.
+          items:
+            type: object
+            required: [exerciseId, nameDe, unit, pips, nextDe, textDe]
+            properties:
+              exerciseId: { type: string }
+              nameDe: { type: string }
+              nowDe: { type: string, description: Load and technique; absent for bodyweight, examples: ['2 × 11,5 kg'] }
+              unit: { type: string, enum: ['Wdh.', 's'] }
+              pips:
+                type: array
+                description: One per rep of the current range (holds per 5 s)
+                items:
+                  type: object
+                  required: [value, state]
+                  properties:
+                    value: { type: integer }
+                    state: { type: string, enum: [done, next, open] }
+              nextDe: { type: string, description: Next load, technique or harder variation, examples: ['2 × 13,5 kg'] }
+              sessions: { type: integer, description: Successful sessions until then at +1 rep (+5 s); absent while calibrating }
+              sessionsFast: { type: integer, description: The same at +2 reps (+10 s) with 3+ reps (20 s) in reserve }
+              textDe: { type: string, examples: ['noch 4 erfolgreiche Einheiten bis 2 × 13,5 kg (3 mit viel Reserve)'] }
+        level:
+          type: object
+          description: Not after an assessment (phase 2b-1). The Trainingslevel after this log and the steps it added
+          required: [value, gained]
+          properties:
+            value: { type: integer }
+            gained: { type: integer }
 
     SkipReason:
       type: string

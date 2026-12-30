@@ -194,11 +194,27 @@ public final class Dto {
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record LogResult(long logId, boolean duplicate, List<PersonalRecord> personalRecords,
-                            List<AssessmentResult> assessmentResults, List<String> engineMessagesDe, Next next) {
+                            List<AssessmentResult> assessmentResults, List<String> engineMessagesDe, Next next,
+                            List<NextStep> nextSteps, Level level) {
 
         public LogResult asDuplicate() {
-            return new LogResult(logId, true, personalRecords, assessmentResults, engineMessagesDe, next);
+            return new LogResult(logId, true, personalRecords, assessmentResults, engineMessagesDe, next, nextSteps,
+                    level);
         }
+    }
+
+    /** The next enhancement of an exercise of the session and the way there (phase 2b-1). */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record NextStep(String exerciseId, String nameDe, String nowDe, String unit, List<Pip> pips,
+                           String nextDe, Integer sessions, Integer sessionsFast, String textDe) {
+    }
+
+    /** {@code state}: done, next (the target), open. */
+    public record Pip(int value, String state) {
+    }
+
+    /** The *Trainingslevel* after the session and the steps this session added. */
+    public record Level(int value, int gained) {
     }
 
     public record PersonalRecord(String exerciseId, String nameDe, String kind, String textDe) {
