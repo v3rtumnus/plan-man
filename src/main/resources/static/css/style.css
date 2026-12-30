@@ -1631,7 +1631,7 @@ a.health-meal-row:hover {
 .fit-srow { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid #eef1f7; }
 .fit-srow:first-of-type { border-top: 0; }
 .fit-srow a { color: inherit; text-decoration: none; }
-.fit-gain { min-width: 42px; }
+.fit-gain { min-width: 42px; white-space: nowrap; }
 .fit-move { display: flex; align-items: center; gap: 10px; margin: 6px 0; }
 .fit-move-l { width: 70px; font-weight: 600; }
 .fit-move-bar { flex: 1; margin-top: 0; height: 10px; }

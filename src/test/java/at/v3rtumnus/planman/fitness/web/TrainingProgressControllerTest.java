@@ -88,6 +88,8 @@ class TrainingProgressControllerTest {
                 .andExpect(content().string(containsString("noch 2 erfolgreiche Einheiten bis 16 kg")))
                 .andExpect(content().string(containsString("href=\"/training/program/exercise/2\"")))
                 .andExpect(content().string(containsString("+8 %")))
+                .andExpect(content().string(containsString("+5 Stufen")))
+                .andExpect(content().string(containsString("0 Stufen")))
                 .andExpect(content().string(containsString("noch offen")))
                 .andExpect(content().string(containsString("Floor Press: jetzt 2 × 11,5 kg")))
                 .andExpect(content().string(containsString("KW 52")))
